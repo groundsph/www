@@ -15,6 +15,7 @@
 import {
     S3Client,
     PutObjectCommand,
+    HeadObjectCommand,
     DeleteObjectsCommand,
     ListObjectsV2Command,
     GetObjectCommand,
@@ -30,6 +31,9 @@ import type {
     ListOptions,
     ListResult,
     SignedUrlResult,
+    SignedUploadResult,
+    HeadObjectResult,
+    ReadObjectPrefixResult,
     StorageFileObject,
 } from "../types"
 
@@ -234,6 +238,102 @@ export class CloudflareR2Provider implements StorageProvider {
             return {
                 success: false,
                 error: error instanceof Error ? error.message : "Failed to create signed URL",
+            }
+        }
+    }
+
+    async createPresignedUploadUrl(
+        bucket: StorageBucket,
+        path: string,
+        options: { contentType: string; expiresIn: number }
+    ): Promise<SignedUploadResult> {
+        try {
+            const key = this.getObjectKey(bucket, path)
+            const command = new PutObjectCommand({
+                Bucket: this.config.bucketName,
+                Key: key,
+                ContentType: options.contentType,
+            })
+            const signedUrl = await getSignedUrl(this.client, command, {
+                expiresIn: options.expiresIn,
+            })
+            return {
+                success: true,
+                signedUrl,
+                headers: { "content-type": options.contentType },
+                expiresAt: new Date(Date.now() + options.expiresIn * 1000),
+            }
+        } catch (error) {
+            console.error(`[R2 Storage] Presign upload error for ${bucket}/${path}:`, error)
+            return {
+                success: false,
+                error: error instanceof Error ? error.message : "Failed to sign upload URL",
+            }
+        }
+    }
+
+    async head(bucket: StorageBucket, path: string): Promise<HeadObjectResult> {
+        try {
+            const key = this.getObjectKey(bucket, path)
+            const result = await this.client.send(
+                new HeadObjectCommand({
+                    Bucket: this.config.bucketName,
+                    Key: key,
+                })
+            )
+            return {
+                success: true,
+                exists: true,
+                size: result.ContentLength,
+                contentType: result.ContentType,
+            }
+        } catch (error) {
+            const status = (error as { $metadata?: { httpStatusCode?: number } })?.$metadata
+                ?.httpStatusCode
+            const name = (error as { name?: string })?.name
+            if (status === 404 || name === "NotFound" || name === "NoSuchKey") {
+                return { success: true, exists: false }
+            }
+            console.error(`[R2 Storage] Head error for ${bucket}/${path}:`, error)
+            return {
+                success: false,
+                error: error instanceof Error ? error.message : "Head failed",
+            }
+        }
+    }
+
+    async readPrefix(
+        bucket: StorageBucket,
+        path: string,
+        maxBytes: number
+    ): Promise<ReadObjectPrefixResult> {
+        try {
+            const key = this.getObjectKey(bucket, path)
+            const end = Math.max(0, Math.floor(maxBytes) - 1)
+            const result = await this.client.send(
+                new GetObjectCommand({
+                    Bucket: this.config.bucketName,
+                    Key: key,
+                    Range: `bytes=0-${end}`,
+                })
+            )
+            if (!result.Body) {
+                return { success: false, error: "Stored object has no body" }
+            }
+            const buffer = await result.Body.transformToByteArray()
+            return {
+                success: true,
+                bytes: new Uint8Array(
+                    buffer.buffer,
+                    buffer.byteOffset,
+                    buffer.byteLength
+                ),
+            }
+        } catch (error) {
+            console.error(`[R2 Storage] Read prefix error for ${bucket}/${path}:`, error)
+            return {
+                success: false,
+                error: error instanceof Error ? error.message : "Read failed",
             }
         }
     }
