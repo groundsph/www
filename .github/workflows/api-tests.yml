@@ -1,0 +1,31 @@
+name: API tests
+
+on:
+  pull_request:
+  push:
+    branches:
+      - prod
+
+permissions:
+  contents: read
+
+jobs:
+  api-suite:
+    name: API suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Install API dependencies
+        working-directory: api
+        run: bun install --frozen-lockfile
+      - name: Type-check the API
+        working-directory: api
+        run: bun run typecheck
+      - name: Run the API suite
+        working-directory: api
+        run: bun run test
