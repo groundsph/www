@@ -7,6 +7,7 @@ import {
   jsonb,
   index,
   integer,
+  real,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -32,6 +33,18 @@ export const user = pgTable("user", {
   appMetadata: jsonb("app_metadata"),
   invitedAt: timestamp("invited_at"),
   lastSignInAt: timestamp("last_sign_in_at"),
+  username: text("username").unique(),
+  bio: text("bio"),
+  isSupporter: boolean("is_supporter").default(false),
+  supportSince: timestamp("support_since", { withTimezone: true }),
+  supporterExpiresAt: timestamp("supporter_expires_at", { withTimezone: true }),
+  totalContribution: real("total_contribution").default(0),
+  profileCompleted: boolean("profile_completed").default(false),
+  isPrivate: boolean("is_private").default(false),
+  passport: jsonb("passport"),
+  stats: jsonb("stats"),
+  moderatorRegions: text("moderator_regions").array(),
+  dietaryAllergens: text("dietary_allergens").array(),
 });
 
 export const session = pgTable(
