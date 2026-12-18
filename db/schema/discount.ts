@@ -10,7 +10,7 @@ import {
 } from "drizzle-orm/pg-core"
 
 import { cafes } from "./tables"
-import { profiles } from "./tables"
+import { user } from "./auth"
 import {
     discountTypeEnum,
     discountCampaignStatusEnum,
@@ -48,7 +48,7 @@ export const discountCampaigns = pgTable(
         imageUrl: text("image_url"),
         createdBy: uuid("created_by")
             .notNull()
-            .references(() => profiles.id, { onDelete: "cascade" }),
+            .references(() => user.id, { onDelete: "cascade" }),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
     },
@@ -71,7 +71,7 @@ export const discountVouchers = pgTable(
             .notNull()
             .references(() => discountCampaigns.id, { onDelete: "cascade" }),
         code: text("code").notNull().unique(),
-        userId: uuid("user_id").references(() => profiles.id, { onDelete: "set null" }),
+        userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
         status: voucherStatusEnum("status").default("available"),
         claimedAt: timestamp("claimed_at", { withTimezone: true }),
         redeemedAt: timestamp("redeemed_at", { withTimezone: true }),
@@ -104,13 +104,13 @@ export const voucherRedemptionLogs = pgTable(
             .notNull()
             .references(() => discountCampaigns.id, { onDelete: "cascade" }),
         userId: uuid("user_id")
-            .references(() => profiles.id, { onDelete: "set null" }),
+            .references(() => user.id, { onDelete: "set null" }),
         cafeId: uuid("cafe_id")
             .notNull()
             .references(() => cafes.id, { onDelete: "cascade" }),
         redeemedBy: uuid("redeemed_by")
             .notNull()
-            .references(() => profiles.id, { onDelete: "set null" }),
+            .references(() => user.id, { onDelete: "set null" }),
         code: text("code").notNull(),
         discountType: discountTypeEnum("discount_type").notNull(),
         discountValue: real("discount_value").notNull(),

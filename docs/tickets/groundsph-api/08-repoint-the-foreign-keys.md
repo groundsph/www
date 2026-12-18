@@ -15,12 +15,12 @@ constraint the schema does not declare but the live database carries. Misses app
 the cut-over tickets move.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/54
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] A query against the live catalogue finds no foreign key still referencing the profile table
-- [ ] [test] The set of repointed constraints matches the set the live catalogue reported before the
+- [x] [test] A query against the live catalogue finds no foreign key still referencing the profile table
+- [x] [test] The set of repointed constraints matches the set the live catalogue reported before the
   change, compared by table and column rather than by a count in a document
-- [ ] [test] Cascade and set-null behaviour is unchanged for every repointed constraint
-- [ ] [inspect] The repoint was rehearsed against the restored copy of production, and the report names
+- [x] [test] Cascade and set-null behaviour is unchanged for every repointed constraint
+- [x] [inspect] The repoint was rehearsed against the restored copy of production, and the report names
   the before-and-after constraint lists
