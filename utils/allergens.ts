@@ -3,7 +3,7 @@
  * dietary preferences.
  *
  * Tokens are what gets stored in `cafe_menu_items.allergens` and
- * `profiles.dietary_allergens`; labels are what any surface renders. The list
+ * `user.dietary_allergens`; labels are what any surface renders. The list
  * is the nine major allergens (US "Big 9" / EU 14 core) plus the vocabulary
  * stays closed so a typo cannot invent an allergen.
  */

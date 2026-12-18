@@ -12,7 +12,7 @@
 
 import { getCurrentUser } from "@/lib/auth"
 import { db } from "@/db"
-import { profiles, cafes, reviews, blogPosts, events, badgeDefinitions, cafeClaims, cafeMenuItems, collections, avatarDeletionQueue, cafeCrawls } from "@/db/schema"
+import { user as authUser, cafes, reviews, blogPosts, events, badgeDefinitions, cafeClaims, cafeMenuItems, collections, avatarDeletionQueue, cafeCrawls } from "@/db/schema"
 import { eq, sql, isNotNull } from "drizzle-orm"
 import {
     getStorageProvider,
@@ -58,9 +58,9 @@ async function getAuthenticatedUser() {
 
 async function isUserAdmin(userId: string) {
     const result = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, userId))
+        .select({ role: authUser.role })
+        .from(authUser)
+        .where(eq(authUser.id, userId))
         .limit(1)
     return result[0] && ["admin", "moderator"].includes(result[0].role || "")
 }
@@ -340,12 +340,12 @@ export async function uploadAvatarAction(formData: FormData): Promise<UploadResp
 
     try {
         await db
-            .update(profiles)
+            .update(authUser)
             .set({
-                avatarUrl: avatarUrl,
+                image: avatarUrl,
                 updatedAt: new Date(),
             })
-            .where(eq(profiles.id, user.id))
+            .where(eq(authUser.id, user.id))
     } catch {
         return { success: false, error: "Failed to update profile" }
     }
@@ -365,9 +365,9 @@ export async function removeAvatarAction(): Promise<DeleteResponse> {
 
     // Get current avatar URL
     const profileResult = await db
-        .select({ avatarUrl: profiles.avatarUrl })
-        .from(profiles)
-        .where(eq(profiles.id, user.id))
+        .select({ avatarUrl: authUser.image })
+        .from(authUser)
+        .where(eq(authUser.id, user.id))
         .limit(1)
 
     const profile = profileResult[0]
@@ -385,12 +385,12 @@ export async function removeAvatarAction(): Promise<DeleteResponse> {
     // Clear avatar_url in profile
     try {
         await db
-            .update(profiles)
+            .update(authUser)
             .set({
-                avatarUrl: null,
+                image: null,
                 updatedAt: new Date(),
             })
-            .where(eq(profiles.id, user.id))
+            .where(eq(authUser.id, user.id))
     } catch {
         return { success: false, error: "Failed to update profile" }
     }
@@ -838,7 +838,7 @@ export async function cleanupOrphanedImages(): Promise<CleanupResult> {
 
         // Avatar Images (strip query params for matching)
         const avatarImages = new Set<string>()
-        const profilesResult = await db.select({ avatarUrl: profiles.avatarUrl }).from(profiles).where(isNotNull(profiles.avatarUrl))
+        const profilesResult = await db.select({ avatarUrl: authUser.image }).from(authUser).where(isNotNull(authUser.image))
         for (const p of profilesResult) {
             if (p.avatarUrl) avatarImages.add(p.avatarUrl.split('?')[0])
         }
@@ -985,7 +985,7 @@ function createEmptyCleanupStats() {
 
 /**
  * Process the avatar deletion queue
- * Deletes avatars that were queued when profiles were deleted
+ * Deletes avatars that were queued when users were deleted
  */
 export async function processAvatarDeletionQueue(): Promise<{
     success: boolean

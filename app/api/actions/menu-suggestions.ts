@@ -3,10 +3,10 @@
 import { db } from "@/db"
 import { menuItemSuggestions, cafeMenuItems, cafes, profiles } from "@/db/schema/tables"
 import { getCurrentUser } from "@/lib/auth"
+import { user as authUser } from "@/db/schema"
 import { eq, and, count, desc } from "drizzle-orm"
 import { revalidateCafePages, revalidateCafeIndex } from "@/utils/cafe-routes"
 import { normalizeAllergens } from "@/utils/allergens"
-import { getStaffRole } from "@/utils/auth/staff-role"
 import { notifyDiscordMenuSuggestion } from "./notify"
 
 export interface MenuItemSuggestionData {
@@ -365,8 +365,21 @@ export interface MenuSuggestionBatchResult {
 async function canReviewMenuSuggestions(
     user: { id: string; role?: string | null } | null
 ): Promise<boolean> {
-    const { isAdmin, isModerator } = await getStaffRole(user)
-    return isAdmin || isModerator
+    if (!user) return false
+    if (user.role === "admin" || user.role === "moderator") return true
+
+    try {
+        const [row] = await db
+            .select({ role: authUser.role })
+            .from(authUser)
+            .where(eq(authUser.id, user.id))
+            .limit(1)
+        return row?.role === "admin" || row?.role === "moderator"
+    } catch (error) {
+        // A role lookup that fails must not grant anything.
+        console.error("Failed to read the caller's role:", error)
+        return false
+    }
 }
 
 /**

@@ -1,5 +1,5 @@
 import { db } from "@/db"
-import { profiles } from "@/db/schema"
+import { user } from "@/db/schema"
 import { eq } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 
@@ -35,9 +35,9 @@ export async function getModeratorRegionsForCurrentUser(): Promise<string[]> {
     const currentUser = await getCurrentUser()
     if (!currentUser) return []
 
-    const result = await db.select({ role: profiles.role, regions: profiles.moderatorRegions })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
+    const result = await db.select({ role: user.role, regions: user.moderatorRegions })
+        .from(user)
+        .where(eq(user.id, currentUser.id))
         .limit(1)
 
     if (result[0]?.role !== "moderator") return []
