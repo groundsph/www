@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test"
 import { readFileSync } from "fs"
 import { join } from "path"
-import { user, profiles, cafeVisits, userBadges } from "@/db/schema"
+import { user, profiles, cafeVisits } from "@/db/schema"
 
 type AnyTable = { [key: string]: unknown }
 
@@ -60,12 +60,12 @@ function makeSelectBuilder(fields?: Record<string, unknown>) {
             state.where = condition
             return builder
         },
-        innerJoin(table: AnyTable, _condition: unknown) {
+        innerJoin(table: AnyTable) {
             state.joins.push(table)
             touchedTables.push(table)
             return builder
         },
-        leftJoin(table: AnyTable, _condition: unknown) {
+        leftJoin(table: AnyTable) {
             state.joins.push(table)
             touchedTables.push(table)
             return builder
