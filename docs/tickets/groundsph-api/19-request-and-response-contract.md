@@ -15,8 +15,8 @@ Runtime), `GLOSSARY.md`.
 message. Misses behaviour that only appears under real data.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/52
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** in_progress
 
 - [ ] [test] Every error response — validation, not-found, forbidden, unauthenticated, rate-limited,
   payload-too-large and unhandled — carries the same envelope with a code, a message, details, a

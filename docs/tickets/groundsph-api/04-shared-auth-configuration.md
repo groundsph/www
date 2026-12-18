@@ -15,7 +15,7 @@ configuration that reads request headers stays in the website.
 two applications. Misses runtime session behaviour, which belongs to the guard ticket.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/47
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] The website still signs in, signs out and resolves a session exactly as before
