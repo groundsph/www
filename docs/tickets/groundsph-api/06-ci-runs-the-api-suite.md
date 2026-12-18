@@ -13,7 +13,7 @@ so a regression is caught without someone remembering to run it.
 suite does not assert.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/50
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] A pull request runs the API suite and reports a failure when a test fails
