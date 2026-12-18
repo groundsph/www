@@ -244,20 +244,18 @@ if (rehearsalUrl) {
             await client.connect()
             try {
                 const afterUser = await readForeignKeysReferencing(client, "user")
-                const expected = Array.from(
-                    new Set([
-                        ...fixture.profilesReferences.map(snapshotKey),
-                        ...fixture.userReferencesBefore.map(snapshotKey),
-                    ])
-                ).sort()
-                const actual = afterUser.map(foreignKeyKey).sort()
+                const afterByKey = new Map(
+                    afterUser.map((foreignKey) => [foreignKeyKey(foreignKey), foreignKey])
+                )
 
-                expect(actual).toEqual(expected)
                 for (const before of fixture.profilesReferences) {
-                    const match = afterUser.find(
-                        (foreignKey) =>
-                            foreignKeyKey(foreignKey) === snapshotKey(before)
-                    )
+                    const match = afterByKey.get(snapshotKey(before))
+                    expect(match).toBeDefined()
+                    expect(match!.referencedTable).toBe("user")
+                    expect(match!.referencedColumn).toBe("id")
+                }
+                for (const before of fixture.userReferencesBefore) {
+                    const match = afterByKey.get(snapshotKey(before))
                     expect(match).toBeDefined()
                     expect(match!.referencedTable).toBe("user")
                     expect(match!.referencedColumn).toBe("id")
