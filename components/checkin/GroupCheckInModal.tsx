@@ -513,7 +513,7 @@ function RichCafeHeader({
                             {cafe.city}
                         </p>
                     )}
-                    <h2 className='text-2xl font-bold font-serif leading-tight text-white'>
+                    <h2 className='text-2xl font-bold leading-tight text-white'>
                         {cafeName}
                     </h2>
                 </div>

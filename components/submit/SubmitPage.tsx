@@ -18,7 +18,7 @@ export default function SubmitPage() {
     return (
         <main className='w-full min-h-screen flex flex-col items-center px-4 py-12'>
             <div className='w-full max-w-3xl'>
-                <h1 className='text-3xl md:text-4xl font-bold font-serif mb-2'>
+                <h1 className='text-3xl md:text-4xl font-bold mb-2'>
                     Submit a Cafe
                 </h1>
                 <p className='text-text/70 mb-8'>
@@ -28,7 +28,7 @@ export default function SubmitPage() {
                 </p>
 
                 <p className='text-text/70 mb-8 -mt-4'>
-                    Already own a cafe that is on Grounds?{" "}
+                    Already own a cafe that is on GroundsPH?{" "}
                     <Link
                         href='/for-owners'
                         className='font-medium text-primary hover:underline'

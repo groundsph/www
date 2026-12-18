@@ -9,7 +9,7 @@ import {
 import CafeEdit from "@/components/owner/CafeEdit"
 
 export const metadata: Metadata = {
-    title: "Edit Cafe | Grounds",
+    title: "Edit Cafe",
     description: "Edit your cafe details.",
 }
 

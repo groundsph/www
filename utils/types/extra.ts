@@ -18,6 +18,8 @@ export interface MenuItemSubmission {
     isCold?: boolean;
     isVegan?: boolean;
     isVegetarian?: boolean;
+    // Allergen tokens from utils/allergens.ts
+    allergens?: string[];
     // Calories
     calories?: number;
     // Size options
@@ -177,6 +179,7 @@ export interface VisitHistoryItem {
 export type ProfileWithBadges = Tables<'profiles'> & {
     stats: ProfileStats | null;
     passport: ProfilePassport | null;
+    dietary_allergens?: string[] | null;
     badges: (Tables<'user_badges'> & {
         badge: Tables<'badge_definitions'>;
     })[];
@@ -262,6 +265,7 @@ export interface SerializableMenuItem {
     isCold?: boolean;
     isVegan?: boolean;
     isVegetarian?: boolean;
+    allergens?: string[];
     calories?: number | null;
     sizeOptions?: { label: string; price: number }[];
 }

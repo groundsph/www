@@ -19,7 +19,7 @@ export default function PrivacyPage() {
                 Back to Legal
             </Link>
 
-            <h1 className='text-4xl md:text-5xl font-bold font-serif mb-2'>
+            <h1 className='text-4xl md:text-5xl font-bold mb-2'>
                 Privacy Policy
             </h1>
             <p className='text-text/50 text-sm mb-8'>
@@ -28,7 +28,7 @@ export default function PrivacyPage() {
 
             <div className='prose prose-neutral max-w-none space-y-8'>
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         1. Information We Collect
                     </h2>
                     <p className='text-text/80 leading-relaxed mb-4'>
@@ -66,7 +66,7 @@ export default function PrivacyPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         2. How We Use Your Information
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -91,7 +91,7 @@ export default function PrivacyPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         3. Location Data
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -113,7 +113,7 @@ export default function PrivacyPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         4. Information Sharing
                     </h2>
                     <p className='text-text/80 leading-relaxed mb-4'>
@@ -140,7 +140,7 @@ export default function PrivacyPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         5. Third-Party Services
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -167,7 +167,7 @@ export default function PrivacyPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         6. AI Chat Feature
                     </h2>
                     <p className='text-text/80 leading-relaxed mb-4'>
@@ -202,7 +202,7 @@ export default function PrivacyPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         7. Data Security
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -214,7 +214,7 @@ export default function PrivacyPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         8. Your Rights
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -238,7 +238,7 @@ export default function PrivacyPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         9. Children&apos;s Privacy
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -249,7 +249,7 @@ export default function PrivacyPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         10. Changes to This Policy
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -261,7 +261,7 @@ export default function PrivacyPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         11. Contact
                     </h2>
                     <p className='text-text/80 leading-relaxed'>

@@ -167,7 +167,7 @@ export default function VerificationPanel({
                 <div className='space-y-1'>
                     <h3
                         id='ownership-verification-heading'
-                        className='font-serif text-lg font-semibold text-text'
+                        className='text-lg font-semibold text-text'
                     >
                         Ownership verification
                     </h3>

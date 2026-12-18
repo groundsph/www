@@ -66,6 +66,7 @@ export interface CafeMenuItem {
     calories: number | null;
     is_vegan: boolean;
     is_vegetarian: boolean;
+    allergens: string[] | null;
     size_options: Array<{ label: string; price: number }> | null;
     last_updated_by: string | null;
     community_submitted: boolean;
@@ -145,6 +146,7 @@ export interface MenuItemForm {
     calories?: number;
     is_vegan?: boolean;
     is_vegetarian?: boolean;
+    allergens?: string[];
     size_options?: Array<{ label: string; price: number }>;
 }
 

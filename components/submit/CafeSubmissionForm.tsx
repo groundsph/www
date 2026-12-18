@@ -263,6 +263,7 @@ export default function CafeSubmissionForm({
         isSignature: boolean
         isVegan: boolean
         isVegetarian: boolean
+        allergens: string[]
         calories: string
         sizeOptions: SizeOption[]
     }>({
@@ -278,6 +279,7 @@ export default function CafeSubmissionForm({
         isSignature: false,
         isVegan: false,
         isVegetarian: false,
+        allergens: [],
         calories: "",
         sizeOptions: [],
     })
@@ -1016,6 +1018,7 @@ export default function CafeSubmissionForm({
                 isCold: boolean
                 isVegan: boolean
                 isVegetarian: boolean
+                allergens: string[]
                 calories: number | null
                 sizeOptions: { label: string; price: number }[]
             }[] = []
@@ -1067,6 +1070,7 @@ export default function CafeSubmissionForm({
                     isCold: item.isCold ?? false,
                     isVegan: item.isVegan ?? false,
                     isVegetarian: item.isVegetarian ?? false,
+                    allergens: item.allergens ?? [],
                     calories: item.calories ?? null,
                     sizeOptions: item.sizeOptions ?? [],
                 })
@@ -1252,7 +1256,7 @@ export default function CafeSubmissionForm({
                     variants={itemVariants}
                     transition={{ delay: 0.2 }}
                 >
-                    <h2 className='text-2xl font-bold font-serif mb-2'>
+                    <h2 className='text-2xl font-bold mb-2'>
                         Submission Received!
                     </h2>
                 </motion.div>
@@ -1263,7 +1267,7 @@ export default function CafeSubmissionForm({
                     transition={{ delay: 0.3 }}
                 >
                     <p className='text-text/60 max-w-md mx-auto'>
-                        Thank you for contributing to Grounds! Your cafe submission
+                        Thank you for contributing to GroundsPH! Your cafe submission
                         is now under review. We&apos;ll notify you once it&apos;s
                         approved and live on platform.
                     </p>
@@ -1384,7 +1388,7 @@ export default function CafeSubmissionForm({
                         {currentStep === 0 && (
                             <div className='space-y-6'>
                                 <div>
-                                    <h3 className='text-xl font-semibold font-serif mb-1'>
+                                    <h3 className='text-xl font-semibold mb-1'>
                                         Before We Begin
                                     </h3>
                                     <p className='text-text/60 text-sm'>
@@ -1404,7 +1408,7 @@ export default function CafeSubmissionForm({
                                                 What qualifies as a cafe?
                                             </h4>
                                             <p className='text-text/60 text-sm'>
-                                                Grounds focuses on sit-down
+                                                GroundsPH focuses on sit-down
                                                 coffee experiences
                                             </p>
                                         </div>
@@ -1618,7 +1622,7 @@ export default function CafeSubmissionForm({
                                 className='space-y-6'
                             >
                                 <motion.div variants={itemVariants}>
-                                    <h3 className='text-xl font-semibold font-serif mb-1'>
+                                    <h3 className='text-xl font-semibold mb-1'>
                                         Basic Information
                                     </h3>
                                     <p className='text-text/60 text-sm'>
@@ -2223,7 +2227,7 @@ export default function CafeSubmissionForm({
                         {currentStep === 2 && (
                             <div className='space-y-6'>
                                 <div>
-                                    <h3 className='text-xl font-semibold font-serif mb-1'>
+                                    <h3 className='text-xl font-semibold mb-1'>
                                         Location
                                     </h3>
                                     <p className='text-text/60 text-sm'>
@@ -2602,7 +2606,7 @@ export default function CafeSubmissionForm({
                         {currentStep === 3 && (
                             <div className='space-y-6'>
                                 <div>
-                                    <h3 className='text-xl font-semibold font-serif mb-1'>
+                                    <h3 className='text-xl font-semibold mb-1'>
                                         Amenities & Features
                                     </h3>
                                     <p className='text-text/60 text-sm'>
@@ -2789,7 +2793,7 @@ export default function CafeSubmissionForm({
                         {currentStep === 5 && (
                             <div className='space-y-6'>
                                 <div>
-                                    <h3 className='text-xl font-semibold font-serif mb-1'>
+                                    <h3 className='text-xl font-semibold mb-1'>
                                         Menu Items
                                     </h3>
                                     <p className='text-text/60 text-sm'>
@@ -2860,6 +2864,7 @@ export default function CafeSubmissionForm({
                                             isSignature: menuItemForm.isSignature,
                                             isVegan: menuItemForm.isVegan,
                                             isVegetarian: menuItemForm.isVegetarian,
+                                            allergens: menuItemForm.allergens,
                                             calories: menuItemForm.calories,
                                             sizeOptions: menuItemForm.sizeOptions,
                                         }}
@@ -2910,6 +2915,7 @@ export default function CafeSubmissionForm({
                                                 ...(menuItemForm.isCold && { isCold: true }),
                                                 ...(menuItemForm.isVegan && { isVegan: true }),
                                                 ...(menuItemForm.isVegetarian && { isVegetarian: true }),
+                                                ...(menuItemForm.allergens.length > 0 && { allergens: menuItemForm.allergens }),
                                                 ...(menuItemForm.calories && { calories: parseInt(menuItemForm.calories, 10) }),
                                                 ...(menuItemForm.sizeOptions.length > 0 && { sizeOptions: menuItemForm.sizeOptions }),
                                             }
@@ -2930,6 +2936,7 @@ export default function CafeSubmissionForm({
                                                 isSignature: false,
                                                 isVegan: false,
                                                 isVegetarian: false,
+                                                allergens: [],
                                                 calories: '',
                                                 sizeOptions: [],
                                             })
@@ -3020,7 +3027,7 @@ export default function CafeSubmissionForm({
                         {currentStep === 6 && (
                             <div className='space-y-6'>
                                 <div>
-                                    <h3 className='text-xl font-semibold font-serif mb-1'>
+                                    <h3 className='text-xl font-semibold mb-1'>
                                         Contact & Socials
                                     </h3>
                                     <p className='text-text/60 text-sm'>
@@ -3102,7 +3109,7 @@ export default function CafeSubmissionForm({
                         {currentStep === 7 && (
                             <div className='space-y-6'>
                                 <div>
-                                    <h3 className='text-xl font-semibold font-serif mb-1'>
+                                    <h3 className='text-xl font-semibold mb-1'>
                                         Submit & Preview
                                     </h3>
                                     <p className='text-text/60 text-sm'>
@@ -3175,7 +3182,7 @@ export default function CafeSubmissionForm({
                                                     </span>
                                                 )}
                                             </div>
-                                            <h1 className='text-2xl md:text-3xl font-serif font-bold text-white mb-1'>
+                                            <h1 className='text-2xl md:text-3xl font-bold text-white mb-1'>
                                                 {formData.name || "Cafe Name"}
                                             </h1>
                                             <p className='text-white/80 text-sm flex items-center gap-1'>
@@ -3191,7 +3198,7 @@ export default function CafeSubmissionForm({
                                         {/* About Section */}
                                         {formData.description && (
                                             <div>
-                                                <h2 className='text-lg font-serif font-semibold mb-3'>
+                                                <h2 className='text-lg font-semibold mb-3'>
                                                     About
                                                 </h2>
                                                 <p className='text-text/70 leading-relaxed'>
@@ -3216,7 +3223,7 @@ export default function CafeSubmissionForm({
                                             formData.serves_food ||
                                             formData.is_halal_certified) && (
                                             <div>
-                                                <h2 className='text-lg font-serif font-semibold mb-3'>
+                                                <h2 className='text-lg font-semibold mb-3'>
                                                     Amenities
                                                 </h2>
                                                 <div className='flex flex-wrap gap-2'>
@@ -3321,7 +3328,7 @@ export default function CafeSubmissionForm({
                                         {/* Straw Type */}
                                         {formData.straw_type && (
                                             <div>
-                                                <h2 className='text-lg font-serif font-semibold mb-3'>
+                                                <h2 className='text-lg font-semibold mb-3'>
                                                     Straw Type
                                                 </h2>
                                                 <p className='text-text/70'>
@@ -3339,7 +3346,7 @@ export default function CafeSubmissionForm({
                                                 {formData.specialty.length >
                                                     0 && (
                                                     <div>
-                                                        <h2 className='text-lg font-serif font-semibold mb-3'>
+                                                        <h2 className='text-lg font-semibold mb-3'>
                                                             Specialties
                                                         </h2>
                                                         <div className='flex flex-wrap gap-2'>
@@ -3361,7 +3368,7 @@ export default function CafeSubmissionForm({
                                                 )}
                                                 {formData.tags.length > 0 && (
                                                     <div>
-                                                        <h2 className='text-lg font-serif font-semibold mb-3'>
+                                                        <h2 className='text-lg font-semibold mb-3'>
                                                             Vibe
                                                         </h2>
                                                         <div className='flex flex-wrap gap-2'>
@@ -3387,7 +3394,7 @@ export default function CafeSubmissionForm({
                                         {/* Gallery Preview */}
                                         {galleryFiles.length > 0 && (
                                             <div>
-                                                <h2 className='text-lg font-serif font-semibold mb-3'>
+                                                <h2 className='text-lg font-semibold mb-3'>
                                                     Gallery
                                                 </h2>
                                                 <div className='flex gap-2 overflow-x-auto pb-2'>
@@ -3436,7 +3443,7 @@ export default function CafeSubmissionForm({
                                             formData.website_url ||
                                             formData.socials.length > 0) && (
                                             <div>
-                                                <h2 className='text-lg font-serif font-semibold mb-3'>
+                                                <h2 className='text-lg font-semibold mb-3'>
                                                     Contact
                                                 </h2>
                                                 <div className='flex flex-wrap gap-4 text-sm'>

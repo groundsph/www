@@ -193,7 +193,7 @@ export default function EventsPageClient({
                         <span className='inline-block px-3 py-1 mb-4 bg-background/50 backdrop-blur-sm border border-text/5 rounded-full text-xs font-medium text-text/60 uppercase tracking-wider'>
                             Community & Culture
                         </span>
-                        <h1 className='text-5xl md:text-6xl lg:text-7xl font-bold font-serif text-text mb-6 tracking-tight'>
+                        <h1 className='text-5xl md:text-6xl lg:text-7xl font-bold text-text mb-6 tracking-tight'>
                             Events
                         </h1>
                         <p className='text-xl md:text-2xl text-text/70 max-w-2xl font-light leading-relaxed'>

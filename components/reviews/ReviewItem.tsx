@@ -256,7 +256,7 @@ const ReviewItem = React.memo(function ReviewItem({
                     ))}
                 </div>
 
-                <div className='text-sm text-text/80 leading-relaxed font-serif'>
+                <div className='text-sm text-text/80 leading-relaxed '>
                     <MarkdownRender content={review.comment} />
                 </div>
             </div>

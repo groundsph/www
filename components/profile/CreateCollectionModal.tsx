@@ -61,7 +61,7 @@ export default function CreateCollectionModal({
             <div className='relative w-full max-w-md bg-background rounded-2xl shadow-xl overflow-hidden'>
                 {/* Header */}
                 <div className='flex items-center justify-between px-6 py-4 border-b border-secondary/20'>
-                    <h2 className='font-serif text-xl font-semibold text-text'>
+                    <h2 className='text-xl font-semibold text-text'>
                         Create Collection
                     </h2>
                     <button

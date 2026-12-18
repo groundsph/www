@@ -181,7 +181,7 @@ export default function EventEditor({
             {/* Header */}
             <div className='flex items-center justify-between px-6 py-4 border-b border-text/10'>
                 <div>
-                    <h2 className='text-xl font-bold font-serif text-text'>
+                    <h2 className='text-xl font-bold text-text'>
                         {event ? "Edit Event" : "Create New Event"}
                     </h2>
                     {cafeName && (

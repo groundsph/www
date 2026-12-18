@@ -8,7 +8,7 @@ export default function robots(): MetadataRoute.Robots {
             {
                 userAgent: '*',
                 allow: '/',
-                disallow: ['/api/', '/manage/', '/owner/', '/auth/', '/community/crawls/create', '/community/crawls/*/edit'],
+                disallow: ['/api/', '/manage/', '/owner/', '/auth', '/community/crawls/create', '/community/crawls/*/edit'],
             },
             {
                 userAgent: ['GPTBot', 'ChatGPT-User', 'CCBot', 'Google-Extended', 'anthropic-ai', 'Claude-Web'],

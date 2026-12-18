@@ -306,7 +306,7 @@ export default function VerificationsQueue({
             {/* Header */}
             <div className='flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between'>
                 <div>
-                    <h1 className='font-serif text-2xl md:text-3xl font-bold text-text'>
+                    <h1 className='text-2xl md:text-3xl font-bold text-text'>
                         Ownership Verifications
                     </h1>
                     <p className='text-text/60 mt-1'>
@@ -411,7 +411,7 @@ export default function VerificationsQueue({
                             >
                                 <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
                                     <div className='min-w-0'>
-                                        <h2 className='font-serif text-lg font-semibold text-text truncate'>
+                                        <h2 className='text-lg font-semibold text-text truncate'>
                                             {request.cafe?.name ??
                                                 "Cafe no longer exists"}
                                         </h2>

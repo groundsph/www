@@ -3,6 +3,7 @@
 import { motion, AnimatePresence } from "motion/react"
 import { Plus, Trash2 } from "lucide-react"
 import { MENU_CATEGORIES } from "@/utils/types/owner"
+import { ALLERGENS, ALLERGEN_LABELS } from "@/utils/allergens"
 import { cn } from "@/utils/cn"
 
 export interface SizeOption {
@@ -21,6 +22,7 @@ export interface MenuItemFormData {
     isSignature: boolean
     isVegan: boolean
     isVegetarian: boolean
+    allergens: string[]
     calories: string
     sizeOptions: SizeOption[]
 }
@@ -287,6 +289,41 @@ export default function MenuItemFormFields({
                             label={label}
                         />
                     ))}
+                </div>
+            </div>
+
+            {/* Allergens */}
+            <div className="space-y-2">
+                <label className="block text-sm font-medium text-text/80 text-left">
+                    Contains allergens
+                </label>
+                <div className="flex flex-wrap gap-2">
+                    {ALLERGENS.map((allergen) => {
+                        const selected = (data.allergens ?? []).includes(allergen)
+                        return (
+                            <button
+                                key={allergen}
+                                type="button"
+                                onClick={() =>
+                                    onChange({
+                                        allergens: selected
+                                            ? (data.allergens ?? []).filter(
+                                                  (entry) => entry !== allergen
+                                              )
+                                            : [...(data.allergens ?? []), allergen],
+                                    })
+                                }
+                                className={cn(
+                                    "px-3 py-1.5 rounded-full text-sm font-medium transition-colors",
+                                    selected
+                                        ? "bg-red-500/80 text-white"
+                                        : "bg-text/10 text-text/70 hover:bg-text/20"
+                                )}
+                            >
+                                {ALLERGEN_LABELS[allergen]}
+                            </button>
+                        )
+                    })}
                 </div>
             </div>
 

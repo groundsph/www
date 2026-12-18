@@ -43,7 +43,7 @@ export default function SubmitCafeSection({
                 transition={{ duration: 0.8, ease: "easeOut" }}
                 className='text-center z-10'
             >
-                <h2 className='font-serif text-3xl md:text-4xl font-bold text-background mb-3'>
+                <h2 className='text-3xl md:text-4xl font-bold text-background mb-3'>
                     Found a spot we missed?
                 </h2>
                 <p className='max-w-md mx-auto text-background/90 mb-6'>

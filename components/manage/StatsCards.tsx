@@ -88,7 +88,7 @@ export default function StatsCards() {
             animate='show'
             className='space-y-6'
         >
-            <h2 className='text-xl font-bold font-serif flex items-center gap-2'>
+            <h2 className='text-xl font-bold flex items-center gap-2'>
                 <ServerIcon className='w-6 h-6 text-primary' />
                 System Overview
             </h2>

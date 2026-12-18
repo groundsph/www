@@ -26,6 +26,7 @@ interface SuggestMenuItemModalProps {
         is_signature?: boolean
         is_vegan?: boolean
         is_vegetarian?: boolean
+        allergens?: string[] | null
         calories?: number | null
         size_options?: Array<{ label: string; price: number }> | null
     }
@@ -54,6 +55,7 @@ export default function SuggestMenuItemModal({
     const [isSignature, setIsSignature] = useState(false)
     const [isVegan, setIsVegan] = useState(false)
     const [isVegetarian, setIsVegetarian] = useState(false)
+    const [allergens, setAllergens] = useState<string[]>([])
     const [calories, setCalories] = useState("")
     const [sizeOptions, setSizeOptions] = useState<SizeOption[]>([])
 
@@ -71,6 +73,7 @@ export default function SuggestMenuItemModal({
                 setIsSignature(existingItem.is_signature ?? false)
                 setIsVegan(existingItem.is_vegan ?? false)
                 setIsVegetarian(existingItem.is_vegetarian ?? false)
+                setAllergens(existingItem.allergens ?? [])
                 setCalories(existingItem.calories?.toString() ?? "")
                 setSizeOptions(existingItem.size_options ?? [])
             } else {
@@ -84,6 +87,7 @@ export default function SuggestMenuItemModal({
                 setIsSignature(false)
                 setIsVegan(false)
                 setIsVegetarian(false)
+                setAllergens([])
                 setCalories("")
                 setSizeOptions([])
             }
@@ -139,6 +143,7 @@ export default function SuggestMenuItemModal({
                     is_signature: isSignature,
                     is_vegan: isVegan,
                     is_vegetarian: isVegetarian,
+                    allergens,
                     calories: calories ? parseInt(calories, 10) : null,
                     size_options:
                         sizeOptions.length > 0
@@ -192,7 +197,7 @@ export default function SuggestMenuItemModal({
                                         ? "Suggest Edit"
                                         : "Log an Item"}
                                 </span>
-                                <h2 className='text-xl font-serif font-semibold text-text'>
+                                <h2 className='text-xl font-semibold text-text'>
                                     {cafeName}
                                 </h2>
                             </div>
@@ -238,6 +243,7 @@ export default function SuggestMenuItemModal({
                                         isSignature,
                                         isVegan,
                                         isVegetarian,
+                                        allergens,
                                         calories,
                                         sizeOptions,
                                     }}
@@ -252,6 +258,7 @@ export default function SuggestMenuItemModal({
                                         if (updates.isSignature !== undefined) setIsSignature(updates.isSignature)
                                         if (updates.isVegan !== undefined) setIsVegan(updates.isVegan)
                                         if (updates.isVegetarian !== undefined) setIsVegetarian(updates.isVegetarian)
+                                        if (updates.allergens !== undefined) setAllergens(updates.allergens)
                                         if (updates.calories !== undefined) setCalories(updates.calories)
                                         if (updates.sizeOptions !== undefined) setSizeOptions(updates.sizeOptions)
                                     }}

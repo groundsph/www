@@ -1,0 +1,26 @@
+# 49: Owner: menu items, review responses, pinning, analytics
+
+**What to build:** A cafe owner keeps their menu current without waiting for review, responds to
+reviews, pins one, and reads how their cafe is performing.
+
+**Type:** feature
+
+**Blocked by:** 48
+
+**Builds on:** `docs/superpowers/specs/2026-12-11-api-owner-admin-surface.md` (Owner endpoints),
+`docs/adr/0003-menu-writes-are-trusted-by-role.md`, `GLOSSARY.md`.
+
+**Seams:** the auth guard boundary. Catches an owner writing to another cafe's menu and a response
+attributed to the wrong cafe. Misses the menu suggestion queue, which belongs to the moderation tickets.
+
+**Tracker:** https://git.ranio.xyz/groundsph/www/issues/113
+**Tracker state:** blocked
+**Status:** ready
+
+- [ ] [test] An owner adds, edits and removes menu items on their own cafe and is refused another's
+- [ ] [test] An owner's direct menu write records its provenance as community-submitted
+- [ ] [test] An owner responds to a review on their own cafe, removes their response, and pins and
+  unpins one
+- [ ] [test] An owner cannot respond to or pin a review on a cafe they do not own
+- [ ] [test] An owner reads their cafe's analytics and exports them, and is refused another cafe's
+- [ ] [inspect] The report names the analytics window and confirms it matches the website's

@@ -6,7 +6,7 @@ const CafeMiniMapInternal = dynamic(() => import("./CafeMiniMapInternal"), {
     ssr: false,
     loading: () => (
         <div className='w-full h-full min-h-[180px] flex items-center justify-center bg-secondary/20 rounded-xl'>
-            <p className='text-text/50 font-serif text-sm'>Loading map...</p>
+            <p className='text-text/50 text-sm'>Loading map...</p>
         </div>
     ),
 })

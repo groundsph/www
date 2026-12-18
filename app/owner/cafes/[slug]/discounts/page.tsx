@@ -6,7 +6,7 @@ import { getCampaignsForCafe } from "@/app/api/actions/discount"
 import DiscountDashboard from "@/components/owner/DiscountDashboard"
 
 export const metadata: Metadata = {
-  title: "Discount Management | Grounds",
+  title: "Discount Management",
   description: "Manage discount campaigns and vouchers for your cafe.",
 }
 

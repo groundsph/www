@@ -3,7 +3,7 @@ import { redirect } from "next/navigation"
 import { getCurrentUser } from "@/lib/auth"
 
 export const metadata: Metadata = {
-  title: "Claim Voucher | Grounds",
+  title: "Claim Voucher",
   description: "Claim your discount voucher.",
 }
 

@@ -46,7 +46,7 @@ export default function EditorHeader({
                     </Link>
                 )}
                 <div className='min-w-0'>
-                    <h1 className='truncate font-serif text-2xl font-bold'>{title}</h1>
+                    <h1 className='truncate text-2xl font-bold'>{title}</h1>
                     {subtitle && <p className='text-sm text-text/60'>{subtitle}</p>}
                     {chips && chips.length > 0 && (
                         <div data-testid='editor-chips' className='mt-2 flex flex-wrap gap-2'>

@@ -170,7 +170,7 @@ export default function VisitHistory({
             <div className={`w-full ${className}`}>
                 <div className='flex items-center gap-2 mb-4'>
                     <Route className='w-5 h-5' />
-                    <h2 className='text-xl font-semibold font-serif'>
+                    <h2 className='text-xl font-semibold '>
                         Visit History
                     </h2>
                 </div>
@@ -189,7 +189,7 @@ export default function VisitHistory({
         <div className={`w-full ${className}`}>
             <div className='flex items-center gap-2 mb-4'>
                 <Route className='w-4 h-4 sm:w-5 sm:h-5' />
-                <h2 className='text-lg sm:text-xl font-semibold font-serif'>
+                <h2 className='text-lg sm:text-xl font-semibold '>
                     Visit History
                 </h2>
                 <span className='bg-primary/15 text-primary text-xs sm:text-sm font-bold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full'>

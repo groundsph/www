@@ -14,7 +14,7 @@ export default function SectionCard({ title, description, actions, children, cla
         <section className={cn("rounded-xl border border-tertiary/50 bg-background p-5 shadow-sm", className)}>
             <div className='mb-4 flex items-start justify-between gap-4'>
                 <div>
-                    <h2 className='font-serif text-lg font-semibold text-text'>{title}</h2>
+                    <h2 className='text-lg font-semibold text-text'>{title}</h2>
                     {description && <p className='mt-1 text-sm text-text/60'>{description}</p>}
                 </div>
                 {actions}

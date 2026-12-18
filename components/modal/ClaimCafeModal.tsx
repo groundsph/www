@@ -198,7 +198,7 @@ export default function ClaimCafeModal({
                                             the owner or an authorized
                                             representative. It is completely
                                             free to claim and manage your
-                                            business on Grounds.{" "}
+                                            business on GroundsPH.{" "}
                                             <Link
                                                 href='/for-owners'
                                                 className='font-medium text-primary hover:underline'

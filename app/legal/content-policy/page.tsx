@@ -19,7 +19,7 @@ export default function ContentPolicyPage() {
                 Back to Legal
             </Link>
 
-            <h1 className='text-4xl md:text-5xl font-bold font-serif mb-2'>
+            <h1 className='text-4xl md:text-5xl font-bold mb-2'>
                 Content & Copyright Policy
             </h1>
             <p className='text-text/50 text-sm mb-8'>
@@ -28,7 +28,7 @@ export default function ContentPolicyPage() {
 
             <div className='prose prose-neutral max-w-none space-y-8'>
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         1. Community-Contributed Content
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -55,7 +55,7 @@ export default function ContentPolicyPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         2. Photo and Image Policy
                     </h2>
                     <p className='text-text/80 leading-relaxed mb-4'>
@@ -86,7 +86,7 @@ export default function ContentPolicyPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         3. Public Business Information
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -100,7 +100,7 @@ export default function ContentPolicyPage() {
                 </section>
 
                 <section className='bg-secondary/10 border border-secondary/30 rounded-xl p-6'>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         4. Copyright Takedown Procedure
                     </h2>
                     <p className='text-text/80 leading-relaxed mb-4'>
@@ -151,7 +151,7 @@ export default function ContentPolicyPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         5. Cafe Owner Content Removal
                     </h2>
                     <p className='text-text/80 leading-relaxed mb-4'>
@@ -187,7 +187,7 @@ export default function ContentPolicyPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         6. Review Guidelines
                     </h2>
                     <p className='text-text/80 leading-relaxed mb-4'>
@@ -210,7 +210,7 @@ export default function ContentPolicyPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         7. Disclaimer
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -225,7 +225,7 @@ export default function ContentPolicyPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         8. Contact
                     </h2>
                     <p className='text-text/80 leading-relaxed'>

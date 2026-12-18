@@ -2,6 +2,7 @@
 
 import { db } from "@/db"
 import { toStoredThumbnail } from "@/utils/extras"
+import { normalizeAllergens } from "@/utils/allergens"
 import {
     cafes,
     cafeStories,
@@ -925,6 +926,7 @@ export async function getCafeMenuItems(cafeId: string): Promise<CafeMenuItem[]> 
         calories: item.calories ?? null,
         is_vegan: item.isVegan ?? false,
         is_vegetarian: item.isVegetarian ?? false,
+        allergens: item.allergens ?? null,
         size_options: item.sizeOptions ?? null,
         last_updated_by: item.lastUpdatedBy ?? null,
         community_submitted: item.communitySubmitted ?? false,
@@ -987,6 +989,7 @@ export async function addMenuItem(
             calories: item.calories ?? null,
             isVegan: item.is_vegan || false,
             isVegetarian: item.is_vegetarian || false,
+            allergens: normalizeAllergens(item.allergens),
             sizeOptions: item.size_options ?? [],
             sortOrder,
         }).returning()
@@ -1015,6 +1018,7 @@ export async function addMenuItem(
                 calories: newItem.calories ?? null,
                 is_vegan: newItem.isVegan ?? false,
                 is_vegetarian: newItem.isVegetarian ?? false,
+                allergens: newItem.allergens ?? null,
                 size_options: newItem.sizeOptions ?? null,
                 last_updated_by: newItem.lastUpdatedBy ?? null,
                 community_submitted: newItem.communitySubmitted ?? false,
@@ -1086,6 +1090,7 @@ export async function updateMenuItem(
     if (updates.calories !== undefined) drizzleUpdates.calories = updates.calories
     if (updates.is_vegan !== undefined) drizzleUpdates.isVegan = updates.is_vegan
     if (updates.is_vegetarian !== undefined) drizzleUpdates.isVegetarian = updates.is_vegetarian
+    if (updates.allergens !== undefined) drizzleUpdates.allergens = normalizeAllergens(updates.allergens)
     if (updates.size_options !== undefined) drizzleUpdates.sizeOptions = updates.size_options
 
     try {

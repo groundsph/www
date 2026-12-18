@@ -22,26 +22,26 @@ import {
 export const metadata: Metadata = {
     title: "Roadmap - What We're Building Next",
     description:
-        "See what's coming to Grounds. Our public roadmap shows features in progress like AI Chat for cafe recommendations, enhanced search and decaf filters, upcoming auth improvements, and future plans like a mobile app and dark mode.",
+        "See what's coming to GroundsPH. Our public roadmap shows features in progress like AI Chat for cafe recommendations, enhanced search and decaf filters, upcoming auth improvements, and future plans like a mobile app and dark mode.",
     keywords: [
-        "Grounds roadmap",
+        "GroundsPH roadmap",
         "cafe app features",
         "upcoming features",
         "product roadmap",
-        "Grounds updates",
+        "GroundsPH updates",
         "cafe finder features",
     ],
     openGraph: {
-        title: "Roadmap - What We're Building Next | Grounds",
+        title: "Roadmap - What We're Building Next | GroundsPH",
         description:
-            "See what's coming to Grounds. Explore features we're building, what's up next, and ideas we're exploring for the future of cafe discovery.",
+            "See what's coming to GroundsPH. Explore features we're building, what's up next, and ideas we're exploring for the future of cafe discovery.",
         type: "website",
     },
     twitter: {
         card: "summary",
-        title: "Roadmap | Grounds",
+        title: "Roadmap | GroundsPH",
         description:
-            "See what's coming to Grounds — enhanced search, passkey support, hidden cafes, and more.",
+            "See what's coming to GroundsPH — enhanced search, passkey support, hidden cafes, and more.",
     },
 }
 
@@ -174,7 +174,7 @@ function RoadmapSection({
         <div className='flex flex-col gap-6'>
             <div className='flex items-center gap-3'>
                 <div className={`p-2 rounded-xl ${accentColor}`}>{Icon}</div>
-                <h2 className='text-2xl font-bold font-serif text-text'>
+                <h2 className='text-2xl font-bold text-text'>
                     {title}
                 </h2>
             </div>
@@ -222,7 +222,7 @@ export default function RoadmapPage() {
                     <span className='inline-block px-3 py-1 mb-4 bg-background/50 backdrop-blur-sm border border-text/5 rounded-full text-xs font-medium text-text/60 uppercase tracking-wider'>
                         Product Roadmap
                     </span>
-                    <h1 className='text-5xl md:text-6xl lg:text-7xl font-bold font-serif text-text mb-6 tracking-tight'>
+                    <h1 className='text-5xl md:text-6xl lg:text-7xl font-bold text-text mb-6 tracking-tight'>
                         What{"'"}s Next
                     </h1>
                     <p className='text-xl md:text-2xl text-text/70 max-w-2xl font-light leading-relaxed'>

@@ -53,7 +53,7 @@ export async function notifyDiscord(
                         },
                     ],
                     footer: {
-                        text: "Grounds • Cafe Submission"
+                        text: "GroundsPH • Cafe Submission"
                     },
                     timestamp: new Date().toISOString()
                 }]
@@ -128,7 +128,7 @@ export async function notifyDiscordReviewReport(
                         },
                     ],
                     footer: {
-                        text: "Grounds • Review Report"
+                        text: "GroundsPH • Review Report"
                     },
                     timestamp: new Date().toISOString()
                 }]
@@ -204,7 +204,7 @@ export async function notifyDiscordEditSuggestion(
                         },
                     ],
                     footer: {
-                        text: "Grounds • Edit Suggestion"
+                        text: "GroundsPH • Edit Suggestion"
                     },
                     timestamp: new Date().toISOString()
                 }]
@@ -289,7 +289,7 @@ export async function notifyDiscordCafeClaim(
                         },
                     ],
                     footer: {
-                        text: "Grounds • Cafe Claim"
+                        text: "GroundsPH • Cafe Claim"
                     },
                     timestamp: new Date().toISOString()
                 }]
@@ -396,7 +396,7 @@ export async function notifyDiscordBlogSubmission(
                         },
                     ],
                     footer: {
-                        text: "Grounds • Blog Submission"
+                        text: "GroundsPH • Blog Submission"
                     },
                     timestamp: new Date().toISOString()
                 }]
@@ -465,7 +465,7 @@ export async function notifyDiscordBlogApproved(
                         },
                     ],
                     footer: {
-                        text: "Grounds • Blog Approval"
+                        text: "GroundsPH • Blog Approval"
                     },
                     timestamp: new Date().toISOString()
                 }]
@@ -545,7 +545,7 @@ export async function notifyDiscordBlogReport(
                         },
                     ],
                     footer: {
-                        text: "Grounds • Blog Report"
+                        text: "GroundsPH • Blog Report"
                     },
                     timestamp: new Date().toISOString()
                 }]
@@ -635,7 +635,7 @@ export async function notifyDiscordEventSubmission(
                         },
                     ],
                     footer: {
-                        text: "Grounds • Event Submission"
+                        text: "GroundsPH • Event Submission"
                     },
                     timestamp: new Date().toISOString()
                 }]
@@ -738,7 +738,7 @@ export async function notifyDiscordCritical(
                         },
                     ],
                     footer: {
-                        text: "Grounds • Critical Alert",
+                        text: "GroundsPH • Critical Alert",
                     },
                     timestamp: new Date().toISOString(),
                 }],
@@ -805,7 +805,7 @@ export async function notifyDiscordMenuScanBatch(
                         },
                     ],
                     footer: {
-                        text: "Grounds • Menu Scan Review"
+                        text: "GroundsPH • Menu Scan Review"
                     },
                     timestamp: new Date().toISOString()
                 }]
@@ -874,7 +874,7 @@ export async function notifyDiscordMenuSuggestion(
                     color: colors[suggestion.type],
                     fields,
                     footer: {
-                        text: "Grounds • Menu Suggestions"
+                        text: "GroundsPH • Menu Suggestions"
                     },
                     timestamp: new Date().toISOString()
                 }]

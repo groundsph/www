@@ -123,7 +123,7 @@ export default function EventsManagement({
             <div className='flex items-center justify-between'>
                 <div className='flex items-center gap-3'>
                     <CalendarIcon className='w-6 h-6 text-primary' />
-                    <h2 className='text-xl font-bold font-serif'>
+                    <h2 className='text-xl font-bold '>
                         {cafeId ? "Cafe Events" : "Events Management"}
                     </h2>
                     <span className='px-2 py-0.5 bg-text/10 text-text/60 text-sm rounded-full'>

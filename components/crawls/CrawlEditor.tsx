@@ -429,7 +429,7 @@ export default function CrawlEditor({
                         >
                             <ArrowLeft className='w-5 h-5' />
                         </Link>
-                        <h1 className='font-serif text-xl font-bold text-text'>
+                        <h1 className='text-xl font-bold text-text'>
                             {mode === "create" ? "Create Crawl" : "Edit Crawl"}
                         </h1>
                     </div>
@@ -846,7 +846,7 @@ export default function CrawlEditor({
                         onClick={() => setShowDeleteConfirm(false)}
                     />
                     <div className='relative w-full max-w-sm bg-background rounded-2xl p-6 shadow-xl'>
-                        <h3 className='font-serif text-xl font-semibold text-text mb-2'>
+                        <h3 className='text-xl font-semibold text-text mb-2'>
                             Delete Crawl?
                         </h3>
                         <p className='text-text/60 mb-6'>

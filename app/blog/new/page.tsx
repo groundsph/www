@@ -3,8 +3,8 @@ import { getCurrentUser } from "@/lib/auth"
 import CommunityBlogCreateClient from "./CommunityBlogCreateClient"
 
 export const metadata = {
-    title: "Create Community Post | Grounds",
-    description: "Share your coffee story with the Grounds community",
+    title: "Create Community Post",
+    description: "Share your coffee story with the GroundsPH community",
 }
 
 export const dynamic = "force-dynamic"

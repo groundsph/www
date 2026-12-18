@@ -142,7 +142,7 @@ export default function SiteAnalyticsPanel() {
         >
             {/* Header with Date Range Picker */}
             <div className='flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4'>
-                <h2 className='text-xl font-bold font-serif flex items-center gap-2'>
+                <h2 className='text-xl font-bold flex items-center gap-2'>
                     <BarChart3 className='w-6 h-6 text-primary' />
                     Site Analytics
                 </h2>

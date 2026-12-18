@@ -5,6 +5,7 @@ import { menuItemSuggestions, cafeMenuItems, cafes, profiles } from "@/db/schema
 import { getCurrentUser } from "@/lib/auth"
 import { eq, and, count, desc } from "drizzle-orm"
 import { revalidateCafePages, revalidateCafeIndex } from "@/utils/cafe-routes"
+import { normalizeAllergens } from "@/utils/allergens"
 import { getStaffRole } from "@/utils/auth/staff-role"
 import { notifyDiscordMenuSuggestion } from "./notify"
 
@@ -20,6 +21,7 @@ export interface MenuItemSuggestionData {
     calories?: number | null
     is_vegan?: boolean
     is_vegetarian?: boolean
+    allergens?: string[]
     size_options?: Array<{ label: string; price: number }> | null
 }
 
@@ -52,6 +54,7 @@ function menuItemOfSuggestion(suggestion: {
         calories: data.calories || null,
         isVegan: data.is_vegan || false,
         isVegetarian: data.is_vegetarian || false,
+        allergens: normalizeAllergens(data.allergens),
         sizeOptions: data.size_options || null,
         communitySubmitted: true,
         lastUpdatedBy: suggestion.userId,
@@ -257,6 +260,7 @@ export async function approveMenuItemSuggestion(suggestionId: string) {
                     calories: data.calories || null,
                     isVegan: data.is_vegan,
                     isVegetarian: data.is_vegetarian,
+                    allergens: normalizeAllergens(data.allergens),
                     sizeOptions: data.size_options || null,
                     lastUpdatedBy: suggestion.userId,
                 })

@@ -256,7 +256,7 @@ export default async function BlogPostPage({
                     </div>
 
                     {/* Title */}
-                    <h1 className='text-3xl md:text-4xl lg:text-5xl font-bold font-serif text-text mb-6 leading-tight'>
+                    <h1 className='text-3xl md:text-4xl lg:text-5xl font-bold text-text mb-6 leading-tight'>
                         {post.title}
                     </h1>
 
@@ -380,7 +380,7 @@ export default async function BlogPostPage({
                 {filteredRelated.length > 0 && (
                     <section className='max-w-6xl mx-auto'>
                         <div className='flex items-center justify-between mb-8'>
-                            <h2 className='text-2xl font-bold font-serif text-text'>
+                            <h2 className='text-2xl font-bold text-text'>
                                 Related Posts
                             </h2>
                             <Link
@@ -398,7 +398,7 @@ export default async function BlogPostPage({
                                     href={`/blog/${relatedPost.slug}`}
                                     className='group flex items-start gap-5 hover:bg-secondary/5 p-4 -mx-4 rounded-xl transition-all'
                                 >
-                                    <span className='font-serif text-3xl font-bold text-text/10 group-hover:text-primary transition-colors min-w-10 text-right mt-0.5'>
+                                    <span className='text-3xl font-bold text-text/10 group-hover:text-primary transition-colors min-w-10 text-right mt-0.5'>
                                         {String(idx + 1).padStart(2, "0")}
                                     </span>
                                     <div className='flex flex-col gap-1.5'>

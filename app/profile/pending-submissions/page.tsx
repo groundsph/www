@@ -29,7 +29,7 @@ export default async function PendingSubmissionsPage() {
                     <ArrowLeft className="w-5 h-5" />
                 </Link>
                 <div>
-                    <h1 className="text-2xl font-bold font-serif">
+                    <h1 className="text-2xl font-bold">
                         Pending Submissions
                     </h1>
                     <p className="text-text/60 text-sm">

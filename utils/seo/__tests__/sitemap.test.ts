@@ -109,3 +109,36 @@ describe("buildSitemapEntries", () => {
         expect(entries[0].url).toBe("https://grounds.ph/")
     })
 })
+
+describe("city location pages", () => {
+    it("emits a sitemap entry per city landing page", () => {
+        const entries = buildSitemapEntries({
+            baseUrl: "https://grounds.ph",
+            staticPages: [],
+            cafes: [],
+            blogs: [],
+            menus: [],
+            collections: [],
+            crawls: [],
+            profiles: [],
+            locations: [
+                { province: "Cebu", city: "Cebu City", updatedAt: new Date("2026-12-01T00:00:00Z") },
+                { province: "Metro Manila", city: "Makati" },
+            ],
+        })
+
+        const cebu = entries.find(
+            (entry) =>
+                entry.url === "https://grounds.ph/cafes/location/cebu/cebu-city",
+        )
+        const makati = entries.find(
+            (entry) =>
+                entry.url === "https://grounds.ph/cafes/location/metro-manila/makati",
+        )
+
+        expect(cebu).toBeTruthy()
+        expect(cebu?.changeFrequency).toBe("weekly")
+        expect(cebu?.priority).toBe(0.6)
+        expect(makati).toBeTruthy()
+    })
+})

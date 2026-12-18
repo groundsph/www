@@ -3,7 +3,7 @@ import SubmitPageContent from "@/components/submit/SubmitPage"
 
 export const metadata: Metadata = {
     title: "Submit a Cafe",
-    description: "Submit a new cafe to Grounds",
+    description: "Submit a new cafe to GroundsPH",
 }
 
 export default function SubmitPage() {

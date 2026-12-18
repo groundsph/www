@@ -70,11 +70,11 @@ export default function SupportersSection() {
                     transition={{ duration: 0.5 }}
                     className='text-center z-10'
                 >
-                    <h2 className='font-serif text-3xl md:text-4xl font-bold text-background mb-3'>
-                        Support Grounds
+                    <h2 className='text-3xl md:text-4xl font-bold text-background mb-3'>
+                        Support GroundsPH
                     </h2>
                     <p className='text-background/90 max-w-md mx-auto mb-6'>
-                        Grounds is a community-driven platform funded entirely
+                        GroundsPH is a community-driven platform funded entirely
                         by supporters like you. Help us keep the coffee flowing!
                     </p>
                     <div className='flex flex-col sm:flex-row items-center justify-center gap-3'>
@@ -105,11 +105,11 @@ export default function SupportersSection() {
                         transition={{ duration: 0.5, delay: 0.2 }}
                         className='text-center mb-8'
                     >
-                        <h3 className='font-serif text-2xl font-semibold text-text mb-2'>
+                        <h3 className='text-2xl font-semibold text-text mb-2'>
                             Our Supporters
                         </h3>
                         <p className='text-text/60 text-sm'>
-                            Thank you to everyone who helps keep Grounds running
+                            Thank you to everyone who helps keep GroundsPH running
                             ☕
                         </p>
                     </motion.div>
@@ -241,7 +241,7 @@ export default function SupportersSection() {
                         className='bg-text/5 border border-text/10 rounded-2xl p-8 text-center'
                     >
                         <Heart className='w-10 h-10 text-primary opacity-30 mx-auto mb-3' />
-                        <h3 className='font-serif text-xl font-semibold text-text mb-2'>
+                        <h3 className='text-xl font-semibold text-text mb-2'>
                             Be Our First Supporter
                         </h3>
                         <p className='text-text/60 text-sm max-w-md mx-auto mb-4'>

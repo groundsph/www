@@ -12,11 +12,11 @@ import { buildBreadcrumbList } from "@/utils/seo/breadcrumbs"
 export const metadata: Metadata = {
     title: "Cafe Owner Benefits",
     description:
-        "Claim your cafe on Grounds for free. Edit your listing, build a menu, run discount vouchers, reply to reviews and see your page analytics — with no subscription and no commission.",
+        "Claim your cafe on GroundsPH for free. Edit your listing, build a menu, run discount vouchers, reply to reviews and see your page analytics — with no subscription and no commission.",
     keywords: [
         "claim cafe listing",
         "cafe owner Philippines",
-        "add my cafe to Grounds",
+        "add my cafe to GroundsPH",
         "free cafe listing",
         "cafe management tools",
         "cafe discounts Philippines",
@@ -25,16 +25,16 @@ export const metadata: Metadata = {
         canonical: "/for-owners",
     },
     openGraph: {
-        title: "Cafe Owner Benefits | Grounds",
+        title: "Cafe Owner Benefits | GroundsPH",
         description:
-            "Everything a cafe owner gets on Grounds: a listing you control, a real menu, discount vouchers, review replies and page analytics. Free to claim, free to manage.",
+            "Everything a cafe owner gets on GroundsPH: a listing you control, a real menu, discount vouchers, review replies and page analytics. Free to claim, free to manage.",
         type: "website",
     },
     twitter: {
         card: "summary",
-        title: "Cafe Owner Benefits | Grounds",
+        title: "Cafe Owner Benefits | GroundsPH",
         description:
-            "Claim your cafe on Grounds for free. No subscription, no commission, no card.",
+            "Claim your cafe on GroundsPH for free. No subscription, no commission, no card.",
     },
 }
 

@@ -211,7 +211,7 @@ export default function CafeMonthlyLeaderboard({
             ) : leaderboard.length === 0 ? (
                 <div className="text-center py-16">
                     <Trophy className="w-16 h-16 text-secondary opacity-40 mx-auto mb-4" />
-                    <h3 className="text-xl font-serif font-semibold text-text mb-2">
+                    <h3 className="text-xl font-semibold text-text mb-2">
                         No cafes ranked this month
                     </h3>
                     <p className="text-text/60">

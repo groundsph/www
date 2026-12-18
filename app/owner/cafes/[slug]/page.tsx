@@ -10,7 +10,7 @@ import {
 import CafeManagement from "@/components/owner/CafeManagement"
 
 export const metadata: Metadata = {
-    title: "Manage Cafe | Grounds",
+    title: "Manage Cafe",
     description: "Manage your cafe details, reviews, and settings.",
 }
 

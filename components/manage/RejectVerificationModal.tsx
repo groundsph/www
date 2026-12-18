@@ -72,7 +72,7 @@ export default function RejectVerificationModal({
                                 <AlertTriangle className='w-5 h-5' />
                             </div>
                             <div>
-                                <h3 className='font-serif text-lg font-semibold text-text'>
+                                <h3 className='text-lg font-semibold text-text'>
                                     Reject ownership request
                                 </h3>
                                 <p className='text-xs text-text/60 truncate max-w-[200px]'>

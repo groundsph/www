@@ -173,7 +173,7 @@ export default function CollectionView({
 
                     {/* Collection Details */}
                     <div className='flex-1 flex flex-col min-w-0'>
-                        <h1 className='font-serif text-xl md:text-4xl font-bold text-text mb-1 md:mb-3 line-clamp-2'>
+                        <h1 className='text-xl md:text-4xl font-bold text-text mb-1 md:mb-3 line-clamp-2'>
                             {collection.title}
                         </h1>
 
@@ -321,7 +321,7 @@ export default function CollectionView({
                 {validCafes.length === 0 ? (
                     <div className='text-center py-16'>
                         <Coffee className='w-16 h-16 text-secondary opacity-40 mx-auto mb-4' />
-                        <h3 className='text-xl font-serif font-semibold text-text mb-2'>
+                        <h3 className='text-xl font-semibold text-text mb-2'>
                             No cafes yet
                         </h3>
                         <p className='text-text/60'>
@@ -371,7 +371,7 @@ export default function CollectionView({
 
                                 {/* Info */}
                                 <div className='flex-1 min-w-0 flex flex-col justify-center'>
-                                    <h3 className='font-serif font-semibold text-base md:text-lg text-text group-hover:text-primary transition-colors line-clamp-1'>
+                                    <h3 className='font-semibold text-base md:text-lg text-text group-hover:text-primary transition-colors line-clamp-1'>
                                         {cafe.name}
                                     </h3>
                                     <div className='flex items-center gap-1.5 text-text/60 text-xs md:text-sm mt-0.5 md:mt-1'>

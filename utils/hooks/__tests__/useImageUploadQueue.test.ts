@@ -106,3 +106,99 @@ describe("useImageUploadQueue", () => {
         expect(completed[0]).toContain("https://cdn.grounds.ph/cafes/x/")
     })
 })
+
+describe("useImageUploadQueue — iOS photo library compatibility", () => {
+    const uploaded = async (f: File) => ({ success: true, url: `https://cdn.grounds.ph/cafes/x/${f.name}` })
+
+    it("accepts HEIC and HEIF photos from the iOS Photos library", async () => {
+        const { result } = renderHook(() => useImageUploadQueue({
+            purpose: "cafe-gallery",
+            compress: async (_purpose, f) => f,
+            upload: uploaded,
+        }))
+
+        act(() => result.current.enqueue([
+            new File(["x"], "IMG_0001.HEIC", { type: "image/heic" }),
+            new File(["x"], "IMG_0002.heif", { type: "image/heif" }),
+        ]))
+
+        await waitForSettled(() => expect(result.current.items.every(i => i.status === "done")).toBe(true))
+        expect(result.current.items).toHaveLength(2)
+    })
+
+    it("accepts a picked photo that arrives with an empty MIME type", async () => {
+        const { result } = renderHook(() => useImageUploadQueue({
+            purpose: "cafe-gallery",
+            compress: async (_purpose, f) => f,
+            upload: uploaded,
+        }))
+
+        act(() => result.current.enqueue([new File(["x"], "IMG_0003.HEIC", { type: "" })]))
+
+        await waitForSettled(() => expect(result.current.items).toHaveLength(1))
+        expect(result.current.items[0].fileName).toBe("IMG_0003.HEIC")
+    })
+
+    it("tells the caller why a file was rejected instead of dropping it silently", async () => {
+        const rejections: Array<[string, string]> = []
+        const { result } = renderHook(() => useImageUploadQueue({
+            purpose: "cafe-gallery",
+            compress: async (_purpose, f) => f,
+            upload: uploaded,
+            onReject: (name, reason) => rejections.push([name, reason]),
+        }))
+
+        act(() => result.current.enqueue([
+            new File(["x"], "notes.txt", { type: "text/plain" }),
+            new File([new Uint8Array(6 * 1024 * 1024)], "huge.jpg", { type: "image/jpeg" }),
+        ]))
+
+        expect(rejections).toHaveLength(2)
+        expect(rejections[0][1]).toContain("not a supported image")
+        expect(rejections[1][1]).toContain("larger than 5MB")
+        expect(result.current.items).toHaveLength(0)
+    })
+
+    it("frees a slot once an upload is cleared so the cap counts live items", async () => {
+        let uploadCalls = 0
+        const { result } = renderHook(() => useImageUploadQueue({
+            purpose: "cafe-gallery",
+            maxFiles: 1,
+            compress: async (_purpose, f) => f,
+            upload: async (f) => {
+                uploadCalls += 1
+                return { success: true, url: f.name }
+            },
+        }))
+
+        act(() => result.current.enqueue([file("a.png")]))
+        await waitForSettled(() => expect(result.current.items[0]?.status).toBe("done"))
+
+        act(() => result.current.clearCompleted())
+
+        act(() => result.current.enqueue([file("b.png")]))
+        await waitForSettled(() => expect(uploadCalls).toBe(2))
+        expect(result.current.items[0].fileName).toBe("b.png")
+    })
+
+    it("frees a slot when a completed item is dismissed", async () => {
+        let uploadCalls = 0
+        const { result } = renderHook(() => useImageUploadQueue({
+            purpose: "cafe-gallery",
+            maxFiles: 1,
+            compress: async (_purpose, f) => f,
+            upload: async (f) => {
+                uploadCalls += 1
+                return { success: true, url: f.name }
+            },
+        }))
+
+        act(() => result.current.enqueue([file("a.png")]))
+        await waitForSettled(() => expect(result.current.items[0]?.status).toBe("done"))
+
+        act(() => result.current.dismiss(result.current.items[0].id))
+        act(() => result.current.enqueue([file("b.png")]))
+
+        await waitForSettled(() => expect(uploadCalls).toBe(2))
+    })
+})

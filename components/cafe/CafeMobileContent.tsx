@@ -99,7 +99,7 @@ const DynamicCafeMiniMap = dynamic(
         ssr: false,
         loading: () => (
             <div className='w-full h-full min-h-[180px] flex items-center justify-center bg-secondary/20 rounded-xl'>
-                <p className='text-text/50 font-serif text-sm'>
+                <p className='text-text/50 text-sm'>
                     Loading map...
                 </p>
             </div>
@@ -242,7 +242,7 @@ export function AboutTabContent({ cafe }: CafeMobileContentProps) {
             <div className='bg-text/5 rounded-xl p-4'>
                 <div className='flex items-center gap-2 mb-3'>
                     <Clock className='w-5 h-5 text-primary' />
-                    <h3 className='font-semibold font-serif'>Hours</h3>
+                    <h3 className='font-semibold '>Hours</h3>
                     <div
                         className={`ml-auto text-xs font-bold px-2 py-0.5 rounded-full ${
                             openStatus.isOpen
@@ -318,7 +318,7 @@ export function AboutTabContent({ cafe }: CafeMobileContentProps) {
                 cafe.website_url ||
                 socials.length > 0) && (
                 <div className='bg-text/5 rounded-xl p-4'>
-                    <h3 className='font-semibold font-serif mb-3'>Contact</h3>
+                    <h3 className='font-semibold mb-3'>Contact</h3>
                     <div className='space-y-2'>
                         {cafe.website_url && (
                             <a
@@ -460,7 +460,7 @@ export function DetailsTabContent({
 
             {/* Visitors Section */}
             <div className='bg-text/5 rounded-xl p-4'>
-                <h3 className='font-semibold font-serif mb-3 flex items-center gap-2'>
+                <h3 className='font-semibold mb-3 flex items-center gap-2'>
                     <Users className='w-4 h-4' />
                     Visitors
                 </h3>
@@ -535,7 +535,7 @@ export function DetailsTabContent({
 
             {/* Amenities */}
             <div className='bg-text/5 rounded-xl p-4'>
-                <h3 className='font-semibold font-serif mb-3'>Amenities</h3>
+                <h3 className='font-semibold mb-3'>Amenities</h3>
                 <motion.div
                     className='flex flex-wrap gap-2'
                     variants={containerVariants}
@@ -711,7 +711,7 @@ export function DetailsTabContent({
             {/* Payment Methods */}
             {cafe.payment_methods && (
                 <div className='bg-text/5 rounded-xl p-4'>
-                    <h3 className='font-semibold font-serif mb-3'>
+                    <h3 className='font-semibold mb-3'>
                         Payment Methods
                     </h3>
                     <div className='flex flex-wrap gap-2'>
@@ -732,7 +732,7 @@ export function DetailsTabContent({
             {/* Roaster */}
             {cafe.roaster && (
                 <div className='bg-text/5 rounded-xl p-4'>
-                    <h3 className='font-semibold font-serif mb-2'>Roaster</h3>
+                    <h3 className='font-semibold mb-2'>Roaster</h3>
                     <p>{cafe.roaster}</p>
                 </div>
             )}
@@ -744,7 +744,7 @@ export function DetailsTabContent({
                 cafe.serves_food ||
                 cafe.straw_type) && (
                 <div className='bg-text/5 rounded-xl p-4'>
-                    <h3 className='font-semibold font-serif mb-3'>
+                    <h3 className='font-semibold mb-3'>
                         Extras
                         {cafe.serves_food && (
                             <span className='ml-2 text-xs bg-green-500/20 text-green-600 px-2 py-0.5 rounded-full'>

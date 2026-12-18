@@ -73,7 +73,7 @@ const CollectionCard = React.memo(function CollectionCard({
 
             {/* Content */}
             <div className='flex flex-col gap-2 p-4'>
-                <h3 className='font-serif font-semibold text-lg text-text group-hover:text-primary transition-colors line-clamp-1'>
+                <h3 className='font-semibold text-lg text-text group-hover:text-primary transition-colors line-clamp-1'>
                     {collection.title}
                 </h3>
                 {collection.description && (

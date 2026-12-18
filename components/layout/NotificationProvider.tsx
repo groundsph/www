@@ -140,7 +140,7 @@ function NotificationToast({
                 </div>
                 <div className='flex-1 min-w-0'>
                     {title && (
-                        <p className='font-serif font-semibold text-sm text-text mb-0.5'>
+                        <p className='font-semibold text-sm text-text mb-0.5'>
                             {title}
                         </p>
                     )}

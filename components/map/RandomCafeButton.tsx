@@ -22,7 +22,13 @@ import { getCafeThumbnailUrl, getPriceLevel, isOpenNow } from "@/utils/extras"
 import { getAllCafes } from "@/app/api/actions/cafe"
 import { getCafeMenuItems } from "@/app/api/actions/weather"
 import { useWeather } from "@/components/weather/WeatherProvider"
-import { rankMenuItemsForWeather, type RankableMenuItem } from "@/utils/weather-picks"
+import {
+    rollMenuPick,
+    type RankableMenuItem,
+    type WeatherPick,
+} from "@/utils/weather-picks"
+import { formatPaymentMethods } from "@/utils/payment-methods"
+import { getCafeAmenities } from "@/utils/cafe-amenities"
 
 interface RandomCafeButtonProps {
     cafes?: CafeWithRatings[]
@@ -30,6 +36,23 @@ interface RandomCafeButtonProps {
 }
 
 type CafeWithDistance = CafeWithRatings & { distance: number }
+
+/**
+ * Small deterministic PRNG (mulberry32). Keying the roll on a counter instead of
+ * `Math.random` keeps the recommendation stable across re-renders — a render
+ * must not silently re-roll the pick — while every new roll still lands on a
+ * fresh draw.
+ */
+function seededRandom(seed: number): () => number {
+    let state = seed >>> 0
+    return () => {
+        state = (state + 0x6d2b79f5) >>> 0
+        let t = state
+        t = Math.imul(t ^ (t >>> 15), t | 1)
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+}
 
 export default function RandomCafeButton({
     cafes: propCafes,
@@ -58,6 +81,8 @@ export default function RandomCafeButton({
         cafeId: string
         items: RankableMenuItem[]
     } | null>(null)
+    /** Bumped on every roll so a repeat cafe can still land on a different item. */
+    const [rollNonce, setRollNonce] = useState(0)
     /** Cafes rolled this session, so re-rolling does not re-read their menu. */
     const menuCache = useRef(new Map<string, RankableMenuItem[]>())
 
@@ -108,6 +133,7 @@ export default function RandomCafeButton({
         setTimeout(() => {
             const picked = pickRandomCafe(nearbyCafes)
             setSelectedCafe(picked)
+            setRollNonce((nonce) => nonce + 1)
             setIsSpinning(false)
         }, 500)
     }, [nearbyCafes])
@@ -161,12 +187,20 @@ export default function RandomCafeButton({
     // boolean tracking "loading" would then never be cleared.
     const menuIsCurrent = !!menu && !!selectedCafe && menu.cafeId === selectedCafe.id
 
-    // Ranking is a pure function and runs against the weather already in context,
-    // so it re-evaluates instantly when either the cafe or the forecast changes.
-    const pick = useMemo(() => {
+    // Roll the recommended item whenever the rolled cafe's menu and the forecast
+    // are both in hand, and again on every re-roll. Signature items are preferred
+    // over drinks, drinks over food; the weather only weights the odds. Derived
+    // rather than stored: while the next cafe's menu loads, this is simply null.
+    const pick: WeatherPick<RankableMenuItem> | null = useMemo(() => {
         if (!menuIsCurrent || !menu || !weather) return null
-        return rankMenuItemsForWeather(menu.items, weather.weather)
-    }, [menuIsCurrent, menu, weather])
+        return rollMenuPick(menu.items, weather.weather, seededRandom(rollNonce))
+    }, [menuIsCurrent, menu, weather, rollNonce])
+
+    // Payment chips and amenity chips for the rolled cafe.
+    const paymentLabels = selectedCafe
+        ? formatPaymentMethods(selectedCafe.payment_methods)
+        : []
+    const amenityLabels = selectedCafe ? getCafeAmenities(selectedCafe) : []
 
     const handleClick = () => {
         trigger("medium")
@@ -200,7 +234,7 @@ export default function RandomCafeButton({
                 disabled={isLoading}
                 className={
                     variant === "hero"
-                        ? "px-4 py-1 w-max text-sm md:text-base bg-text text-background font-serif italic font-semibold rounded-lg transition-colors hover:bg-text/60 relative group shadow-lg hover:shadow-xl text-nowrap flex flex-row gap-2 items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        ? "px-4 py-1 w-max text-sm md:text-base bg-text text-background italic font-semibold rounded-lg transition-colors hover:bg-text/60 relative group shadow-lg hover:shadow-xl text-nowrap flex flex-row gap-2 items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         : "flex flex-row items-center gap-2 px-3 py-2 rounded-lg border border-text/20 hover:border-secondary hover:bg-secondary/10 transition-all cursor-pointer text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                 }
                 title='Pick a random cafe nearby'
@@ -428,6 +462,44 @@ export default function RandomCafeButton({
                                                 {selectedCafe && !menuIsCurrent
                                                     ? "Reading the menu..."
                                                     : "Checking the weather..."}
+                                            </div>
+                                        )}
+
+                                        {/* Payment methods */}
+                                        {paymentLabels.length > 0 && (
+                                            <div>
+                                                <p className='text-[11px] font-semibold uppercase tracking-wider text-text/50 mb-1.5'>
+                                                    Payment
+                                                </p>
+                                                <div className='flex flex-wrap gap-1.5'>
+                                                    {paymentLabels.map((label) => (
+                                                        <span
+                                                            key={label}
+                                                            className='text-xs font-medium px-2 py-0.5 rounded-full bg-text/5 border border-text/10 text-text/70'
+                                                        >
+                                                            {label}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Amenities the cafe has */}
+                                        {amenityLabels.length > 0 && (
+                                            <div>
+                                                <p className='text-[11px] font-semibold uppercase tracking-wider text-text/50 mb-1.5'>
+                                                    Amenities
+                                                </p>
+                                                <div className='flex flex-wrap gap-1.5'>
+                                                    {amenityLabels.map((label) => (
+                                                        <span
+                                                            key={label}
+                                                            className='text-xs font-medium px-2 py-0.5 rounded-full bg-text/5 border border-text/10 text-text/70'
+                                                        >
+                                                            {label}
+                                                        </span>
+                                                    ))}
+                                                </div>
                                             </div>
                                         )}
 

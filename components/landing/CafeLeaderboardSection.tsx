@@ -31,7 +31,7 @@ export default function CafeLeaderboardSection({
                 id='cafe-leaderboard'
                 className='w-full px-6 py-12 mb-8 space-y-2'
             >
-                <h2 className='font-semibold font-serif text-2xl'>
+                <h2 className='font-semibold text-2xl'>
                     Community Favorites
                 </h2>
                 <div className='bg-text/5 rounded-xl p-8 text-center'>
@@ -61,7 +61,7 @@ export default function CafeLeaderboardSection({
                         transition: { duration: 0.6, ease: "easeOut" },
                     }}
                     viewport={{ once: true, margin: "-50px" }}
-                    className='font-semibold font-serif text-2xl'
+                    className='font-semibold text-2xl'
                 >
                     Community Favorites
                 </motion.h2>

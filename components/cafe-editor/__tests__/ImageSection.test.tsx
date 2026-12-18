@@ -1,22 +1,34 @@
-import { describe, it, expect, mock } from "bun:test"
-import { fireEvent, render, waitFor } from "@testing-library/react"
+import { describe, it, expect, mock, beforeEach } from "bun:test"
+import { act, fireEvent, render, waitFor } from "@testing-library/react"
 
 const downloadAllImagesSpy = mock(() => Promise.resolve())
+const addNotificationSpy = mock()
+const enqueueSpy = mock()
+const uploadCafeBadgeStampSpy = mock(async () => ({ success: true, url: "https://cdn.grounds.ph/stamp.png" }))
+let queueOnReject: ((fileName: string, reason: string) => void) | undefined
 
 mock.module("@/components/layout/NotificationProvider", () => ({
-    useNotification: () => ({ addNotification: mock() }),
+    useNotification: () => ({ addNotification: addNotificationSpy }),
 }))
 mock.module("@/hooks/useConfirm", () => ({
     useConfirm: () => ({ confirm: () => Promise.resolve(true), dialog: null }),
 }))
 mock.module("@/utils/hooks/useImageUploadQueue", () => ({
-    useImageUploadQueue: () => ({
-        items: [],
-        isBusy: false,
-        enqueue: mock(),
-        retry: mock(),
-        dismiss: mock(),
-    }),
+    useImageUploadQueue: (options: {
+        onReject?: (fileName: string, reason: string) => void
+    }) => {
+        queueOnReject = options.onReject
+        return {
+            items: [],
+            isBusy: false,
+            enqueue: enqueueSpy,
+            retry: mock(),
+            dismiss: mock(),
+        }
+    },
+}))
+mock.module("@/utils/image-processing", () => ({
+    compressBadgeStamp: async (file: File) => file,
 }))
 mock.module("@/utils/hooks/useCoverImageUpload", () => ({
     useCoverImageUpload: () => ({
@@ -29,7 +41,7 @@ mock.module("@/utils/hooks/useCoverImageUpload", () => ({
     }),
 }))
 mock.module("@/utils/storage/client", () => ({
-    uploadCafeBadgeStamp: mock(),
+    uploadCafeBadgeStamp: uploadCafeBadgeStampSpy,
 }))
 mock.module("@/components/ui/ImageCropper", () => ({
     default: () => null,
@@ -51,6 +63,8 @@ function renderSection(props: {
     thumbnail: string | null
     gallery: string[]
     cafeName?: string
+    badgeStampUrl?: string | null
+    onBadgeStampChange?: (url: string | null) => void
 }) {
     return render(
         <ImageSection
@@ -58,12 +72,21 @@ function renderSection(props: {
             gallery={props.gallery}
             cafeId='cafe1'
             cafeName={props.cafeName ?? "Moni Cafe"}
+            badgeStampUrl={props.badgeStampUrl}
+            onBadgeStampChange={props.onBadgeStampChange}
             onThumbnailChange={mock()}
             onGalleryChange={mock()}
             onDeleteImage={mock(() => Promise.resolve())}
         />
     )
 }
+
+beforeEach(() => {
+    addNotificationSpy.mockClear()
+    enqueueSpy.mockClear()
+    uploadCafeBadgeStampSpy.mockClear()
+    queueOnReject = undefined
+})
 
 describe("ImageSection — download all images", () => {
     it("lives inside the Images tab next to the gallery upload control", () => {
@@ -110,5 +133,63 @@ describe("ImageSection — download all images", () => {
             name: /Download all images/i,
         }) as HTMLButtonElement
         expect(button.disabled).toBe(true)
+    })
+})
+
+describe("ImageSection — gallery upload on iOS and desktop", () => {
+    const galleryInput = (container: HTMLElement) =>
+        container.querySelector<HTMLInputElement>('input[type="file"][multiple]')
+
+    it("opens the Photos picker without a narrow accept allowlist", () => {
+        const { container } = renderSection({ thumbnail: null, gallery: [] })
+
+        const input = galleryInput(container)
+        expect(input).toBeTruthy()
+        expect(input?.getAttribute("accept")).toBe("image/*")
+        expect(input?.multiple).toBe(true)
+    })
+
+    it("shows the queue's rejection reason as an error notification", () => {
+        renderSection({ thumbnail: null, gallery: [] })
+
+        act(() => queueOnReject?.("IMG_0001.heic", "IMG_0001.heic is not a supported image"))
+
+        expect(addNotificationSpy).toHaveBeenCalledWith(
+            "IMG_0001.heic is not a supported image",
+            "error",
+        )
+    })
+
+    it("disables the gallery input at the gallery cap instead of silently dropping picks", () => {
+        const fullGallery = Array.from(
+            { length: 12 },
+            (_, index) => `https://cdn.grounds.ph/cafes/${index + 1}.jpg`,
+        )
+        const { container } = renderSection({ thumbnail: THUMBNAIL, gallery: fullGallery })
+
+        expect(galleryInput(container)?.disabled).toBe(true)
+    })
+
+    it("accepts a badge-stamp PNG whose MIME type is empty", async () => {
+        renderSection({
+            thumbnail: null,
+            gallery: [],
+            badgeStampUrl: null,
+            onBadgeStampChange: mock(),
+        })
+
+        const stampInput = document.querySelector<HTMLInputElement>(
+            'input[type="file"][accept="image/png"]',
+        )
+        expect(stampInput).toBeTruthy()
+
+        const png = new File(["x"], "stamp.png", { type: "" })
+        fireEvent.change(stampInput!, { target: { files: [png] } })
+
+        await waitFor(() => expect(uploadCafeBadgeStampSpy).toHaveBeenCalled())
+        expect(addNotificationSpy).not.toHaveBeenCalledWith(
+            "Please upload a PNG file only",
+            "error",
+        )
     })
 })

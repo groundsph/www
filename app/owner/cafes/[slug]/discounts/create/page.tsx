@@ -5,7 +5,7 @@ import { getCafeForOwnerManagement, getCafeIdBySlug } from "@/app/api/actions/ow
 import CreateCampaignForm from "@/components/owner/CreateCampaignForm"
 
 export const metadata: Metadata = {
-  title: "Create Discount Campaign | Grounds",
+  title: "Create Discount Campaign",
   description: "Create a new discount campaign for your cafe.",
 }
 

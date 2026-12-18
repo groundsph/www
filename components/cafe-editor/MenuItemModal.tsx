@@ -5,6 +5,7 @@
  * Used by CafeEditor (admin) and CafeManagementClient (owner).
  */
 
+import { ALLERGENS, ALLERGEN_LABELS } from "@/utils/allergens"
 import { useState, useEffect, useRef } from "react"
 import { Loader2, ImagePlus, X, Plus, Trash2 } from "lucide-react"
 import Image from "next/image"
@@ -48,6 +49,7 @@ const DEFAULT_FORM: MenuItemForm = {
     calories: undefined,
     is_vegan: false,
     is_vegetarian: false,
+    allergens: [],
     size_options: [],
 }
 
@@ -95,6 +97,7 @@ export default function MenuItemModal({
                     calories: editingItem.calories ?? undefined,
                     is_vegan: editingItem.is_vegan,
                     is_vegetarian: editingItem.is_vegetarian,
+                    allergens: editingItem.allergens ?? [],
                     size_options: editingItem.size_options ?? [],
                 })
             } else {
@@ -506,6 +509,41 @@ export default function MenuItemModal({
                                         {label}
                                     </button>
                                 ))}
+                            </div>
+                        </div>
+
+                        {/* Allergens */}
+                        <div>
+                            <label className='block text-sm font-medium mb-2'>
+                                Contains allergens
+                            </label>
+                            <div className='flex flex-wrap gap-2'>
+                                {ALLERGENS.map((allergen) => {
+                                    const selected = (form.allergens ?? []).includes(allergen)
+                                    return (
+                                        <button
+                                            key={allergen}
+                                            type='button'
+                                            onClick={() =>
+                                                setForm({
+                                                    ...form,
+                                                    allergens: selected
+                                                        ? (form.allergens ?? []).filter(
+                                                              (entry) => entry !== allergen
+                                                          )
+                                                        : [...(form.allergens ?? []), allergen],
+                                                })
+                                            }
+                                            className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
+                                                selected
+                                                    ? "bg-red-500/80 text-white"
+                                                    : "bg-text/10 text-text/70 hover:bg-text/20"
+                                            }`}
+                                        >
+                                            {ALLERGEN_LABELS[allergen]}
+                                        </button>
+                                    )
+                                })}
                             </div>
                         </div>
 

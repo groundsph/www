@@ -1,6 +1,7 @@
 "use server"
 
 import { db } from "@/db"
+import { normalizeAllergens } from "@/utils/allergens"
 import { toStoredThumbnail } from "@/utils/extras"
 import { profiles, userBadges, badgeDefinitions, cafes, cafeRatingStats, reviews, reviewInteractions, cafeVisits, collections, monthlyLeaderboardSnapshots, userFollows } from "@/db/schema"
 import { eq, and, ne, desc, inArray, arrayContains, count, sql, asc } from "drizzle-orm"
@@ -227,6 +228,7 @@ export async function getFullProfileData(
             updated_at: profile.updatedAt?.toISOString() ?? null,
             is_private: profile.isPrivate ?? false,
             moderator_regions: profile.moderatorRegions ?? null,
+            dietary_allergens: profile.dietaryAllergens ?? null,
             badges: badgesResult.map((b) => ({
                 id: b.id,
                 user_id: b.userId,
@@ -609,6 +611,7 @@ export async function updateProfile(
         avatar_url?: string
         username?: string
         profile_completed?: boolean
+        dietary_allergens?: string[]
     }
 ): Promise<{ success: boolean; error?: string }> {
     const currentUser = await getCurrentUser()
@@ -629,6 +632,9 @@ export async function updateProfile(
         if (data.avatar_url !== undefined) updateData.avatarUrl = data.avatar_url
         if (data.username !== undefined) updateData.username = data.username
         if (data.profile_completed !== undefined) updateData.profileCompleted = data.profile_completed
+        if (data.dietary_allergens !== undefined) {
+            updateData.dietaryAllergens = normalizeAllergens(data.dietary_allergens)
+        }
 
         await db.update(profiles).set(updateData).where(eq(profiles.id, userId))
 
@@ -636,6 +642,27 @@ export async function updateProfile(
     } catch (error) {
         console.error("Error updating profile:", error)
         return { success: false, error: "Failed to update profile" }
+    }
+}
+
+/**
+ * The signed-in person's allergen preferences, for annotating menus.
+ * Private by design: never returned on a public profile.
+ */
+export async function getMyDietaryAllergens(): Promise<string[]> {
+    const user = await getCurrentUser()
+    if (!user) return []
+
+    try {
+        const rows = await db
+            .select({ dietaryAllergens: profiles.dietaryAllergens })
+            .from(profiles)
+            .where(eq(profiles.id, user.id))
+            .limit(1)
+        return normalizeAllergens(rows[0]?.dietaryAllergens ?? null)
+    } catch (error) {
+        console.error("Error reading dietary allergens:", error)
+        return []
     }
 }
 

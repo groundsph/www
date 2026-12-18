@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next"
+import { cityLandingPath } from "@/utils/seo/location-query"
 
 interface StaticPageConfig {
     path: string
@@ -15,6 +16,7 @@ interface SitemapInput {
     collections: { slug: string; updatedAt?: Date | null }[]
     crawls: { slug: string; updatedAt?: Date | null; createdAt?: Date | null }[]
     profiles?: { username: string; updatedAt?: Date | null }[]
+    locations?: { province: string; city: string; updatedAt?: Date | null }[]
 }
 
 function withBase(baseUrl: string, path: string) {
@@ -71,6 +73,18 @@ export function buildSitemapEntries(input: SitemapInput): MetadataRoute.Sitemap 
         priority: 0.4,
     }))
 
+    const locationEntries: MetadataRoute.Sitemap = (input.locations ?? []).map(
+        (location) => ({
+            url: withBase(
+                input.baseUrl,
+                cityLandingPath(location.province, location.city),
+            ),
+            lastModified: location.updatedAt || new Date(),
+            changeFrequency: "weekly",
+            priority: 0.6,
+        }),
+    )
+
     return [
         ...staticEntries,
         ...cafeEntries,
@@ -78,6 +92,7 @@ export function buildSitemapEntries(input: SitemapInput): MetadataRoute.Sitemap 
         ...menuEntries,
         ...collectionEntries,
         ...crawlEntries,
+        ...locationEntries,
         ...profileEntries,
     ]
 }

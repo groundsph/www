@@ -39,10 +39,17 @@ Quick links: [Brand](#1-brand-at-a-glance) · [Logo](#2-logo-system) · [Colour]
 
 | ✅ Use | ❌ Avoid |
 | :--- | :--- |
-| GroundsPH | Grounds PH, GroundsPh, groundsph, Grounds PH., GroundsPH™ |
+| GroundsPH | Grounds, Grounds PH, GroundsPh, groundsph, Grounds PH., GroundsPH™ |
 | `grounds.ph` (domain only) | "Grounds.ph" used as the brand name in copy |
 | "cafes" | "cafés" (we are accent-free in product copy) |
 | "the Philippines", "the archipelago" | "PH" as a standalone noun in body copy |
+
+Bare "Grounds" is retired from copy — navigation, metadata titles, headings, prose, badge
+copy, AI prompts and Discord footers all say **GroundsPH**, guarded by
+`utils/__tests__/brand-usage.test.ts`. Three places keep the bare word on purpose: the
+two-tone UI lockup (`Grounds<span>PH</span>`, §2.2), the "Grounds Supporter" badge whose
+stored database name is looked up by name (gap 8 in §12), and real-world names / outbound
+User-Agent strings that are not brand copy.
 
 ### 1.2 Brand personality
 
@@ -97,14 +104,14 @@ Grounds PH          ← "Grounds" in text (espresso) · "PH" in secondary (mocha
 **Hero lockup** — used once per view, on the landing hero (`components/landing/LandingHero.tsx`):
 
 ```
-GROUNDS.            ← uppercase, bold, espresso; the full stop is text/60
+GROUNDS             ← uppercase, bold, espresso — no period
 PH                  ← next line, medium weight, text/60
 ```
 
 | ✅ Do | ❌ Don't |
 | :--- | :--- |
 | Keep "Grounds" and "PH" on one line in UI lockups | Split the UI lockup across lines |
-| Keep the period in the hero lockup, muted | Make the period a brand colour or a graphic element |
+| Leave the hero lockup without a full stop | Add a period after GROUNDS — it reads as "Grounds.PH" |
 | Set it in DM Sans (see §4) | Set the wordmark in the serif fallback |
 | Leave the two-tone relationship intact | Recolour "PH" to `primary` or a status colour |
 
@@ -326,31 +333,18 @@ never drop below 12 px and never use `secondary` colour in a small size (see §1
 
 <span class="spec spec-caption">Visited by 1 friend · Mar 22 · Cebu City</span>
 
-### 4.4 ⚠️ The heading face is unresolved
+### 4.4 One face: DM Sans, sans-only
 
-The design clearly wants a **serif display face** for section headings — "Today's Featured",
-"Latest Stories", "Community Favorites", "Found a spot we missed?", "Recently Added Cafes" —
-and the code asks for it with `font-serif` in `Navbar.tsx`, `Footer.tsx`,
-`LandingHero.tsx` and `Passport.tsx`.
+The site is **sans-only**. `--font-serif` was never defined (`app/globals.css` keeps it
+commented out) and every `font-serif` utility has been removed, so headings inherit DM Sans
+from `--font-sans`. There is no serif display face.
 
-**But `--font-serif` is commented out** in `app/globals.css`:
-
-```css
-/* --font-serif: var(--font-playfair-display); */
-```
-
-So every `font-serif` heading currently falls back to Tailwind's platform stack
-(`ui-serif, Georgia, …`) — **New York on macOS, Georgia elsewhere**. The brand's headline
-face is therefore different on every device.
-
-This is the single biggest typographic risk in the brand: the specimens above will render
-differently on every device the moment `font-serif` is applied to them.
-
-**Until this is resolved:**
-
-- Do **not** add new `font-serif` usages.
-- Do **not** set the wordmark in `font-serif` (the navbar and footer currently do).
-- Pick from [§12](#12-known-gaps--decisions-needed): ship a real serif, or go sans-only.
+- Do **not** add `font-serif` usages — `utils/__tests__/brand-font-usage.test.ts` fails the
+  suite if any source file contains `font-serif` or a `Playfair Display` canvas font.
+- Do **not** set the wordmark in a serif fallback.
+- Headings separate themselves by weight and size (see §4.2), not by a second face.
+- Canvas text (`components/owner/CafeManagement.tsx` QR/stamp export) resolves the loaded
+  family from `--font-dm-sans` at draw time.
 
 ---
 
@@ -508,7 +502,7 @@ The 1200×630 Open Graph card is a **template**, not a one-off. Keep its composi
 
 - Cream (`background`) canvas.
 - Eyebrow line in espresso: *"Discover the finest cafes across the archipelago"*.
-- `GROUNDS.` large and bold, `PH` beneath it in mocha.
+- `GROUNDS` large and bold, `PH` beneath it in mocha.
 - The winking mug **bleeding off the right edge**, cropped — it is a corner mark, not a logo stamp.
 
 ---
@@ -608,7 +602,7 @@ EMPHASIS     bg-accent                  #BC6C25   Caramel ← sparingly
 
 TYPE         DM Sans (--font-sans)  400 · 500 · 600 · 700
              Eyebrow: text-[10px] font-bold uppercase tracking-widest
-             Do NOT use font-serif until §12 is resolved
+             Do NOT use font-serif — DM Sans only (§4.4)
 
 RADIUS       rounded-lg (default) · rounded-xl (cards) · rounded-full (pills)
 MOTION       300ms default · 200ms micro · 500–800ms entrances (motion/react)
@@ -617,7 +611,7 @@ ICONS        Lucide only · stroke-width 2 · currentColor · w-4 default
 BUTTON       bg-primary text-white rounded-lg font-medium hover:bg-primary/90
 CHIP         bg-primary/15 text-primary text-sm font-bold px-2.5 py-1 rounded-full
 
-WORDMARK     Grounds (+ PH in mocha)   ·   Hero: GROUNDS. / PH
+WORDMARK     Grounds (+ PH in mocha)   ·   Hero: GROUNDS / PH
 TAGLINE      Discover the finest cafes across the archipelago
 ```
 
@@ -627,12 +621,14 @@ TAGLINE      Discover the finest cafes across the archipelago
 
 | # | Issue | Impact | Recommendation |
 | :--- | :--- | :--- | :--- |
-| 1 | `--font-serif` is commented out in `app/globals.css` but `font-serif` is used in `Navbar`, `Footer`, `LandingHero`, `Passport` | Every section heading renders in *New York* on macOS and *Georgia* elsewhere. The brand has no consistent headline face | **Ship a serif** (the scaffolded `Playfair Display` is already named) or **remove `font-serif`** and standardise on DM Sans. Then update §4.4 |
+| 1 | ~~`font-serif` used with `--font-serif` commented out~~ | **Resolved** — `font-serif` removed sitewide and the two `Playfair Display` canvas strings now resolve `--font-dm-sans`; DM Sans is the only face (see §4.4) | Guarded by `utils/__tests__/brand-font-usage.test.ts` |
 | 2 | `components/temp/cafeDetails-new.tsx` uses `#D4AF37` gold 23× and `text-neutral-*` greys | A whole legacy design language is copy-pasteable | Delete the `components/temp/` folder once superseded |
 | 3 | `app/manifest.ts` `theme_color: #8B4513`, `background_color: #AF8F6F` | The Android/PWA chrome tint matches no token | Set `theme_color` to `#74512D` (primary) and `background_color` to `#F8F4E1` |
 | 4 | No shared `Button`/`Card` primitive; ~39 copies of the primary button class string | Variants drift silently | Extract `components/ui/Button.tsx` from the table in §6.3 |
-| 5 | Two wordmark lockups with different casing (`Grounds` / `GROUNDS.`) | Both are fine *in their places* — but there is no documented rule | Rule adopted here: UI lockup = sentence case, hero lockup = uppercase. Keep it that way |
+| 5 | Two wordmark lockups with different casing (`Grounds` / `GROUNDS`) | Both are fine *in their places* — but there is no documented rule | Rule adopted here: UI lockup = sentence case, hero lockup = uppercase. Keep it that way |
 | 6 | Badge default `icon_color` is `#8B4513` | New badges ship off-palette | Default to `#74512D` |
+| 7 | `public/og-image.jpg` is a static export carrying the old `GROUNDS.` lockup | Every social card still shows the dotted lockup | Re-export the 1200×630 card without the period (composition in §7.3) |
+| 8 | The "Grounds Supporter" badge's stored `name` still carries the retired short name | Copy should read `GroundsPH Supporter`, but the name is matched in code (`app/api/webhooks/kofi/route.ts`, `app/api/cron/daily/check-subscriptions/logic.ts`) and exists as a row in prod | Rename with an additive migration: add the new row, re-point awards, archive the old one (never in-place `UPDATE`) |
 
 ---
 

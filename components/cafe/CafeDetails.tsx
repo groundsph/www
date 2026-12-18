@@ -1,5 +1,6 @@
 "use client"
 
+import { allergenLabels } from "@/utils/allergens"
 import { useHaptics } from "@/hooks/useHaptics"
 import Link from "next/link"
 import { CafeWithRatings } from "@/utils/types/extra"
@@ -358,7 +359,7 @@ export default function CafeDetails({
     const ReviewsSection = () => (
         <div className='flex flex-col gap-6'>
             <div className='flex flex-row items-center justify-between'>
-                <h2 className='text-xl font-semibold font-serif flex items-center gap-2'>
+                <h2 className='text-xl font-semibold flex items-center gap-2'>
                     Reviews
                     {allReviews.length > 0 && (
                         <span className='text-sm font-normal text-text/60'>
@@ -540,6 +541,11 @@ export default function CafeDetails({
                                                             {item.description}
                                                         </p>
                                                     )}
+                                                    {item.allergens && item.allergens.length > 0 && (
+                                                        <p className='text-xs text-amber-700 mt-0.5'>
+                                                            Contains: {allergenLabels(item.allergens).join(", ")}
+                                                        </p>
+                                                    )}
                                                 </div>
                                                 <div className="flex items-center gap-2">
                                                     <span className='font-medium text-text/80 shrink-0'>
@@ -645,7 +651,7 @@ export default function CafeDetails({
                     {/* Gallery — Mosaic Grid (desktop only) */}
                     {gallery.length > 0 && (
                         <section className='w-full'>
-                            <h2 className='text-xl font-semibold font-serif flex items-center gap-2 mb-4'>
+                            <h2 className='text-xl font-semibold flex items-center gap-2 mb-4'>
                                 Gallery
                             </h2>
                             <div
@@ -944,7 +950,7 @@ export default function CafeDetails({
                         </div>
                     ) : (
                         <div className='w-full bg-text/5 rounded-xl border border-dashed border-text/20 p-8 text-center'>
-                            <p className='text-text/50 font-serif italic'>
+                            <p className='text-text/50 italic'>
                                 This cafe&apos;s story is yet to be told...
                             </p>
                             <p className='text-text/40 text-sm mt-2'>
@@ -1027,6 +1033,11 @@ export default function CafeDetails({
                                                 {item.description && (
                                                     <p className='text-sm text-text/60 mt-0.5'>
                                                         {item.description}
+                                                    </p>
+                                                )}
+                                                {item.allergens && item.allergens.length > 0 && (
+                                                    <p className='text-xs text-amber-700 mt-0.5'>
+                                                        Contains: {allergenLabels(item.allergens).join(", ")}
                                                     </p>
                                                 )}
                                             </div>

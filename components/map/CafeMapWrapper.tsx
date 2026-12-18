@@ -12,7 +12,7 @@ const CafeMap = dynamic(() => import("@/components/map/CafeMap"), {
     ssr: false,
     loading: () => (
         <div className='w-full h-full min-h-[500px] flex items-center justify-center bg-secondary/20'>
-            <p className='text-text/50 font-serif'>Loading map...</p>
+            <p className='text-text/50 '>Loading map...</p>
         </div>
     ),
 })

@@ -241,8 +241,8 @@ export default function CommunityPage({
 
     const heroContent = {
         blogs: {
-            tag: "Grounds Editorial",
-            title: "The Grounds Blog",
+            tag: "GroundsPH Editorial",
+            title: "The GroundsPH Blog",
             description: "Discover stories, brewing guides, cafe updates, and news from the Philippine coffee community.",
             icon: BookOpen,
         },
@@ -287,7 +287,7 @@ export default function CommunityPage({
                     <span className='inline-block px-3 py-1 mb-4 bg-background/50 backdrop-blur-sm border border-text/5 rounded-full text-xs font-medium text-text/60 uppercase tracking-wider'>
                         {currentHero.tag}
                     </span>
-                    <h1 className='text-5xl md:text-6xl font-bold font-serif text-text mb-4 tracking-tight'>
+                    <h1 className='text-5xl md:text-6xl font-bold text-text mb-4 tracking-tight'>
                         {currentHero.title}
                     </h1>
                     <p className='text-xl text-text/70 max-w-2xl font-light'>
@@ -417,7 +417,7 @@ export default function CommunityPage({
                     ) : (
                         <div className='text-center py-16'>
                             <Map className='w-16 h-16 text-secondary opacity-40 mx-auto mb-4' />
-                            <h3 className='text-xl font-serif font-semibold text-text mb-2'>
+                            <h3 className='text-xl font-semibold text-text mb-2'>
                                 No crawls yet
                             </h3>
                             <p className='text-text/60'>
@@ -467,7 +467,7 @@ export default function CommunityPage({
                     ) : (
                         <div className='text-center py-16'>
                             <Layers className='w-16 h-16 text-secondary opacity-40 mx-auto mb-4' />
-                            <h3 className='text-xl font-serif font-semibold text-text mb-2'>
+                            <h3 className='text-xl font-semibold text-text mb-2'>
                                 No collections yet
                             </h3>
                             <p className='text-text/60'>
@@ -527,7 +527,7 @@ function UnifiedSearchResults({
             <section className="max-w-7xl mx-auto px-6 py-16">
                 <div className="text-center">
                     <Search className="w-16 h-16 text-secondary opacity-40 mx-auto mb-4" />
-                    <h3 className="text-xl font-serif font-semibold text-text mb-2">
+                    <h3 className="text-xl font-semibold text-text mb-2">
                         No results found
                     </h3>
                     <p className="text-text/60">

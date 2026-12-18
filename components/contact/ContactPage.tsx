@@ -13,7 +13,7 @@ import {
 } from "lucide-react"
 import { sendContactEmail } from "@/app/api/actions/contact"
 
-const WRITER_APPLICATION_TEMPLATE = `Hi Grounds,
+const WRITER_APPLICATION_TEMPLATE = `Hi GroundsPH,
 
 I'd love to contribute as a community writer! Here is a bit about me and what I'd like to share.
 
@@ -30,7 +30,7 @@ Why I Want to Join:
 Socials / Website:
 [Link to your Instagram, blog, etc.]
 
-Grounds Username: [If you have an account on Grounds]
+GroundsPH Username: [If you have an account on GroundsPH]
 —
 
 Looking forward to hearing from you!`
@@ -108,7 +108,7 @@ export default function ContactPage() {
                     <div className='inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4'>
                         <Mail className='w-8 h-8 text-primary' />
                     </div>
-                    <h1 className='font-serif text-4xl md:text-5xl font-bold text-text mb-4'>
+                    <h1 className='text-4xl md:text-5xl font-bold text-text mb-4'>
                         Get in Touch
                     </h1>
                     <p className='text-text/70 text-lg max-w-md mx-auto'>

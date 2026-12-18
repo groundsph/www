@@ -5,6 +5,7 @@ import AuthPageContent from "@/components/auth/AuthPage"
 export const metadata: Metadata = {
     title: "Auth",
     description: "Sign in or create your GroundsPH account",
+    robots: { index: false, follow: false },
 }
 
 export default function AuthPage() {
@@ -18,7 +19,7 @@ export default function AuthPage() {
 function AuthLoading() {
     return (
         <main className='w-full min-h-screen flex items-center justify-center'>
-            <div className='text-text/50 font-serif'>Loading...</div>
+            <div className='text-text/50'>Loading...</div>
         </main>
     )
 }

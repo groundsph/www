@@ -29,7 +29,7 @@ export default function CommunityBlogsTab({
             {/* Featured Posts */}
             {page === 1 && featuredPosts.length > 0 && (
                 <section>
-                    <h2 className='text-2xl font-bold font-serif text-text mb-6'>
+                    <h2 className='text-2xl font-bold text-text mb-6'>
                         Featured
                     </h2>
                     <div className='grid md:grid-cols-2 lg:grid-cols-3 gap-6'>
@@ -73,7 +73,7 @@ export default function CommunityBlogsTab({
                                         Featured
                                     </span>
                                     <h3
-                                        className={`font-bold font-serif text-white mb-2 line-clamp-2 ${
+                                        className={`font-bold text-white mb-2 line-clamp-2 ${
                                             index === 0
                                                 ? "text-2xl md:text-3xl"
                                                 : "text-lg"
@@ -102,7 +102,7 @@ export default function CommunityBlogsTab({
             {/* All Posts */}
             <section>
                 <div className='flex items-center justify-between mb-6'>
-                    <h2 className='text-2xl font-bold font-serif text-text'>
+                    <h2 className='text-2xl font-bold text-text'>
                         Latest Posts
                     </h2>
                     <span className='text-sm text-text/60'>
@@ -179,7 +179,7 @@ export default function CommunityBlogsTab({
                                         </div>
 
                                         {/* Title */}
-                                        <h3 className='font-bold font-serif text-text text-xl mb-3 line-clamp-2 group-hover:text-primary transition-colors'>
+                                        <h3 className='font-bold text-text text-xl mb-3 line-clamp-2 group-hover:text-primary transition-colors'>
                                             {post.title}
                                         </h3>
 

@@ -38,7 +38,30 @@ interface UseImageUploadQueueOptions {
     onReject?: (fileName: string, reason: string) => void
 }
 
-const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"]
+const ACCEPTED_TYPES = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/avif",
+    "image/gif",
+    // iOS/iPadOS hand HEIC/HEIF over from the Photos library and Files app.
+    "image/heic",
+    "image/heif",
+]
+
+/**
+ * iOS sometimes delivers a picked photo with an empty MIME type, so fall back
+ * to the file extension before rejecting it.
+ */
+const ACCEPTED_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "avif", "gif", "heic", "heif"]
+
+function isSupportedImage(file: File): boolean {
+    const type = (file.type || "").toLowerCase()
+    if (type) return ACCEPTED_TYPES.includes(type)
+    const extension = file.name.split(".").pop()?.toLowerCase() ?? ""
+    return ACCEPTED_EXTENSIONS.includes(extension)
+}
+
 const MAX_FILE_BYTES = 5 * 1024 * 1024
 
 async function defaultCompress(purpose: ImagePurpose, file: File): Promise<File> {
@@ -102,6 +125,9 @@ export function useImageUploadQueue(options: UseImageUploadQueueOptions) {
             const result = await upload(compressed, (progress) => patch(id, { progress }))
 
             if (result.success && result.url) {
+                // The bytes now live in storage — keep the file only if it failed,
+                // so the slot counts live items and a retry is still possible.
+                filesRef.current.delete(id)
                 patch(id, { status: "done", progress: 100, url: result.url })
                 onComplete?.({ id, fileName: file.name, url: result.url })
             } else {
@@ -135,7 +161,7 @@ export function useImageUploadQueue(options: UseImageUploadQueueOptions) {
                 onReject?.(file.name, `You can have at most ${maxFiles} images`)
                 continue
             }
-            if (!ACCEPTED_TYPES.includes(file.type)) {
+            if (!isSupportedImage(file)) {
                 onReject?.(file.name, `${file.name} is not a supported image`)
                 continue
             }
@@ -178,12 +204,13 @@ export function useImageUploadQueue(options: UseImageUploadQueueOptions) {
     }, [])
 
     const clearCompleted = useCallback(() => {
-        setItems((prev) => {
-            for (const item of prev) {
-                if (item.status === "done") URL.revokeObjectURL(item.previewUrl)
+        for (const item of itemsRef.current) {
+            if (item.status === "done") {
+                URL.revokeObjectURL(item.previewUrl)
+                filesRef.current.delete(item.id)
             }
-            return prev.filter((item) => item.status !== "done")
-        })
+        }
+        setItems((prev) => prev.filter((item) => item.status !== "done"))
     }, [])
 
     // Release object URLs when the component goes away

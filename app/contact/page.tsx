@@ -5,7 +5,7 @@ import Loading from "@/components/ui/Loading"
 
 export const metadata: Metadata = {
     title: "Contact Us",
-    description: "Get in touch with the Grounds team",
+    description: "Get in touch with the GroundsPH team",
 }
 
 export default function ContactPage() {

@@ -60,7 +60,7 @@ export default async function FollowingPage({
                     <ArrowLeft className='w-5 h-5' />
                 </Link>
                 <div>
-                    <h1 className='text-2xl font-bold font-serif'>Following</h1>
+                    <h1 className='text-2xl font-bold'>Following</h1>
                     <p className='text-text/60 text-sm'>
                         People @{username} follows
                     </p>

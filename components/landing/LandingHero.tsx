@@ -48,10 +48,7 @@ export default function LandingHero({
                             }}
                             className='text-5xl md:text-6xl lg:text-7xl font-bold flex flex-col'
                         >
-                            <span>
-                                GROUNDS
-                                <span className='text-text/60'>.</span>
-                            </span>
+                            <span>GROUNDS</span>
                             <span className='font-medium text-text/60 text-4xl md:text-5xl lg:text-6xl'>
                                 PH
                             </span>
@@ -92,7 +89,7 @@ export default function LandingHero({
                                             delay: 0.3,
                                             ease: "easeOut",
                                         }}
-                                        className='text-2xl md:text-5xl lg:text-6xl font-bold font-serif'
+                                        className='text-2xl md:text-5xl lg:text-6xl font-bold'
                                     >
                                         Today&apos;s Featured
                                     </motion.h2>
@@ -157,7 +154,7 @@ export default function LandingHero({
                                         whileHover={{ scale: 1.05 }}
                                         whileTap={{ scale: 0.95 }}
                                         onClick={() => trigger("light")}
-                                        className='px-4 py-1 w-max text-sm md:text-base bg-text text-background font-serif italic font-semibold rounded-lg transition-colors hover:bg-text/60 relative group shadow-lg hover:shadow-xl text-nowrap flex flex-row gap-2 items-center'
+                                        className='px-4 py-1 w-max text-sm md:text-base bg-text text-background italic font-semibold rounded-lg transition-colors hover:bg-text/60 relative group shadow-lg hover:shadow-xl text-nowrap flex flex-row gap-2 items-center'
                                     >
                                         Find Cafes Near Me
                                         <span className='relative flex h-2 w-2'>

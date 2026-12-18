@@ -57,7 +57,7 @@ export default function OwnerBenefits() {
                             <span className='inline-block px-3 py-1 mb-4 bg-background/50 backdrop-blur-sm border border-text/5 rounded-full text-xs font-medium text-text/60 uppercase tracking-wider'>
                                 {HERO.eyebrow}
                             </span>
-                            <h1 className='text-4xl md:text-6xl font-bold font-serif text-text mb-6 tracking-tight'>
+                            <h1 className='text-4xl md:text-6xl font-bold text-text mb-6 tracking-tight'>
                                 {HERO.heading}
                             </h1>
                             <p className='text-lg md:text-xl text-text/70 max-w-2xl leading-relaxed mb-6'>
@@ -93,7 +93,7 @@ export default function OwnerBenefits() {
 
                         <div className='relative'>
                             <p className='sr-only'>
-                                A preview of a claimed cafe page on Grounds,
+                                A preview of a claimed cafe page on GroundsPH,
                                 with its rating, amenities, menu and a live
                                 discount campaign.
                             </p>
@@ -108,7 +108,7 @@ export default function OwnerBenefits() {
             {/* Free pillars */}
             <section className='w-full py-16 px-4'>
                 <div className='max-w-7xl mx-auto'>
-                    <h2 className='text-2xl md:text-3xl font-bold font-serif text-text'>
+                    <h2 className='text-2xl md:text-3xl font-bold text-text'>
                         {FREE_PILLARS_HEADING}
                     </h2>
                     <p className='text-text/60 mt-2 max-w-2xl leading-relaxed'>
@@ -179,7 +179,7 @@ export default function OwnerBenefits() {
                                         />
                                     </div>
                                     <div>
-                                        <h2 className='text-2xl font-bold font-serif text-text'>
+                                        <h2 className='text-2xl font-bold text-text'>
                                             {group.title}
                                         </h2>
                                         <p className='text-text/60 mt-1 max-w-2xl leading-relaxed'>
@@ -199,7 +199,7 @@ export default function OwnerBenefits() {
                                     >
                                         <div className='lg:sticky lg:top-24'>
                                             <p className='sr-only'>
-                                                A preview of the Grounds owner
+                                                A preview of the GroundsPH owner
                                                 dashboard for{" "}
                                                 {group.title.toLowerCase()}.
                                             </p>
@@ -253,7 +253,7 @@ export default function OwnerBenefits() {
             {/* How claiming works */}
             <section className='w-full bg-text/5 py-16 px-4'>
                 <div className='max-w-3xl mx-auto'>
-                    <h2 className='text-2xl md:text-3xl font-bold font-serif text-text mb-8'>
+                    <h2 className='text-2xl md:text-3xl font-bold text-text mb-8'>
                         {CLAIM_STEPS_HEADING}
                     </h2>
 
@@ -286,7 +286,7 @@ export default function OwnerBenefits() {
             {/* Included from day one */}
             <section className='w-full py-16 px-4'>
                 <div className='max-w-7xl mx-auto'>
-                    <h2 className='text-2xl md:text-3xl font-bold font-serif text-text mb-8'>
+                    <h2 className='text-2xl md:text-3xl font-bold text-text mb-8'>
                         {INCLUDED_HEADING}
                     </h2>
 
@@ -310,7 +310,7 @@ export default function OwnerBenefits() {
             {/* FAQ */}
             <section className='w-full bg-text/5 py-16 px-4'>
                 <div className='max-w-3xl mx-auto'>
-                    <h2 className='text-2xl md:text-3xl font-bold font-serif text-text mb-8'>
+                    <h2 className='text-2xl md:text-3xl font-bold text-text mb-8'>
                         {FAQ_HEADING}
                     </h2>
 
@@ -336,7 +336,7 @@ export default function OwnerBenefits() {
             {/* Closing call to action */}
             <section className='w-full bg-linear-to-br from-secondary via-primary/80 to-secondary py-16 px-6'>
                 <div className='max-w-3xl mx-auto text-center'>
-                    <h2 className='font-serif text-3xl md:text-4xl font-bold text-background mb-3'>
+                    <h2 className='text-3xl md:text-4xl font-bold text-background mb-3'>
                         {CLOSING.heading}
                     </h2>
                     <p className='text-background/90 mb-8 max-w-xl mx-auto leading-relaxed'>

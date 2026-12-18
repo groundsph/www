@@ -55,7 +55,7 @@ export default function CafeCarousel({
         <section className="my-8">
             <div className="mb-4 flex items-center justify-between gap-4">
                 <div>
-                    <h2 className="flex items-center gap-2 text-xl font-bold font-serif text-text">
+                    <h2 className="flex items-center gap-2 text-xl font-bold text-text">
                         <MapPin className="w-5 h-5 text-primary" />
                         {heading}
                     </h2>

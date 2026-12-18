@@ -2,11 +2,13 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { db } from "@/db"
 import { cafes } from "@/db/schema"
-import { eq, and, ilike, or } from "drizzle-orm"
 import { buildMetadata } from "@/utils/seo/landing-metadata"
 import { buildItemListJsonLd, buildItemListElement } from "@/utils/seo/jsonld"
 import { buildBreadcrumbList } from "@/utils/seo/breadcrumbs"
-import { publicCafeConditions } from "@/utils/filters"
+import {
+    cityLandingConditions,
+    cityLandingPath,
+} from "@/utils/seo/location-query"
 import Link from "next/link"
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://grounds.ph"
@@ -30,14 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const matching = await db
     .select({ id: cafes.id })
     .from(cafes)
-    .where(and(
-      eq(cafes.isHiddenGem, false),
-      ...publicCafeConditions(),
-      or(
-        ilike(cafes.cityMunicipality, `%${city}%`),
-        ilike(cafes.province, `%${province}%`)
-      )
-    ))
+    .where(cityLandingConditions(city, province))
 
   return buildMetadata({
     city,
@@ -59,16 +54,13 @@ export default async function CityLandingPage({ params }: Props) {
       thumbnail: cafes.thumbnail,
       cityMunicipality: cafes.cityMunicipality,
       province: cafes.province,
+      hasWifi: cafes.hasWifi,
+      hasSockets: cafes.hasSockets,
+      isPetFriendly: cafes.isPetFriendly,
+      isWorkFriendly: cafes.isWorkFriendly,
     })
     .from(cafes)
-    .where(and(
-      eq(cafes.isHiddenGem, false),
-      ...publicCafeConditions(),
-      or(
-        ilike(cafes.cityMunicipality, `%${city}%`),
-        ilike(cafes.province, `%${province}%`)
-      )
-    ))
+    .where(cityLandingConditions(city, province))
 
   if (matching.length === 0) {
     notFound()
@@ -77,7 +69,7 @@ export default async function CityLandingPage({ params }: Props) {
   const breadcrumbs = buildBreadcrumbList([
     { name: "GroundsPH", url: siteUrl },
     { name: "Cafes", url: `${siteUrl}/cafes` },
-    { name: `${city}, ${province}`, url: `${siteUrl}/cafes/location/${provinceSlug}/${citySlug}` },
+    { name: `${city}, ${province}`, url: `${siteUrl}${cityLandingPath(province, city)}` },
   ])
 
   const itemList = buildItemListJsonLd(
@@ -88,6 +80,17 @@ export default async function CityLandingPage({ params }: Props) {
     )),
     "listing"
   )
+
+  const wifiCount = matching.filter((cafe) => cafe.hasWifi).length
+  const socketCount = matching.filter((cafe) => cafe.hasSockets).length
+  const petCount = matching.filter((cafe) => cafe.isPetFriendly).length
+  const workCount = matching.filter((cafe) => cafe.isWorkFriendly).length
+  const highlights = [
+    wifiCount > 0 ? `${wifiCount} with WiFi` : null,
+    socketCount > 0 ? `${socketCount} with power outlets` : null,
+    petCount > 0 ? `${petCount} that are pet-friendly` : null,
+    workCount > 0 ? `${workCount} that are work-friendly` : null,
+  ].filter(Boolean)
 
   return (
     <main className="w-full min-h-screen px-4 py-12 max-w-6xl mx-auto">
@@ -104,7 +107,10 @@ export default async function CityLandingPage({ params }: Props) {
         Best Cafes in {city}, {province}
       </h1>
       <p className="text-text/70 mb-8">
-        Discover {matching.length} cafes in {city}, {province}.
+        Looking for a cafe in {city}? GroundsPH lists {matching.length} cafes in{" "}
+        {city}, {province}
+        {highlights.length > 0 ? `, including ${highlights.join(", ")}` : ""}
+        {". Compare menus, reviews and opening hours before you go."}
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">

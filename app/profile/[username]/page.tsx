@@ -18,13 +18,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
     if (!profile) {
         return {
-            title: "Profile Not Found | Grounds",
+            title: "Profile Not Found",
         }
     }
 
     return buildPageMetadata({
         title: `${profile.display_name} (@${profile.username})`,
-        description: profile.bio || `Check out ${profile.display_name}'s coffee profile on Grounds.`,
+        description: profile.bio || `Check out ${profile.display_name}'s coffee profile on GroundsPH.`,
         urlPath: `/profile/${profile.username}`,
         ogImagePath: `/profile/${profile.username}/opengraph-image`,
     })

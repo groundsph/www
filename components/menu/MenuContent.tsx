@@ -1,5 +1,7 @@
 "use client"
 
+import { allergenLabels, hasUserAllergen } from "@/utils/allergens"
+import { suggestBeginnerDrinks } from "@/utils/new-to-coffee"
 import { useState, useCallback, useMemo, useEffect, useRef } from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -42,6 +44,7 @@ interface MenuItem {
     calories: number | null
     isVegan: boolean | null
     isVegetarian: boolean | null
+    allergens?: string[] | null
     sizeOptions: SizeOption[] | null
     communitySubmitted: boolean | null
 }
@@ -55,6 +58,8 @@ interface MenuContentProps {
     cafeThumbnail?: string | null
     cafeAddressDisplay?: string | null
     highlightItemId?: string
+    /** Signed-in visitor's allergen preferences, to flag matching items. */
+    userAllergens?: string[]
 }
 
 type FilterType = "all" | "coffee" | "food" | "cold" | "hot" | "vegan"
@@ -68,6 +73,7 @@ export default function MenuContent({
     cafeThumbnail,
     cafeAddressDisplay,
     highlightItemId,
+    userAllergens = [],
 }: MenuContentProps) {
     const [lightboxImage, setLightboxImage] = useState<{
         url: string
@@ -319,9 +325,24 @@ export default function MenuContent({
                         {item.calories} cal
                     </span>
                 )}
+                {item.allergens && item.allergens.length > 0 && (
+                    hasUserAllergen(item.allergens, userAllergens) ? (
+                        <span className="inline-flex items-center px-1.5 py-0.5 bg-red-100 text-red-700 text-[10px] font-semibold rounded">
+                            Contains your allergen: {allergenLabels(item.allergens).join(", ")}
+                        </span>
+                    ) : (
+                        <span className="inline-flex items-center px-1.5 py-0.5 bg-amber-50 text-amber-700 text-[10px] font-medium rounded">
+                            Contains: {allergenLabels(item.allergens).join(", ")}
+                        </span>
+                    )
+                )}
             </div>
         )
     }
+
+    // New-to-coffee picks: mild, milk-based first cups, hidden when the menu
+    // carries no clear signal (utils/new-to-coffee.ts).
+    const beginnerPicks = suggestBeginnerDrinks(menuItems, 3)
 
     return (
         <>
@@ -347,7 +368,7 @@ export default function MenuContent({
                     )}
                     <div className="flex-1 min-w-0">
                         <h1 className="font-semibold text-sm md:text-base truncate">
-                            {cafeName}
+                            {cafeName} Menu
                         </h1>
                         {cafeAddressDisplay && (
                             <p className="text-xs text-text/60 truncate hidden sm:block">
@@ -378,6 +399,27 @@ export default function MenuContent({
                     </div>
                 </div>
             </header>
+
+            {/* New to coffee? Mild first-cup picks, hidden when nothing fits */}
+            {beginnerPicks.length > 0 && (
+                <section className="mx-4 mt-4 rounded-xl border border-secondary/30 bg-secondary/10 p-4">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-text/60">
+                        New to coffee?
+                    </h2>
+                    <p className="text-xs text-text/60 mt-1">
+                        Easy first cups at {cafeName} — mild, milk-based picks.
+                    </p>
+                    <ul className="mt-2 flex flex-col gap-1.5">
+                        {beginnerPicks.map(({ item, reason }) => (
+                            <li key={item.id} className="text-sm">
+                                <span className="font-semibold text-text">{item.name}</span>
+                                <span className="text-text/50"> · ₱{Math.round(item.price)}</span>
+                                <span className="text-text/60"> — {reason}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
 
             {/* Search bar — scrolls with content */}
             <div className="px-4 py-3 bg-tertiary/20 border-b border-text/10">

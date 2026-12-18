@@ -22,7 +22,7 @@ export default function EditStory({ post }: EditStoryProps) {
                     <ArrowLeft className="w-5 h-5" />
                 </Link>
                 <div>
-                    <h1 className="text-2xl font-bold font-serif text-text">Edit Story</h1>
+                    <h1 className="text-2xl font-bold text-text">Edit Story</h1>
                     <p className="text-text/60 text-sm">Update your blog post</p>
                 </div>
             </div>

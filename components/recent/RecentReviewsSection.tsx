@@ -36,7 +36,7 @@ export default function RecentReviewsSection({
             ref={ref}
         >
             <div className='flex items-center justify-between px-6 mb-2 flex-wrap'>
-                <h2 className='font-semibold font-serif text-2xl'>
+                <h2 className='font-semibold text-2xl'>
                     Recent Reviews
                 </h2>
                 <p className='text-sm text-text/60'>

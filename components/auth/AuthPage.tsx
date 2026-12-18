@@ -364,9 +364,9 @@ export default function AuthPage() {
                 </Link>
 
                 {/* Card */}
-                <div className=''>
+                <div>
                     {/* Title */}
-                    <h2 className='text-2xl font-semibold font-serif text-text mb-6'>
+                    <h2 className='text-2xl font-semibold text-text mb-6'>
                         {mode === "signin" && "Login to your Account"}
                         {mode === "signup" && "Create your Account"}
                         {mode === "username" && "Set Up Your Profile"}

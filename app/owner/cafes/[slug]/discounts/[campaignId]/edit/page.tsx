@@ -6,7 +6,7 @@ import { getCampaignById } from "@/app/api/actions/discount"
 import EditCampaignForm from "@/components/owner/EditCampaignForm"
 
 export const metadata: Metadata = {
-  title: "Edit Campaign | Grounds",
+  title: "Edit Campaign",
   description: "Edit your discount campaign.",
 }
 

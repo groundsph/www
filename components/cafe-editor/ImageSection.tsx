@@ -7,7 +7,7 @@
  * Used by CafeEditor (admin) and CafeEditClient (owner).
  */
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import { Reorder } from "motion/react"
 import {
@@ -87,21 +87,40 @@ export default function ImageSection({
     const [downloadingAll, setDownloadingAll] = useState(false)
     const { addNotification } = useNotification()
     const { confirm, dialog } = useConfirm()
+    const uploadQueueRef = useRef<{ clearCompleted: () => void } | null>(null)
 
     // Gallery uploads: compress, upload with progress, keep failures retryable
     const uploadQueue = useImageUploadQueue({
         purpose: "cafe-gallery",
         cafeId,
         maxFiles: MAX_CAFE_GALLERY - gallery.length,
-        onComplete: ({ url }) => onImageUploaded?.(url),
-        onReject: (fileName, reason) => {
-            console.warn(`Rejected ${fileName}: ${reason}`)
+        onComplete: ({ url }) => {
+            onImageUploaded?.(url)
+            // The finished tile is superseded by the real gallery image; clear it
+            // once this render has committed so the two do not sit side by side.
+            setTimeout(() => uploadQueueRef.current?.clearCompleted(), 0)
+        },
+        onReject: (_fileName, reason) => {
+            addNotification(reason, "error")
         },
     })
+    useEffect(() => {
+        uploadQueueRef.current = uploadQueue
+    })
+
+    // A finished upload already appears in the gallery as a real image.
+    const pendingUploads = uploadQueue.items.filter(
+        (item) => item.status !== "done"
+    )
 
     const handleGalleryUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        uploadQueue.enqueue(Array.from(e.target.files || []))
-        e.target.value = ""
+        const input = e.currentTarget
+        uploadQueue.enqueue(Array.from(input.files || []))
+        // Defer the reset: WebKit can invalidate the picked blobs when the input
+        // is cleared synchronously, and the queue reads them after an await.
+        setTimeout(() => {
+            input.value = ""
+        }, 0)
     }
 
     // Use the shared cover image upload hook.
@@ -155,8 +174,12 @@ export default function ImageSection({
         const file = e.target.files?.[0]
         if (!file || !onBadgeStampChange) return
 
-        // Validate file type (PNG only)
-        if (file.type !== "image/png") {
+        // Validate file type (PNG only). iOS can deliver a picked PNG with an
+        // empty MIME type, so fall back to the extension.
+        const isPng =
+            file.type === "image/png" ||
+            (file.type === "" && /\.png$/i.test(file.name))
+        if (!isPng) {
             addNotification("Please upload a PNG file only", "error")
             e.target.value = ""
             return
@@ -277,7 +300,7 @@ export default function ImageSection({
                                 {thumbnail ? "Change" : "Upload"}
                                 <input
                                     type='file'
-                                    accept='image/jpeg,image/png,image/webp,image/gif'
+                                    accept='image/*'
                                     className='hidden'
                                     disabled={coverImage.uploading}
                                     onChange={coverImage.handleFileChange}
@@ -343,17 +366,20 @@ export default function ImageSection({
                             Add Photos
                             <input
                                 type='file'
-                                accept='image/jpeg,image/png,image/webp,image/gif'
+                                accept='image/*'
                                 multiple
                                 className='hidden'
-                                disabled={uploadQueue.isBusy}
+                                disabled={
+                                    uploadQueue.isBusy ||
+                                    gallery.length >= MAX_CAFE_GALLERY
+                                }
                                 onChange={handleGalleryUpload}
                             />
                         </label>
                     </div>
                 </div>
 
-                {gallery.length > 0 || uploadQueue.items.length > 0 ? (
+                {gallery.length > 0 || pendingUploads.length > 0 ? (
                     <div className='flex flex-row gap-4 overflow-x-auto pb-4 scrollbar-thin scrollbar-thumb-text/10'>
                     <Reorder.Group
                         axis='x'
@@ -430,7 +456,7 @@ export default function ImageSection({
                     </Reorder.Group>
 
                         {/* In-flight uploads: one tile per file, with progress and retry */}
-                        {uploadQueue.items.map((item) => (
+                        {pendingUploads.map((item) => (
                             <div
                                 key={item.id}
                                 className='relative h-48 w-40 shrink-0 rounded-lg overflow-hidden border border-text/10 bg-text/5'

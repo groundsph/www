@@ -33,7 +33,7 @@ const legalPages = [
 export default function LegalPage() {
     return (
         <main className='min-h-screen px-6 py-12 max-w-4xl mx-auto'>
-            <h1 className='text-4xl md:text-5xl font-bold font-serif mb-4'>
+            <h1 className='text-4xl md:text-5xl font-bold mb-4'>
                 Legal
             </h1>
             <p className='text-text/70 mb-10 max-w-2xl'>
@@ -51,7 +51,7 @@ export default function LegalPage() {
                         className='group p-6 rounded-xl border border-text/10 bg-background hover:border-primary/50 hover:shadow-lg transition-all'
                     >
                         <page.icon className='w-8 h-8 text-primary mb-4 group-hover:scale-110 transition-transform' />
-                        <h2 className='text-xl font-semibold font-serif mb-2'>
+                        <h2 className='text-xl font-semibold mb-2'>
                             {page.title}
                         </h2>
                         <p className='text-text/60 text-sm'>
@@ -62,7 +62,7 @@ export default function LegalPage() {
             </div>
 
             <div className='mt-12 p-6 rounded-xl bg-tertiary/20 border border-tertiary/30'>
-                <h3 className='font-serif font-semibold mb-2'>Questions?</h3>
+                <h3 className='font-semibold mb-2'>Questions?</h3>
                 <p className='text-text/70 text-sm'>
                     If you have any questions about our policies or need to
                     report a concern, please contact us at{" "}

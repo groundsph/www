@@ -15,8 +15,8 @@ import Image from "next/image"
 import Link from "next/link"
 
 export const metadata: Metadata = {
-    title: "Support Grounds",
-    description: "Help support Grounds and keep the platform running",
+    title: "Support GroundsPH",
+    description: "Help support GroundsPH and keep the platform running",
 }
 
 import qrph from "@/assets/qrph-dono.jpg"
@@ -31,8 +31,8 @@ export default function DonatePage() {
                     <div className='inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4'>
                         <Heart className='w-8 h-8 text-primary' />
                     </div>
-                    <h1 className='font-serif text-4xl md:text-5xl font-bold text-text mb-4'>
-                        Support Grounds
+                    <h1 className='text-4xl md:text-5xl font-bold text-text mb-4'>
+                        Support GroundsPH
                     </h1>
                     <p className='text-text/70 text-lg max-w-md mx-auto'>
                         Help us keep the lights on and the coffee flowing. Your
@@ -56,7 +56,7 @@ export default function DonatePage() {
                                 <Coffee className='w-6 h-6 text-[#FF5E5B]' />
                             </div>
                             <div>
-                                <h2 className='font-serif text-xl font-semibold text-text'>
+                                <h2 className='text-xl font-semibold text-text'>
                                     Ko-fi
                                 </h2>
                                 <p className='text-text/60 text-sm'>
@@ -78,7 +78,7 @@ export default function DonatePage() {
                                 <strong className='text-text/80'>
                                     💡 Tip:
                                 </strong>{" "}
-                                Use the same email as your Grounds account for
+                                Use the same email as your GroundsPH account for
                                 automatic badge linking.{" "}
                                 <Link
                                     href='/profile/claim-supporter'
@@ -108,7 +108,7 @@ export default function DonatePage() {
                                 <QrCode className='w-5 h-5 text-primary' />
                             </div>
                             <div>
-                                <h2 className='font-serif text-xl font-semibold text-text'>
+                                <h2 className='text-xl font-semibold text-text'>
                                     QRPh
                                 </h2>
                                 <p className='text-text/60 text-sm'>
@@ -132,7 +132,7 @@ export default function DonatePage() {
                                 <Smartphone className='w-5 h-5 text-[#007DFE]' />
                             </div>
                             <div>
-                                <h2 className='font-serif text-xl font-semibold text-text'>
+                                <h2 className='text-xl font-semibold text-text'>
                                     GCash
                                 </h2>
                                 <p className='text-text/60 text-sm'>
@@ -152,7 +152,7 @@ export default function DonatePage() {
 
                 {/* Why Support Section */}
                 <div className='mt-12'>
-                    <h2 className='font-serif text-2xl font-bold text-text mb-6 text-center'>
+                    <h2 className='text-2xl font-bold text-text mb-6 text-center'>
                         Why we need your support
                     </h2>
                     <div className='grid sm:grid-cols-2 gap-4'>
@@ -220,7 +220,7 @@ export default function DonatePage() {
                                         Ad-Free Experience
                                     </h3>
                                     <p className='text-sm text-text/70'>
-                                        We want to keep Grounds clean and
+                                        We want to keep GroundsPH clean and
                                         focused on coffee, without relying on
                                         intrusive ads.
                                     </p>
@@ -233,7 +233,7 @@ export default function DonatePage() {
                 {/* Thank you note */}
                 <div className='mt-12 text-center'>
                     <p className='text-text/50 text-sm italic'>
-                        Every cup of coffee you buy us helps keep Grounds
+                        Every cup of coffee you buy us helps keep GroundsPH
                         running. Thank you for your support! ☕
                     </p>
                 </div>

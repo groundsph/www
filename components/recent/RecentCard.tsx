@@ -77,7 +77,7 @@ const RecentCard = React.memo(function RecentCard({
 
             {/* Content */}
             <div className='flex flex-col gap-1.5 flex-1 p-4'>
-                <span className='font-serif font-semibold text-lg text-text group-hover:text-primary transition-colors line-clamp-1'>
+                <span className='font-semibold text-lg text-text group-hover:text-primary transition-colors line-clamp-1'>
                     {cafe.name}
                 </span>
                 <span className='text-text/60 text-sm line-clamp-2 leading-relaxed'>

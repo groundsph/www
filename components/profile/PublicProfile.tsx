@@ -279,7 +279,7 @@ export default function PublicProfile({
                     {/* Info */}
                     <div className='flex-1 flex flex-col items-center md:items-start gap-1'>
                         <div className='flex flex-row items-center gap-3'>
-                            <h1 className='text-2xl md:text-3xl font-bold font-serif'>
+                            <h1 className='text-2xl md:text-3xl font-bold '>
                                 {profile.display_name}
                             </h1>
                             {!isRestricted && (
@@ -426,7 +426,7 @@ export default function PublicProfile({
                         <motion.section variants={item} className='mt-10'>
                             <div className='flex items-center gap-2 mb-4'>
                                 <Medal className='w-5 h-5' />
-                                <h2 className='text-xl font-semibold font-serif'>
+                                <h2 className='text-xl font-semibold '>
                                     Badge Collection
                                 </h2>
                                 <span className='ml-auto bg-primary/15 text-primary text-sm font-bold px-2.5 py-1 rounded-full'>
@@ -720,7 +720,7 @@ export default function PublicProfile({
 
                 {/* Stats Grid */}
                 <motion.section variants={item} className='mt-10'>
-                    <h2 className='text-xl font-semibold font-serif mb-4 flex items-center gap-2'>
+                    <h2 className='text-xl font-semibold mb-4 flex items-center gap-2'>
                         <Award className='w-5 h-5' />
                         Stats
                     </h2>
@@ -840,7 +840,7 @@ export default function PublicProfile({
                 <motion.section variants={item} className='mt-10'>
                     <div className='flex items-center gap-2 mb-4'>
                         <Layers className='w-5 h-5' />
-                        <h2 className='text-xl font-semibold font-serif'>
+                        <h2 className='text-xl font-semibold '>
                             Collections
                         </h2>
                         <span className='ml-auto bg-primary/15 text-primary text-sm font-bold px-2.5 py-1 rounded-full'>
@@ -878,7 +878,7 @@ export default function PublicProfile({
                     id='reviews'
                     className='mt-10'
                 >
-                    <h2 className='text-xl font-semibold font-serif mb-4 flex items-center gap-2'>
+                    <h2 className='text-xl font-semibold mb-4 flex items-center gap-2'>
                         {reviews.length > 0 ? (
                             <>
                                 <MessageSquare className='w-5 h-5' />

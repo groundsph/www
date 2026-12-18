@@ -5,7 +5,7 @@ import { getOwnedCafes } from "@/app/api/actions/owner"
 import OwnerDashboard from "@/components/owner/OwnerDashboard"
 
 export const metadata: Metadata = {
-    title: "Owner Dashboard | Grounds",
+    title: "Owner Dashboard",
     description: "Manage your cafes, view analytics, and respond to reviews.",
 }
 

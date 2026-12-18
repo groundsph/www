@@ -6,9 +6,9 @@ import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 
 export const metadata = {
-    title: "Submit an Event | Grounds",
+    title: "Submit an Event",
     description:
-        "Submit a coffee-related event to share with the Grounds community",
+        "Submit a coffee-related event to share with the GroundsPH community",
 }
 
 export default async function SubmitEventPage() {

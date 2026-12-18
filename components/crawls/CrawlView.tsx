@@ -141,7 +141,7 @@ export default function CrawlView({ crawl }: CrawlViewProps) {
                 {/* Header */}
                 <motion.header variants={fadeInUp} className="mb-8">
                     {/* Title */}
-                    <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold font-serif text-text mb-4 leading-tight">
+                    <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-text mb-4 leading-tight">
                         {crawl.title}
                     </h1>
 
@@ -240,7 +240,7 @@ export default function CrawlView({ crawl }: CrawlViewProps) {
 
                 {/* Cafes List */}
                 <motion.section variants={fadeInUp}>
-                    <h2 className="text-2xl font-bold font-serif text-text mb-6">
+                    <h2 className="text-2xl font-bold text-text mb-6">
                         Cafes on this Route
                     </h2>
 
@@ -251,7 +251,7 @@ export default function CrawlView({ crawl }: CrawlViewProps) {
                             className="text-center py-16"
                         >
                             <Coffee className="w-16 h-16 text-secondary opacity-40 mx-auto mb-4" />
-                            <h3 className="text-xl font-serif font-semibold text-text mb-2">
+                            <h3 className="text-xl font-semibold text-text mb-2">
                                 No cafes yet
                             </h3>
                             <p className="text-text/60">
@@ -316,7 +316,7 @@ export default function CrawlView({ crawl }: CrawlViewProps) {
 
                                         {/* Info */}
                                         <div className="flex-1 min-w-0 flex flex-col justify-center">
-                                            <h3 className="font-serif font-semibold text-base md:text-lg text-text group-hover:text-primary transition-colors line-clamp-1">
+                                            <h3 className="font-semibold text-base md:text-lg text-text group-hover:text-primary transition-colors line-clamp-1">
                                                 {cafe.name}
                                             </h3>
                                             <div className="flex items-center gap-1.5 text-text/60 text-xs md:text-sm mt-1">

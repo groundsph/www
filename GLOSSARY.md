@@ -50,6 +50,10 @@ _Avoid_: check-in, log, stamp
 The judgement that a visitor is currently at a particular cafe, inferred from a series of location samples rather than a single one.
 _Avoid_: geofence, location match, proximity
 
+**Visit token**:
+The short-lived, single-use token that **Presence** issues and a **Visit** must present. It is what stops a Visit being recorded by someone who merely knows a cafe's id.
+_Avoid_: check-in token, presence token, check-in code
+
 **Visit count**:
 How many visits a person or cafe accumulated: days out, not taps. Two check-ins at one cafe on one day are one visit.
 _Avoid_: check-ins, taps, hits
@@ -72,6 +76,64 @@ _Avoid_: archive, history, rollup
 A calendar month on Philippine time. Every month boundary in the product is a Manila midnight, never a UTC one.
 _Avoid_: period, cycle
 
+### Community
+
+**Review**:
+One person's rating and comment on one cafe, with optional photos. An owner may attach one response, and an owner or admin may pin one.
+_Avoid_: rating, comment, feedback, testimonial
+
+**Collection**:
+A user-curated list of cafes, optionally public, that others can browse, like and save.
+_Avoid_: list, folder, playlist, saved cafes, wishlist
+
+**Crawl**:
+An ordered route through several cafes, authored by a user and optionally public.
+_Avoid_: route, tour, trail, itinerary, itinerary list
+
+**Event**:
+A dated happening at a cafe or elsewhere, with a status of pending, draft, published or cancelled.
+_Avoid_: activity, gig, meetup, occasion
+
+**Badge**:
+An achievement, monetary or social marker a person earns, at one of three rarities.
+_Avoid_: achievement, award, medal, trophy
+
+### Ownership & perks
+
+**Claim**:
+An owner's request to be recognised as a cafe's owner, backed by proof an admin reviews.
+_Avoid_: ownership request, verification (which is a different thing), ownership application
+
+**Verification**:
+An admin's confirmation of a fact about a cafe — that an owner is genuine, or that a cafe sits in a mall. A Claim is one kind of request; a Verification is the confirmation.
+_Avoid_: claim, approval, certification
+
+**Campaign**:
+A cafe's discount offer, from which **Vouchers** are issued.
+_Avoid_: promo, promotion, deal, discount (as a noun for the offer itself)
+
+**Voucher**:
+A single redeemable code issued from a **Campaign**, held by one person and redeemable once.
+_Avoid_: coupon, code, ticket, gift card, pass
+
+**Supporter**:
+A person who has paid to back the platform, and the status and badges that follow from it.
+_Avoid_: patron, donor, subscriber, member
+
+### Delivery
+
+**System**:
+The existing Next.js application at the repository root. It is frozen: no new behaviour is added to it, and it is retired once the **API** carries its traffic.
+_Avoid_: the app, the website, the frontend, the old backend, legacy (as a noun for the app itself)
+
+**API**:
+The service that owns every capability the product offers, served at `api.grounds.ph`. It is what the web frontend and the iOS app talk to; nothing else is a backend.
+_Avoid_: backend, server, the new backend, v2, the service
+
+**Parity**:
+The API exposing a capability the **System** already exposes, at equal or better behaviour. Parity is a property of a capability, not of a codebase.
+_Avoid_: feature-complete, port, migration, rewrite
+
 ## Relationships
 
 - A **Cafe** has many **Menu items**, and at most one **Menu**
@@ -86,3 +148,10 @@ _Avoid_: period, cycle
   **Menu**; the photograph is a **Menu photo**.
 - "scan" was used to mean both the act of transcribing and the transcription it produced. Resolved: the
   act is a **Menu scan**; a set of results awaiting review is a **Menu scan batch**.
+- "backend" was used to mean both the **System**'s server actions and the new service. Resolved: the
+  **System** is the frozen Next.js application; the **API** is the service everything talks to.
+  "Backend" is no longer used for either.
+- "check-in" keeps reappearing as a synonym for **Visit**, most recently in native-client research that
+  proposed `/v1/checkins` and a `checkin_token`. Resolved: the word is banned for the concept. The
+  endpoint records a **Visit**; the token is a **Visit token**. "Checking in" survives only as the verb
+  a person performs.

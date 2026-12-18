@@ -53,7 +53,7 @@ export default function BlogImageGallery({ images }: BlogImageGalleryProps) {
     return (
         <>
             <section className="mb-12">
-                <h2 className="text-xl font-bold font-serif text-text mb-4">Gallery</h2>
+                <h2 className="text-xl font-bold text-text mb-4">Gallery</h2>
                 <div className={`grid ${getGridClasses()} gap-4`}>
                     {images.map((image, index) => (
                         <motion.div
@@ -79,7 +79,7 @@ export default function BlogImageGallery({ images }: BlogImageGalleryProps) {
                             {/* Show "+N more" overlay on the last visible image if there are more */}
                             {index === 5 && images.length > 6 && (
                                 <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                                    <span className="text-white font-serif text-2xl">
+                                    <span className="text-white text-2xl">
                                         +{images.length - 6} more
                                     </span>
                                 </div>

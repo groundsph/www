@@ -162,6 +162,13 @@
       "when": 1795455697396,
       "tag": "0025_menu_scan_batch_id",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797574257986,
+      "tag": "0026_add_allergens",
+      "breakpoints": true
     }
   ]
 }

@@ -6,7 +6,7 @@ import { getCafeIdBySlug, isOwnerOfCafe } from "@/app/api/actions/owner"
 import InventoryDashboard from "@/components/owner/InventoryDashboard"
 
 export const metadata: Metadata = {
-    title: "Inventory Management | Grounds",
+    title: "Inventory Management",
     description: "Manage your cafe inventory, stock levels, and restock history.",
 }
 

@@ -21,6 +21,7 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 import { getCafeDescription, getCafeThumbnailUrl, isOpenNow } from "@/utils/extras"
+import { cityLandingPath } from "@/utils/seo/location-query"
 
 // Simple user type - only used for truthiness check
 type SimpleUser = { id: string } | null
@@ -80,7 +81,7 @@ export default function CafeHero({
         if (navigator.share) {
             try {
                 await navigator.share({
-                    title: `Check out ${cafe.name} on Grounds`,
+                    title: `Check out ${cafe.name} on GroundsPH`,
                     url: url,
                 })
             } catch (err) {
@@ -259,11 +260,15 @@ export default function CafeHero({
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         transition={{ duration: 0.5, delay: 0.1 }}
-                        className='flex flex-row flex-wrap items-center gap-2 mt-2 font-serif w-full'
+                        className='flex flex-row flex-wrap items-center gap-2 mt-2 w-full'
                     >
-                        <span className='px-2 py-0.5 rounded-md bg-background/20 text-sm font-semibold'>
+                        <Link
+                            href={cityLandingPath(cafe.province, cafe.city_municipality)}
+                            className='px-2 py-0.5 rounded-md bg-background/20 text-sm font-semibold hover:bg-background/30 transition-colors'
+                            title={`More cafes in ${cafe.city_municipality}, ${cafe.province}`}
+                        >
                             {cafe.city_municipality}
-                        </span>
+                        </Link>
                         <span className='text-background/60'>•</span>
                         <span className='font-semibold text-lg'>
                             {cafe.province}
@@ -329,7 +334,7 @@ export default function CafeHero({
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         transition={{ duration: 0.5, delay: 0.15 }}
-                        className='font-serif font-medium text-background/80 max-w-md mt-1 text-sm'
+                        className='font-medium text-background/80 max-w-md mt-1 text-sm'
                     >
                         {cafe.address_display}
                     </motion.h2>

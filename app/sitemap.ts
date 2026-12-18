@@ -58,6 +58,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         ))
         .limit(500)
 
+    // City landing pages for every (province, city) pair that has public cafes.
+    const locationRows = await db
+        .select({
+            province: cafes.province,
+            city: cafes.cityMunicipality,
+            updatedAt: cafes.updatedAt,
+        })
+        .from(cafes)
+        .where(and(...publicCafeConditions()))
+
+    const seenLocations = new Set<string>()
+    const locations: Array<{ province: string; city: string; updatedAt: Date | null }> = []
+    for (const row of locationRows) {
+        if (!row.province || !row.city) continue
+        const key = `${row.province}::${row.city}`
+        if (seenLocations.has(key)) continue
+        seenLocations.add(key)
+        locations.push({ province: row.province, city: row.city, updatedAt: row.updatedAt })
+    }
+
     return buildSitemapEntries({
         baseUrl,
         staticPages: [
@@ -85,5 +105,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         collections: collectionResults,
         crawls: crawlResults,
         profiles: profileResults,
+        locations,
     })
 }

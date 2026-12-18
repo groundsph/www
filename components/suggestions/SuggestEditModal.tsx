@@ -520,7 +520,7 @@ export default function SuggestEditModal({
                                 <span className='text-xs font-medium tracking-wide uppercase text-text/50'>
                                     Suggest an Edit
                                 </span>
-                                <h2 className='text-xl font-serif font-semibold text-text'>
+                                <h2 className='text-xl font-semibold text-text'>
                                     {cafe.name}
                                 </h2>
                             </div>

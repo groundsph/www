@@ -7,8 +7,13 @@ import { eq, and, asc } from "drizzle-orm"
 import { notFound } from "next/navigation"
 import { getCafeThumbnailUrl } from "@/utils/extras"
 import { buildBreadcrumbList } from "@/utils/seo/breadcrumbs"
+import {
+    buildCafeMenuJsonLd,
+    buildMenuMetadata,
+} from "@/utils/seo/cafe-seo"
 import { publicCafeConditions } from "@/utils/filters"
 import MenuContent from "@/components/menu/MenuContent"
+import { getMyDietaryAllergens } from "@/app/api/actions/profile"
 
 interface MenuPageProps {
     params: Promise<{ slug: string }>
@@ -23,9 +28,14 @@ export async function generateMetadata({
 
     const cafeResult = await db
         .select({
+            id: cafes.id,
             name: cafes.name,
+            slug: cafes.slug,
             description: cafes.description,
             thumbnail: cafes.thumbnail,
+            city: cafes.cityMunicipality,
+            province: cafes.province,
+            isTest: cafes.isTest,
         })
         .from(cafes)
         .where(and(eq(cafes.slug, slug), ...publicCafeConditions()))
@@ -34,37 +44,35 @@ export async function generateMetadata({
     const cafe = cafeResult[0]
 
     if (!cafe) {
-        return { title: "Menu Not Found | Grounds" }
+        return { title: "Menu Not Found" }
     }
 
-    const thumbnailUrl = cafe.thumbnail
-        ? getCafeThumbnailUrl(cafe.thumbnail)
-        : undefined
+    // An empty menu is thin content; these pages are noindexed until items
+    // arrive. Test cafes are never indexed.
+    const anyItem = await db
+        .select({ id: cafeMenuItems.id })
+        .from(cafeMenuItems)
+        .where(
+            and(
+                eq(cafeMenuItems.cafeId, cafe.id),
+                eq(cafeMenuItems.isAvailable, true),
+            ),
+        )
+        .limit(1)
+
+    const thumbnailUrl =
+        cafe.thumbnail && cafe.thumbnail !== "placeholder"
+            ? getCafeThumbnailUrl(cafe.thumbnail)
+            : undefined
 
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://grounds.ph"
 
-    return {
-        title: `${cafe.name} Menu | Grounds`,
-        description:
-            `View the menu at ${cafe.name} with prices and photos. ${cafe.description || ""}`.trim(),
-        alternates: {
-            canonical: `${siteUrl}/cafes/${slug}/menu`,
-        },
-        openGraph: {
-            title: `${cafe.name} Menu | Grounds`,
-            description: `View the menu at ${cafe.name} with prices and photos.`,
-            url: `${siteUrl}/cafes/${slug}/menu`,
-            images: thumbnailUrl
-                ? [{ url: thumbnailUrl, width: 1200, height: 630 }]
-                : undefined,
-        },
-        twitter: {
-            card: "summary_large_image",
-            title: `${cafe.name} Menu | Grounds`,
-            description: `View the menu at ${cafe.name} with prices and photos.`,
-            images: thumbnailUrl ? [thumbnailUrl] : undefined,
-        },
-    }
+    return buildMenuMetadata({
+        cafe,
+        hasItems: anyItem.length > 0 && !cafe.isTest,
+        siteUrl,
+        thumbnailUrl,
+    })
 }
 
 export default async function MenuPage({ params, searchParams }: MenuPageProps) {
@@ -107,6 +115,7 @@ export default async function MenuPage({ params, searchParams }: MenuPageProps) 
             calories: cafeMenuItems.calories,
             isVegan: cafeMenuItems.isVegan,
             isVegetarian: cafeMenuItems.isVegetarian,
+            allergens: cafeMenuItems.allergens,
             sizeOptions: cafeMenuItems.sizeOptions,
             communitySubmitted: cafeMenuItems.communitySubmitted,
             sortOrder: cafeMenuItems.sortOrder,
@@ -124,6 +133,7 @@ export default async function MenuPage({ params, searchParams }: MenuPageProps) 
     const categories = [...new Set(menuItems.map((item) => item.category))]
 
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://grounds.ph"
+    const userAllergens = await getMyDietaryAllergens()
 
     // Build BreadcrumbList JSON-LD
     const breadcrumbs = buildBreadcrumbList([
@@ -133,30 +143,12 @@ export default async function MenuPage({ params, searchParams }: MenuPageProps) 
         { name: "Menu", url: `${siteUrl}/cafes/${cafe.slug}/menu` },
     ])
 
-    // Build Menu JSON-LD
-    const menuJsonLd = {
-        "@context": "https://schema.org",
-        "@type": "Menu",
-        name: `Menu for ${cafe.name}`,
-        hasMenuSection: [
-            {
-                "@type": "MenuSection",
-                name: "Drinks",
-                hasMenuItem: (menuItems || [])
-                    .filter((item: { category: string }) => item.category !== "Food")
-                    .map((item: { name: string; description: string | null; price: number }) => ({
-                        "@type": "MenuItem",
-                        name: item.name,
-                        description: item.description || "",
-                        offers: {
-                            "@type": "Offer",
-                            price: item.price,
-                            priceCurrency: "PHP",
-                        },
-                    })),
-            },
-        ],
-    }
+    // Build Menu JSON-LD, grouped by the cafe's real categories (food included)
+    const menuJsonLd = buildCafeMenuJsonLd(
+        { name: cafe.name, slug: cafe.slug },
+        menuItems ?? [],
+        siteUrl,
+    )
 
     return (
         <div className='min-h-screen bg-background w-full'>
@@ -196,6 +188,7 @@ export default async function MenuPage({ params, searchParams }: MenuPageProps) 
                             calories: item.calories,
                             isVegan: item.isVegan,
                             isVegetarian: item.isVegetarian,
+                            allergens: item.allergens,
                             sizeOptions: item.sizeOptions,
                             communitySubmitted: item.communitySubmitted,
                         }))}
@@ -206,6 +199,7 @@ export default async function MenuPage({ params, searchParams }: MenuPageProps) 
                         cafeThumbnail={cafe.thumbnail}
                         cafeAddressDisplay={cafe.addressDisplay}
                         highlightItemId={typeof highlightItemId === 'string' ? highlightItemId : undefined}
+                        userAllergens={userAllergens}
                     />
                 )}
             </main>

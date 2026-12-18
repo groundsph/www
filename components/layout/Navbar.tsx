@@ -102,7 +102,7 @@ export default function Navbar() {
                 >
                     <Link
                         href='/'
-                        className={`font-semibold font-serif text-2xl select-none`}
+                        className={`font-semibold text-2xl select-none`}
                         draggable={false}
                         title='Go to Home'
                     >
@@ -639,7 +639,7 @@ function Auth({ isMobile = false }: { isMobile?: boolean }) {
                 className={`flex flex-row gap-2 transition-colors items-center cursor-pointer ${
                     isMobile
                         ? "text-3xl font-semibold lowercase"
-                        : "hover:text-text/60 hover:bg-text/5 rounded-md p-2 font-serif"
+                        : "hover:text-text/60 hover:bg-text/5 rounded-md p-2"
                 }`}
             >
                 <LogOutIcon
@@ -656,7 +656,7 @@ function Auth({ isMobile = false }: { isMobile?: boolean }) {
         <Link
             href='/auth'
             prefetch={true}
-            className={`hover:text-text/60 transition-colors font-serif flex flex-row gap-2 items-center cursor-pointer hover:bg-text/5 rounded-md p-2 ${
+            className={`hover:text-text/60 transition-colors flex flex-row gap-2 items-center cursor-pointer hover:bg-text/5 rounded-md p-2 ${
                 isMobile ? "text-xl" : ""
             }`}
         >

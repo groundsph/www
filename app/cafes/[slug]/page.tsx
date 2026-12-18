@@ -5,9 +5,13 @@ import { notFound } from "next/navigation"
 import { getCafeBySlug, getReviewsByCafeIdPaginated } from "@/app/api/actions/cafe"
 import { getCafeMenuItems } from "@/app/api/actions/owner"
 import { getCafeEditPermission } from "@/app/api/actions/cafe-edit-permission"
-import { CafeWithRatings } from "@/utils/types/extra"
-import { getCafeDescription, getCafeThumbnailUrl } from "@/utils/extras"
+import { getCafeThumbnailUrl } from "@/utils/extras"
 import { buildBreadcrumbList } from "@/utils/seo/breadcrumbs"
+import {
+    buildCafeJsonLd,
+    buildCafeMetaDescription,
+    buildCafeTitle,
+} from "@/utils/seo/cafe-seo"
 
 export async function generateMetadata({
     params,
@@ -36,15 +40,26 @@ export async function generateMetadata({
     // Get the actual image URL for preloading (including placeholder fallback)
     const heroImageUrl = getCafeThumbnailUrl(thumbnail ?? "placeholder")
 
-    const metaDescription = getCafeDescription(cafe)
+    const metaDescription = buildCafeMetaDescription(cafe)
+    const title = buildCafeTitle({
+        name,
+        city: cafe.city_municipality,
+    })
 
-    // Build keywords from cafe data
+    // Build keywords from cafe data plus the menu / reviews / hours intent that
+    // Search Console shows people typing for cafe names.
     const keywords = [
         name,
+        `${name} menu`,
+        `${name} reviews`,
+        `${name} opening hours`,
         "cafe",
         "coffee shop",
         "coffee",
         address_display,
+        ...(cafe.city_municipality
+            ? [`cafes in ${cafe.city_municipality}`]
+            : []),
         ...(tags || []),
         ...(specialty || []),
     ].filter(Boolean)
@@ -52,14 +67,14 @@ export async function generateMetadata({
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://grounds.ph"
 
     return {
-        title: name,
+        title: { absolute: title },
         description: metaDescription,
         keywords: keywords,
         alternates: {
             canonical: `${siteUrl}/cafes/${slug}`,
         },
         openGraph: {
-            title: name,
+            title,
             description: metaDescription,
             type: "website",
             url: `${siteUrl}/cafes/${slug}`,
@@ -67,7 +82,7 @@ export async function generateMetadata({
         },
         twitter: {
             card: "summary_large_image",
-            title: name,
+            title,
             description: metaDescription,
             images: thumbnailUrl ? [thumbnailUrl] : undefined,
         },
@@ -75,96 +90,6 @@ export async function generateMetadata({
         other: {
             link: `<${heroImageUrl}>; rel=preload; as=image`,
         },
-    }
-}
-
-// JSON-LD Structured Data for CafeOrCoffeeShop
-function generateJsonLd(cafe: CafeWithRatings) {
-    const dayMapping: Record<string, string> = {
-        mon: "Monday",
-        tue: "Tuesday",
-        wed: "Wednesday",
-        thu: "Thursday",
-        fri: "Friday",
-        sat: "Saturday",
-        sun: "Sunday",
-    }
-
-    const openingHours = cafe.operating_hours
-        ?.filter((h) => !h.is_closed)
-        .map((h) => `${dayMapping[h.day]} ${h.open}-${h.close}`)
-
-    return {
-        "@context": "https://schema.org",
-        "@type": "CafeOrCoffeeShop",
-        name: cafe.name,
-        description: cafe.description,
-        image: cafe.thumbnail ? getCafeThumbnailUrl(cafe.thumbnail) : undefined,
-        address: {
-            "@type": "PostalAddress",
-            streetAddress: cafe.address_display,
-        },
-        geo:
-            cafe.lat && cafe.lng
-                ? {
-                      "@type": "GeoCoordinates",
-                      latitude: cafe.lat,
-                      longitude: cafe.lng,
-                  }
-                : undefined,
-        telephone: cafe.phone,
-        email: cafe.email,
-        url: cafe.website_url,
-        openingHours: openingHours,
-        priceRange:
-            cafe.price_level === "budget"
-                ? "₱"
-                : cafe.price_level === "mid"
-                  ? "₱₱"
-                  : cafe.price_level === "premium"
-                    ? "₱₱₱"
-                    : "₱₱₱₱",
-        aggregateRating: cafe.average_rating
-            ? {
-                  "@type": "AggregateRating",
-                  ratingValue: cafe.average_rating,
-                  bestRating: 10,
-                  worstRating: 1,
-              }
-            : undefined,
-        servesCuisine: cafe.specialty,
-        amenityFeature: [
-            cafe.has_wifi && {
-                "@type": "LocationFeatureSpecification",
-                name: "WiFi",
-                value: true,
-            },
-            cafe.has_sockets && {
-                "@type": "LocationFeatureSpecification",
-                name: "Power Outlets",
-                value: true,
-            },
-            cafe.has_parking && {
-                "@type": "LocationFeatureSpecification",
-                name: "Parking",
-                value: true,
-            },
-            cafe.has_aircon && {
-                "@type": "LocationFeatureSpecification",
-                name: "Air Conditioning",
-                value: true,
-            },
-            cafe.is_pet_friendly && {
-                "@type": "LocationFeatureSpecification",
-                name: "Pet Friendly",
-                value: true,
-            },
-            cafe.has_outdoor_seating && {
-                "@type": "LocationFeatureSpecification",
-                name: "Outdoor Seating",
-                value: true,
-            },
-        ].filter(Boolean),
     }
 }
 
@@ -196,7 +121,7 @@ export default async function CafePage({
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://grounds.ph"
 
     // Generate JSON-LD for SEO
-    const jsonLd = generateJsonLd(cafe)
+    const jsonLd = buildCafeJsonLd(cafe, siteUrl)
     const breadcrumbs = buildBreadcrumbList([
         { name: "GroundsPH", url: siteUrl },
         { name: "Cafes", url: `${siteUrl}/cafes` },

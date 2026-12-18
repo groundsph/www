@@ -64,7 +64,7 @@ export default function BlogCrawlEmbed({ crawl }: BlogCrawlEmbedProps) {
                                 <MapPin className="w-4 h-4" />
                                 <span className="text-sm font-medium">Cafe Crawl</span>
                             </div>
-                            <h2 className="text-2xl font-bold font-serif text-text mb-2"
+                            <h2 className="text-2xl font-bold text-text mb-2"
                             >
                                 {crawl.title}
                             </h2>

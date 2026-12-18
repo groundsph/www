@@ -195,7 +195,7 @@ function ViewportMarkers({
 
                                 {/* Cafe name overlaid on image */}
                                 <div className="absolute bottom-0 left-0 right-0 p-3">
-                                    <h3 className="font-serif font-bold text-white text-lg leading-tight drop-shadow-lg">
+                                    <h3 className="font-bold text-white text-lg leading-tight drop-shadow-lg">
                                         {cafe.name}
                                     </h3>
                                 </div>

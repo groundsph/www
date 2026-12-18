@@ -197,7 +197,7 @@ export default function MonthlyLeaderboard({
             {/* Header */}
             <div className='flex flex-col md:flex-row md:items-center gap-2 justify-between mb-6'>
                 <div>
-                    <h2 className='text-2xl font-serif font-bold text-text'>
+                    <h2 className='text-2xl font-bold text-text'>
                         Monthly Leaderboard
                     </h2>
                     <p className='text-text/60 mt-1'>
@@ -371,7 +371,7 @@ export default function MonthlyLeaderboard({
             ) : leaderboard.length === 0 ? (
                 <div className='text-center py-16'>
                     <Trophy className='w-16 h-16 text-secondary opacity-40 mx-auto mb-4' />
-                    <h3 className='text-xl font-serif font-semibold text-text mb-2'>
+                    <h3 className='text-xl font-semibold text-text mb-2'>
                         No check-ins this month
                     </h3>
                     <p className='text-text/60'>

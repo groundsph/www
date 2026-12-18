@@ -94,7 +94,7 @@ export default function ImageCropper({
         <div className='fixed inset-0 z-50 flex items-center justify-center p-4 bg-text/80 backdrop-blur-sm'>
             <div className='bg-background w-full max-w-xl rounded-2xl border border-text/10 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]'>
                 <div className='p-4 border-b border-text/10 flex justify-between items-center bg-background'>
-                    <h2 className='text-lg font-semibold font-serif text-text'>
+                    <h2 className='text-lg font-semibold text-text'>
                         Adjust Image
                     </h2>
                     <button

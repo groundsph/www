@@ -171,7 +171,7 @@ export default function EventSubmissionForm() {
                 <div className='w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4'>
                     <CheckCircle className='w-8 h-8 text-green-600' />
                 </div>
-                <h2 className='text-2xl font-bold font-serif text-text mb-2'>
+                <h2 className='text-2xl font-bold text-text mb-2'>
                     Event Submitted!
                 </h2>
                 <p className='text-text/70 mb-6'>
@@ -192,11 +192,11 @@ export default function EventSubmissionForm() {
         <div className='bg-background rounded-2xl shadow-lg overflow-hidden [&_button]:cursor-pointer'>
             {/* Header */}
             <div className='px-6 py-4 border-b border-text/10'>
-                <h2 className='text-xl font-bold font-serif text-text'>
+                <h2 className='text-xl font-bold text-text'>
                     Submit a Coffee Event
                 </h2>
                 <p className='text-sm text-text/60 mt-1'>
-                    Share coffee-related events with the Grounds community
+                    Share coffee-related events with the GroundsPH community
                 </p>
             </div>
 

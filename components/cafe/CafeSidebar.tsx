@@ -79,7 +79,7 @@ const DynamicCafeMiniMap = dynamic(() => import("@/components/map/CafeMiniMap"),
     ssr: false,
     loading: () => (
         <div className='w-full h-full min-h-[180px] flex items-center justify-center bg-secondary/20 rounded-xl'>
-            <p className='text-text/50 font-serif text-sm'>Loading map...</p>
+            <p className='text-text/50 text-sm'>Loading map...</p>
         </div>
     ),
 })
@@ -303,7 +303,7 @@ export default function CafeSidebar({
             <div className='border-b border-text/10 my-3' />
 
             {/* Details Section */}
-            <div className='font-semibold text-lg font-serif text-text flex flex-row gap-2'>
+            <div className='font-semibold text-lg text-text flex flex-row gap-2'>
                 Details{" "}
                 <div className='flex flex-row gap-2 items-center'>
                     <div
@@ -392,7 +392,7 @@ export default function CafeSidebar({
             <div className='border-b border-text/10 my-3' />
 
             {/* Ratings */}
-            <div className='font-semibold text-lg font-serif text-text flex flex-row items-center gap-2'>
+            <div className='font-semibold text-lg text-text flex flex-row items-center gap-2'>
                 Ratings
                 <div className='flex flex-row items-center gap-2'>
                     <div className='text-sm font-bold px-2 py-0.5 rounded-lg bg-green-200/40 text-green-700 flex flex-row items-center gap-1'>
@@ -411,7 +411,7 @@ export default function CafeSidebar({
             <div className='border-b border-text/10 my-3' />
 
             {/* Visitors Section */}
-            <div className='font-semibold text-lg font-serif text-text flex flex-row items-center gap-2'>
+            <div className='font-semibold text-lg text-text flex flex-row items-center gap-2'>
                 Visitors
             </div>
 
@@ -490,7 +490,7 @@ export default function CafeSidebar({
             <div className='border-b border-text/10 my-3' />
 
             {/* Operating Hours */}
-            <div className='font-semibold text-lg font-serif text-text'>
+            <div className='font-semibold text-lg text-text'>
                 Operating Hours
             </div>
             {cafe.operating_hours && cafe.operating_hours.length > 0 ? (

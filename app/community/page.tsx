@@ -19,7 +19,7 @@ export const metadata: Metadata = {
         "coffee events Philippines", "coffee enthusiasts",
     ],
     openGraph: {
-        title: "Community | Grounds",
+        title: "Community | GroundsPH",
         description:
             "Explore collections, meet fellow coffee lovers, and discover events near you.",
     },

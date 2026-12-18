@@ -374,7 +374,7 @@ export default function CafesPageClient() {
     return (
         <section className='w-full flex-1 py-6 flex flex-col gap-6 px-6'>
             <div className='flex flex-col gap-2 items-center text-center'>
-                <h2 className='font-semibold font-serif text-3xl md:text-4xl lg:text-5xl'>
+                <h2 className='font-semibold text-3xl md:text-4xl lg:text-5xl'>
                     Cafes
                 </h2>
                 <p className='text-text/60 max-w-md'>
@@ -774,7 +774,7 @@ export default function CafesPageClient() {
                             animate={{ opacity: 1 }}
                             className='flex flex-col items-center justify-center py-20 text-center gap-2'
                         >
-                            <p className='text-xl font-serif font-medium'>No cafes found</p>
+                            <p className='text-xl font-medium'>No cafes found</p>
                             <p className='text-text/50'>Try adjusting your filters or search terms.</p>
                             <button
                                 onClick={() => {

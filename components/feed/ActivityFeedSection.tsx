@@ -86,7 +86,7 @@ function LandingFeedView({ groupedCheckIns, ref, isInView }: LandingFeedViewProp
             ref={ref}
         >
             <div className='flex items-center justify-between px-6 mb-2 flex-wrap'>
-                <h2 className='font-semibold font-serif text-2xl'>
+                <h2 className='font-semibold text-2xl'>
                     Activity Feed
                 </h2>
                 <div className='flex items-center gap-3'>
@@ -212,7 +212,7 @@ function FullFeedView({ checkIns, ref, isInView }: FullFeedViewProps) {
             ref={ref}
         >
             <div className='flex items-center justify-between px-6 mb-2 flex-wrap'>
-                <h2 className='font-semibold font-serif text-2xl'>
+                <h2 className='font-semibold text-2xl'>
                     Activity Feed
                 </h2>
                 <div className='flex items-center gap-3'>

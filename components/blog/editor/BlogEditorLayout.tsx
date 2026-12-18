@@ -33,7 +33,7 @@ export default function BlogEditorLayout({
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-6 py-4 border-b border-text/10 bg-background backdrop-blur-sm sticky top-0 z-10">
                 <div className="flex items-center justify-between">
                     <div>
-                        <h2 className="text-xl font-bold font-serif text-text">{title}</h2>
+                        <h2 className="text-xl font-bold text-text">{title}</h2>
                         {subtitle && <p className="text-sm text-text/60">{subtitle}</p>}
                         {saveStatusText && <p className="text-xs text-text/40 mt-0.5">{saveStatusText}</p>}
                     </div>

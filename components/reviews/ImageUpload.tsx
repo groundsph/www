@@ -2,8 +2,8 @@
 
 import { UploadCloud, X, ChevronLeft, ChevronRight } from "lucide-react"
 
-import { useCallback, useState, useEffect } from "react"
-import { useDropzone } from "react-dropzone"
+import { useCallback, useRef, useState, useEffect } from "react"
+import { useDropzone, type FileRejection } from "react-dropzone"
 import { cn } from "@/utils/cn"
 import { Reorder } from "motion/react"
 import { getOptimizedImageUrl, getResponsiveSrcSet } from "@/utils/cloudflare-image"
@@ -23,33 +23,44 @@ export default function ImageUpload({
     maxImages = 0, // 0 = unlimited
     progress = {},
 }: ImageUploadProps) {
-    const [previewUrls, setPreviewUrls] = useState<Map<File, string>>(new Map())
+    // Preview object URLs live in a ref Map so adding a batch never revokes the
+    // previews of files that are still in the list.
+    const previewUrlsRef = useRef(new Map<File, string>())
 
-    // Clean up object URLs when component unmounts or files change
+    // Release any preview whose file has left the value list (removal/reorder/submit).
     useEffect(() => {
-        const urls = previewUrls
-        return () => {
-            urls.forEach((url) => URL.revokeObjectURL(url))
+        const current = new Set(
+            value.filter((item): item is File => typeof item !== "string")
+        )
+        for (const [file, url] of previewUrlsRef.current) {
+            if (!current.has(file)) {
+                URL.revokeObjectURL(url)
+                previewUrlsRef.current.delete(file)
+            }
         }
-    }, [previewUrls])
+    }, [value])
+
+    // Release every remaining preview on unmount.
+    useEffect(() => () => {
+        previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+        previewUrlsRef.current.clear()
+    }, [])
 
     const getPreviewUrl = (item: string | File) => {
         if (typeof item === "string") return item
-
-        if (!previewUrls.has(item)) {
-            const url = URL.createObjectURL(item)
-            setPreviewUrls((prev) => {
-                const newMap = new Map(prev)
-                newMap.set(item, url)
-                return newMap
-            })
-            return url
-        }
-        return previewUrls.get(item)!
+        // Cache per File object; URLs are revoked only when the file leaves value.
+        const existing = previewUrlsRef.current.get(item)
+        if (existing) return existing
+        const url = URL.createObjectURL(item)
+        previewUrlsRef.current.set(item, url)
+        return url
     }
+
+    const [rejectMessage, setRejectMessage] = useState<string | null>(null)
 
     const onDrop = useCallback(
         (acceptedFiles: File[]) => {
+            setRejectMessage(null)
             if (acceptedFiles.length === 0) return
 
             // If maxImages is 0 or not set, allow unlimited
@@ -66,18 +77,15 @@ export default function ImageUpload({
         [onChange, value, maxImages]
     )
 
+    // Dropzone drops rejected files silently otherwise; iOS photos the picker
+    // hands over with an unexpected type or size must say why they were skipped.
+    const onDropRejected = useCallback((rejections: FileRejection[]) => {
+        const names = rejections.map((rejection) => rejection.file.name).join(", ")
+        setRejectMessage(`Could not add ${names}: use an image under 20MB`)
+    }, [])
+
     const removeImage = (itemToRemove: string | File) => {
         onChange(value.filter((item) => item !== itemToRemove))
-
-        // Cleanup preview URL if it's a file
-        if (itemToRemove instanceof File && previewUrls.has(itemToRemove)) {
-            URL.revokeObjectURL(previewUrls.get(itemToRemove)!)
-            setPreviewUrls((prev) => {
-                const newMap = new Map(prev)
-                newMap.delete(itemToRemove)
-                return newMap
-            })
-        }
     }
 
     const moveImage = (index: number, direction: "left" | "right") => {
@@ -97,13 +105,22 @@ export default function ImageUpload({
 
     const { getRootProps, getInputProps, isDragActive } = useDropzone({
         onDrop,
+        onDropRejected,
+        // `image/*` lets iOS hand over HEIC/HEIF untranscoded; the extensions let
+        // attr-accept fall back to the file name when the MIME type is empty.
         accept: {
-            "image/jpeg": [],
-            "image/png": [],
-            "image/webp": [],
-            "image/gif": [],
+            "image/*": [
+                ".jpg",
+                ".jpeg",
+                ".png",
+                ".webp",
+                ".avif",
+                ".gif",
+                ".heic",
+                ".heif",
+            ],
         },
-        maxSize: 5 * 1024 * 1024, // 5MB
+        maxSize: 20 * 1024 * 1024, // originals are compressed client-side
         disabled: disabled || (maxImages > 0 && value.length >= maxImages),
         multiple: true,
     })
@@ -116,6 +133,8 @@ export default function ImageUpload({
                 onReorder={onChange}
                 className='flex flex-row gap-3 mb-4 overflow-x-auto pb-4 min-h-[100px] scrollbar-thin scrollbar-thumb-text/10 scrollbar-track-transparent'
             >
+                {/* Cache-backed preview URLs: one object URL per File, revoked when the file leaves value. */}
+                {/* eslint-disable-next-line react-hooks/refs */}
                 {value.map((item, idx) => {
                     const previewUrl = getPreviewUrl(item)
                     // Use previewUrl as key for Files (stable per session), item string for URLs
@@ -220,11 +239,17 @@ export default function ImageUpload({
                             Click to upload images
                         </p>
                         <p className='text-xs text-text/50'>
-                            JPG, PNG, WebP up to 5MB
+                            JPG, PNG, WebP, HEIC up to 20MB
                             {maxImages > 0 ? ` (Max ${maxImages})` : ""}
                         </p>
                     </div>
                 </div>
+            )}
+
+            {rejectMessage && (
+                <p role='alert' className='mt-2 text-xs text-red-600'>
+                    {rejectMessage}
+                </p>
             )}
         </div>
     )

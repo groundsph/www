@@ -51,7 +51,7 @@ export default function Passport({
             <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 mb-4 sm:mb-6'>
                 <div className='flex items-center gap-2 flex-wrap'>
                     <MapPin className='w-4 h-4 sm:w-5 sm:h-5' />
-                    <h2 className='text-lg sm:text-xl font-semibold font-serif'>
+                    <h2 className='text-lg sm:text-xl font-semibold '>
                         Coffee Passport
                     </h2>
                 </div>

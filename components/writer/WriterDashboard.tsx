@@ -78,7 +78,7 @@ export default function WriterDashboard({
         <div className='space-y-6'>
             <header className='flex flex-col md:flex-row md:items-center justify-between gap-4'>
                 <div>
-                    <h1 className='text-3xl font-bold font-serif text-text'>
+                    <h1 className='text-3xl font-bold text-text'>
                         My Stories
                     </h1>
                     <p className='text-text/60 mt-1'>
@@ -209,7 +209,7 @@ export default function WriterDashboard({
                                                     : "Just now"}
                                             </span>
                                         </div>
-                                        <h3 className='text-xl font-bold font-serif text-text line-clamp-1 group-hover:text-primary transition-colors'>
+                                        <h3 className='text-xl font-bold text-text line-clamp-1 group-hover:text-primary transition-colors'>
                                             {post.title}
                                         </h3>
                                         <p className='text-text/60 text-sm line-clamp-2'>

@@ -39,7 +39,7 @@ export default function StoriesEventsSection({
 
     return (
         <section className='w-full px-6 py-12 mb-8'>
-            <div className='w-full grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-16'>
+            <div className='w-full flex flex-col gap-12 md:gap-16'>
                 {/* Latest Stories */}
                 {latestPosts.length > 0 && (
                     <motion.div
@@ -47,13 +47,13 @@ export default function StoriesEventsSection({
                         whileInView='visible'
                         viewport={{ once: true, margin: "-50px" }}
                         variants={containerVariants}
-                        className='flex flex-col'
+                        className='flex flex-col w-full'
                     >
                         <motion.div
                             variants={itemVariants}
                             className='flex items-center justify-between mb-2'
                         >
-                            <h2 className='font-semibold font-serif text-2xl'>
+                            <h2 className='font-semibold text-2xl'>
                                 Latest Stories
                             </h2>
                             <Link
@@ -98,13 +98,13 @@ export default function StoriesEventsSection({
                         whileInView='visible'
                         viewport={{ once: true, margin: "-50px" }}
                         variants={containerVariants}
-                        className='flex flex-col'
+                        className='flex flex-col w-full'
                     >
                         <motion.div
                             variants={itemVariants}
                             className='flex items-center justify-between mb-2'
                         >
-                            <h2 className='font-semibold font-serif text-2xl'>
+                            <h2 className='font-semibold text-2xl'>
                                 Upcoming Events
                             </h2>
                             <Link
@@ -127,7 +127,7 @@ export default function StoriesEventsSection({
                                             href='/events'
                                             className='group flex items-start gap-5 hover:opacity-80 transition-all hover:bg-secondary/10 py-2 px-2 rounded-xl'
                                         >
-                                            <span className='font-serif text-3xl md:text-4xl font-bold text-text/30 group-hover:text-primary transition-colors min-w-12 text-right'>
+                                            <span className='text-3xl md:text-4xl font-bold text-text/30 group-hover:text-primary transition-colors min-w-12 text-right'>
                                                 {format(startDate, "dd")}
                                             </span>
                                             <div className='flex flex-col gap-1 pt-1'>

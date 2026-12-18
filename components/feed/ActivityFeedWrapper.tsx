@@ -39,7 +39,7 @@ export default function ActivityFeedWrapper() {
         return (
             <section className="w-full min-h-max flex flex-col mt-4">
                 <div className="flex items-center justify-between px-6 mb-2">
-                    <h2 className="font-semibold font-serif text-2xl">
+                    <h2 className="font-semibold text-2xl">
                         Activity Feed
                     </h2>
                     <p className="text-sm text-text/60">

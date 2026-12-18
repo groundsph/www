@@ -566,7 +566,7 @@ export default function Settings() {
                         <ArrowLeft className='w-4 h-4' />
                         Back to Profile
                     </Link>
-                    <h1 className='text-3xl font-bold font-serif'>
+                    <h1 className='text-3xl font-bold '>
                         Account Settings
                     </h1>
                     <p className='text-text/60 mt-1'>

@@ -6,6 +6,7 @@ import { useNotification } from "@/components/layout/NotificationProvider"
 import { getFullProfileData, updateProfile } from "@/app/api/actions/profile"
 import { uploadAvatar } from "@/utils/storage/client"
 import { getCafeThumbnailUrl } from "@/utils/extras"
+import { ALLERGENS, ALLERGEN_LABELS } from "@/utils/allergens"
 import { ProfileWithBadges, Tables } from "@/utils/types/extra"
 import type { BlogPost } from "@/utils/types/blog"
 import { getBlogStatusStyle, getBlogStatusLabel } from "@/utils/blog/status-styles"
@@ -164,6 +165,7 @@ export default function Profile() {
     // Edit form states
     const [editDisplayName, setEditDisplayName] = useState("")
     const [editBio, setEditBio] = useState("")
+    const [editAllergens, setEditAllergens] = useState<string[]>([])
 
     // Avatar upload
     const fileInputRef = useRef<HTMLInputElement>(null)
@@ -299,6 +301,7 @@ export default function Profile() {
                 if (data.profile) {
                     setEditDisplayName(data.profile.display_name)
                     setEditBio(data.profile.bio || "")
+                    setEditAllergens(data.profile.dietary_allergens ?? [])
                 }
 
                 // Set passport cafes
@@ -454,6 +457,7 @@ export default function Profile() {
             const result = await updateProfile(user.id, {
                 display_name: editDisplayName,
                 bio: editBio,
+                dietary_allergens: editAllergens,
             })
 
             if (result.success) {
@@ -464,6 +468,7 @@ export default function Profile() {
                               ...prev,
                               display_name: editDisplayName,
                               bio: editBio,
+                              dietary_allergens: editAllergens,
                           }
                         : null,
                 )
@@ -488,6 +493,7 @@ export default function Profile() {
     const handleCancel = () => {
         setEditDisplayName(profileData?.display_name || "")
         setEditBio(profileData?.bio || "")
+        setEditAllergens(profileData?.dietary_allergens ?? [])
         setIsEditing(false)
     }
 
@@ -604,7 +610,7 @@ export default function Profile() {
         return (
             <main className='w-full min-h-screen flex items-center justify-center px-4'>
                 <div className='text-center'>
-                    <p className='text-xl font-serif'>Profile not found</p>
+                    <p className='text-xl '>Profile not found</p>
                     <Link
                         href='/'
                         className='text-primary hover:underline mt-2 inline-block'
@@ -755,11 +761,11 @@ export default function Profile() {
                                     onChange={(e) =>
                                         setEditDisplayName(e.target.value)
                                     }
-                                    className='text-2xl md:text-3xl font-bold font-serif bg-transparent border-b-2 border-primary focus:outline-none px-1'
+                                    className='text-2xl md:text-3xl font-bold bg-transparent border-b-2 border-primary focus:outline-none px-1'
                                     placeholder='Display Name'
                                 />
                             ) : (
-                                <h1 className='text-2xl md:text-3xl font-bold font-serif'>
+                                <h1 className='text-2xl md:text-3xl font-bold '>
                                     {profileData.display_name}
                                 </h1>
                             )}
@@ -830,6 +836,55 @@ export default function Profile() {
                             <p className='text-text/80 mt-2 text-center md:text-left max-w-md'>
                                 {profileData.bio || "No bio yet"}
                             </p>
+                        )}
+
+                        {/* Allergen preferences: private, used to flag matching menu items */}
+                        {isEditing ? (
+                            <div className='w-full mt-3'>
+                                <p className='text-xs font-semibold uppercase tracking-wider text-text/50 mb-1.5'>
+                                    Allergens I avoid
+                                </p>
+                                <div className='flex flex-wrap gap-1.5'>
+                                    {ALLERGENS.map((allergen) => {
+                                        const selected = editAllergens.includes(allergen)
+                                        return (
+                                            <button
+                                                key={allergen}
+                                                type='button'
+                                                onClick={() =>
+                                                    setEditAllergens((prev) =>
+                                                        selected
+                                                            ? prev.filter((entry) => entry !== allergen)
+                                                            : [...prev, allergen]
+                                                    )
+                                                }
+                                                className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                                                    selected
+                                                        ? "bg-primary text-white"
+                                                        : "bg-text/10 text-text/70 hover:bg-text/20"
+                                                }`}
+                                            >
+                                                {ALLERGEN_LABELS[allergen]}
+                                            </button>
+                                        )
+                                    })}
+                                </div>
+                                <p className='text-[11px] text-text/50 mt-1.5'>
+                                    Private — only used to flag menu items that contain them.
+                                </p>
+                            </div>
+                        ) : (
+                            (profileData.dietary_allergens ?? []).length > 0 && (
+                                <p className='text-xs text-text/60 mt-2'>
+                                    Avoids:{" "}
+                                    {ALLERGEN_LABELS[
+                                        (profileData.dietary_allergens ?? [])[0] as (typeof ALLERGENS)[number]
+                                    ] ?? (profileData.dietary_allergens ?? [])[0]}
+                                    {(profileData.dietary_allergens ?? []).length > 1
+                                        ? ` +${(profileData.dietary_allergens ?? []).length - 1} more`
+                                        : ""}
+                                </p>
+                            )
                         )}
 
                         {/* Edit Actions */}
@@ -933,7 +988,7 @@ export default function Profile() {
                     >
                         <div className='flex items-center gap-2 mb-4'>
                             <Store className='w-5 h-5' />
-                            <h2 className='text-xl font-semibold font-serif'>
+                            <h2 className='text-xl font-semibold '>
                                 My Cafes
                             </h2>
                             <span className='ml-auto bg-primary/15 text-primary text-sm font-bold px-2.5 py-1 rounded-full'>
@@ -1006,7 +1061,7 @@ export default function Profile() {
                 >
                     <div className='flex items-center gap-2 mb-4'>
                         <Medal className='w-5 h-5' />
-                        <h2 className='text-xl font-semibold font-serif'>
+                        <h2 className='text-xl font-semibold '>
                             Badge Collection
                         </h2>
                         <span className='ml-auto bg-primary/15 text-primary text-sm font-bold px-2.5 py-1 rounded-full'>
@@ -1303,7 +1358,7 @@ export default function Profile() {
                     variants={item}
                     className='mt-10'
                 >
-                    <h2 className='text-xl font-semibold font-serif mb-4 flex items-center gap-2'>
+                    <h2 className='text-xl font-semibold mb-4 flex items-center gap-2'>
                         <Award className='w-5 h-5' />
                         Your Stats
                     </h2>
@@ -1539,7 +1594,7 @@ export default function Profile() {
                     >
                         <div className='flex items-center gap-2 mb-4'>
                             <Coffee className='w-5 h-5' />
-                            <h2 className='text-xl font-semibold font-serif'>
+                            <h2 className='text-xl font-semibold '>
                                 Favorite Spots
                             </h2>
                             <span className='text-xs text-text/50'>
@@ -1629,7 +1684,7 @@ export default function Profile() {
                 {/* <motion.section variants={item} className='mt-10'>
                     <div className='flex items-center gap-2 mb-4'>
                         <MapPin className='w-5 h-5' />
-                        <h2 className='text-xl font-semibold font-serif'>Your Location</h2>
+                        <h2 className='text-xl font-semibold '>Your Location</h2>
                     </div>
                     <ProfileLocationMap />
                 </motion.section> */}
@@ -1641,7 +1696,7 @@ export default function Profile() {
                 >
                     <div className='flex items-center gap-2 mb-4 flex-wrap'>
                         <Layers className='w-5 h-5' />
-                        <h2 className='text-xl font-semibold font-serif'>
+                        <h2 className='text-xl font-semibold '>
                             Collections
                         </h2>
                         <div className='flex items-center gap-2 ml-auto w-full sm:w-auto'>
@@ -1833,7 +1888,7 @@ export default function Profile() {
                 >
                     <div className='flex items-center gap-2 mb-4 flex-wrap'>
                         <Bookmark className='w-5 h-5' />
-                        <h2 className='text-xl font-semibold font-serif'>
+                        <h2 className='text-xl font-semibold '>
                             Crawls
                         </h2>
                         <div className='flex items-center gap-2 ml-auto w-full sm:w-auto'>
@@ -2005,7 +2060,7 @@ export default function Profile() {
                     <div className='flex items-center justify-between mb-4 flex-wrap gap-2'>
                         <div className='flex items-center gap-2'>
                             <FileText className='w-5 h-5' />
-                            <h2 className='text-xl font-semibold font-serif'>
+                            <h2 className='text-xl font-semibold '>
                                 Blogs
                             </h2>
                         </div>
@@ -2103,7 +2158,7 @@ export default function Profile() {
                     id='reviews'
                     className='mt-10'
                 >
-                    <h2 className='text-xl font-semibold font-serif mb-4 flex items-center gap-2'>
+                    <h2 className='text-xl font-semibold mb-4 flex items-center gap-2'>
                         {reviews.length > 0 ? (
                             <>
                                 <MessageSquare className='w-5 h-5' />

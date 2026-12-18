@@ -67,7 +67,7 @@ export interface BenefitGroup {
 export const HERO = {
     eyebrow: "For Cafe Owners",
     heading: "Your cafe, finally yours online",
-    lede: "Grounds is where people across the Philippines look for their next cafe. Claim your listing and you control what they find — the photos, the menu, the story, and your reply to every review.",
+    lede: "GroundsPH is where people across the Philippines look for their next cafe. Claim your listing and you control what they find — the photos, the menu, the story, and your reply to every review.",
     reassurance:
         "Free to claim. Free to manage. No subscription, no commission, no card.",
 } as const
@@ -101,7 +101,7 @@ export const FREE_PILLARS: FreePillar[] = [
         title: "No commission",
         highlight: "You keep the whole sale",
         description:
-            "Grounds takes nothing from what you sell, including the discounts and vouchers you run here.",
+            "GroundsPH takes nothing from what you sell, including the discounts and vouchers you run here.",
         icon: ReceiptText,
     },
     {
@@ -121,7 +121,7 @@ export const FREE_PILLARS: FreePillar[] = [
 ]
 
 export const FREE_PILLARS_NOTE =
-    "Running Grounds costs money, so there is an optional way to chip in. It is unrelated to owning a cafe and changes nothing about what you can access."
+    "Running GroundsPH costs money, so there is an optional way to chip in. It is unrelated to owning a cafe and changes nothing about what you can access."
 
 export const BENEFIT_GROUPS: BenefitGroup[] = [
     {
@@ -173,7 +173,7 @@ export const BENEFIT_GROUPS: BenefitGroup[] = [
         id: "discovery",
         title: "Get found",
         intro:
-            "Grounds is a place people browse, search and map. Make sure your listing is the one they pick.",
+            "GroundsPH is a place people browse, search and map. Make sure your listing is the one they pick.",
         icon: Compass,
         accent: "bg-accent/10 text-accent",
         items: [
@@ -252,9 +252,9 @@ export const BENEFIT_GROUPS: BenefitGroup[] = [
             },
             {
                 title: "You keep the whole sale",
-                highlight: "Grounds takes nothing",
+                highlight: "GroundsPH takes nothing",
                 description:
-                    "Grounds processes no payments for your vouchers and takes no cut. The transaction happens in your shop, between you and your customer.",
+                    "GroundsPH processes no payments for your vouchers and takes no cut. The transaction happens in your shop, between you and your customer.",
                 icon: ShieldCheck,
             },
         ],
@@ -356,7 +356,7 @@ export const CLAIM_STEPS: ClaimStep[] = [
         title: "Find your cafe",
         highlight: "Search by name or area",
         description:
-            "Search Grounds. If your cafe is not listed yet, add it first — new cafes are reviewed by our team before they go live, and it is the same free account.",
+            "Search GroundsPH. If your cafe is not listed yet, add it first — new cafes are reviewed by our team before they go live, and it is the same free account.",
     },
     {
         title: "Open its page and claim it",
@@ -398,12 +398,12 @@ export const FAQ_ITEMS: FaqItem[] = [
     {
         question: "Is it really free?",
         answer:
-            "Yes. Claiming and managing a cafe costs nothing. There is no subscription, no paid tier, and no commission on anything you sell. Grounds is supported by optional donations from the community, which are unrelated to owning a cafe and change nothing about what you can access.",
+            "Yes. Claiming and managing a cafe costs nothing. There is no subscription, no paid tier, and no commission on anything you sell. GroundsPH is supported by optional donations from the community, which are unrelated to owning a cafe and change nothing about what you can access.",
     },
     {
         question: "Do you take a cut of my discounts?",
         answer:
-            "No. Vouchers are redeemed in your shop by your own staff. Grounds never handles the money and takes nothing from it.",
+            "No. Vouchers are redeemed in your shop by your own staff. GroundsPH never handles the money and takes nothing from it.",
     },
     {
         question: "How long does claiming take?",
@@ -416,7 +416,7 @@ export const FAQ_ITEMS: FaqItem[] = [
             "A short written explanation of your role, plus a document if you have one. A business permit, DTI registration or a government ID makes it faster — PDF, JPG or PNG up to 10 MB. We may contact you before approving.",
     },
     {
-        question: "Can I add a cafe that is not on Grounds yet?",
+        question: "Can I add a cafe that is not on GroundsPH yet?",
         answer:
             "Yes. Add it through the submit form. New cafes are reviewed by our team before they go public, so mention in your submission that you own it, or claim the listing once it is live.",
     },

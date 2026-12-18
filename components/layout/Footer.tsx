@@ -13,7 +13,7 @@ export default function Footer() {
                     <div className='flex flex-col gap-4'>
                         <Link
                             href='/'
-                            className='font-serif text-2xl md:text-3xl font-bold inline-flex items-center group w-max'
+                            className='text-2xl md:text-3xl font-bold inline-flex items-center group w-max'
                         >
                             Grounds<span className='text-secondary'>PH</span>
                         </Link>
@@ -64,7 +64,7 @@ export default function Footer() {
                     {/* Navigation */}
                     <div className='grid grid-cols-2 md:grid-cols-3 gap-8'>
                         <div className='flex flex-col gap-3'>
-                            <h4 className='font-serif font-semibold text-sm text-background/50 uppercase tracking-wider'>
+                            <h4 className='font-semibold text-sm text-background/50 uppercase tracking-wider'>
                                 Explore
                             </h4>
                             <Link
@@ -103,7 +103,7 @@ export default function Footer() {
                             </a>
                         </div>
                         <div className='flex flex-col gap-3'>
-                            <h4 className='font-serif font-semibold text-sm text-background/50 uppercase tracking-wider'>
+                            <h4 className='font-semibold text-sm text-background/50 uppercase tracking-wider'>
                                 Community
                             </h4>
                             <Link
@@ -150,7 +150,7 @@ export default function Footer() {
                             </Link>
                         </div>
                         <div className='flex flex-col gap-3'>
-                            <h4 className='font-serif font-semibold text-sm text-background/50 uppercase tracking-wider'>
+                            <h4 className='font-semibold text-sm text-background/50 uppercase tracking-wider'>
                                 Legal
                             </h4>
                             <Link

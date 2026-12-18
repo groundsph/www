@@ -7,7 +7,7 @@ import { getUserVouchers } from "@/app/api/actions/discount"
 import VoucherWallet from "@/components/profile/VoucherWallet"
 
 export const metadata: Metadata = {
-  title: "My Vouchers | Grounds",
+  title: "My Vouchers",
   description: "View and manage your discount vouchers.",
 }
 

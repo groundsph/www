@@ -9,7 +9,7 @@ const CrawlRouteMapInternal = dynamic(() => import("./CrawlRouteMapInternal"), {
             className='w-full h-full flex items-center justify-center bg-secondary/20 aspect-square'
             style={{ minHeight: 'auto' }}
         >
-            <p className='text-text/50 font-serif'>Loading map...</p>
+            <p className='text-text/50 '>Loading map...</p>
         </div>
     ),
 })

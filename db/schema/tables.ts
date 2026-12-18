@@ -50,6 +50,8 @@ export const profiles = pgTable("profiles", {
     passport: jsonb("passport"),
     stats: jsonb("stats"),
     moderatorRegions: text("moderator_regions").array(),
+    // Allergen tokens from utils/allergens.ts the person prefers to avoid.
+    dietaryAllergens: text("dietary_allergens").array(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 })
@@ -194,6 +196,9 @@ export const cafeMenuItems = pgTable("cafe_menu_items", {
     calories: integer("calories"),
     isVegan: boolean("is_vegan").default(false),
     isVegetarian: boolean("is_vegetarian").default(false),
+    // Allergen tokens from utils/allergens.ts present in this item. Nullable so
+    // "not declared" never reads as "none".
+    allergens: text("allergens").array(),
     sizeOptions: jsonb("size_options").$type<Array<{ label: string; price: number }>>(),
     lastUpdatedBy: uuid("last_updated_by").references(() => profiles.id),
     communitySubmitted: boolean("community_submitted").default(false),

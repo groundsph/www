@@ -43,7 +43,7 @@ const CrawlCard = React.memo(function CrawlCard({ crawl }: CrawlCardProps) {
                 )}
             </div>
             <div className="p-4">
-                <h3 className="font-serif font-semibold text-lg text-text group-hover:text-primary transition-colors line-clamp-1">
+                <h3 className="font-semibold text-lg text-text group-hover:text-primary transition-colors line-clamp-1">
                     {crawl.title}
                 </h3>
                 <div className="flex items-center gap-4 mt-3 text-sm text-text/50">

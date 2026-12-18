@@ -114,7 +114,7 @@ const EventCard = React.memo(function EventCard({
 
             {/* Content */}
             <div className='p-4 space-y-3'>
-                <h3 className='font-serif text-xl font-semibold text-text line-clamp-2 group-hover:text-primary transition-colors'>
+                <h3 className='text-xl font-semibold text-text line-clamp-2 group-hover:text-primary transition-colors'>
                     {event.title}
                 </h3>
 

@@ -18,7 +18,7 @@ export default function TermsPage() {
                 Back to Legal
             </Link>
 
-            <h1 className='text-4xl md:text-5xl font-bold font-serif mb-2'>
+            <h1 className='text-4xl md:text-5xl font-bold mb-2'>
                 Terms of Service
             </h1>
             <p className='text-text/50 text-sm mb-8'>
@@ -27,7 +27,7 @@ export default function TermsPage() {
 
             <div className='prose prose-neutral max-w-none space-y-8'>
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         1. Acceptance of Terms
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -40,7 +40,7 @@ export default function TermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         2. Description of Service
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -65,7 +65,7 @@ export default function TermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         3. User Accounts
                     </h2>
                     <p className='text-text/80 leading-relaxed mb-4'>
@@ -87,7 +87,7 @@ export default function TermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         4. Community Contributions and User-Generated Content
                     </h2>
                     <p className='text-text/80 leading-relaxed mb-4'>
@@ -141,7 +141,7 @@ export default function TermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         5. AI Features and Data Usage
                     </h2>
                     <p className='text-text/80 leading-relaxed mb-4'>
@@ -184,7 +184,7 @@ export default function TermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         6. Prohibited Conduct
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -219,7 +219,7 @@ export default function TermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         7. Intellectual Property
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -234,7 +234,7 @@ export default function TermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         8. Third-Party Links and Services
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -247,7 +247,7 @@ export default function TermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         9. Disclaimer of Warranties
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -263,7 +263,7 @@ export default function TermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         10. Limitation of Liability
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -278,7 +278,7 @@ export default function TermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         11. Indemnification
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -292,7 +292,7 @@ export default function TermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         12. Modifications to Terms
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -306,7 +306,7 @@ export default function TermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         13. Governing Law
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -318,7 +318,7 @@ export default function TermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         14. Contact
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -335,7 +335,7 @@ export default function TermsPage() {
 
                 {/* Related Documents */}
                 <section className='pt-4 border-t border-secondary/30'>
-                    <h2 className='text-xl font-serif font-semibold mb-4'>
+                    <h2 className='text-xl font-semibold mb-4'>
                         Related Documents
                     </h2>
                     <ul className='space-y-2'>

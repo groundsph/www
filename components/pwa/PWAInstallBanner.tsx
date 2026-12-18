@@ -21,7 +21,7 @@ export function PWAInstallBanner() {
                 >
                     <Download className='h-5 w-5 shrink-0' />
                     <div className='flex-1 min-w-0'>
-                        <p className='text-sm font-medium'>Install Grounds</p>
+                        <p className='text-sm font-medium'>Install GroundsPH</p>
                         <p className='text-xs opacity-80'>Add to your home screen for the best experience</p>
                     </div>
                     <Link

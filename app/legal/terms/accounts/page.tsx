@@ -19,7 +19,7 @@ export default function AccountTermsPage() {
                 Back to Legal
             </Link>
 
-            <h1 className='text-4xl md:text-5xl font-bold font-serif mb-2'>
+            <h1 className='text-4xl md:text-5xl font-bold mb-2'>
                 Account Terms and Conditions
             </h1>
             <p className='text-text/50 text-sm mb-8'>
@@ -28,7 +28,7 @@ export default function AccountTermsPage() {
 
             <div className='prose prose-neutral max-w-none space-y-8'>
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         1. Account Eligibility
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -55,7 +55,7 @@ export default function AccountTermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         2. Account Security
                     </h2>
                     <p className='text-text/80 leading-relaxed mb-4'>
@@ -84,7 +84,7 @@ export default function AccountTermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         3. User Conduct
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -118,7 +118,7 @@ export default function AccountTermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         4. Content Submission
                     </h2>
                     <p className='text-text/80 leading-relaxed mb-4'>
@@ -152,7 +152,7 @@ export default function AccountTermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         5. Privacy and Data
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -186,7 +186,7 @@ export default function AccountTermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         6. Account Suspension and Termination
                     </h2>
                     <p className='text-text/80 leading-relaxed mb-4'>
@@ -214,7 +214,7 @@ export default function AccountTermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         7. Limitation of Liability
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -230,7 +230,7 @@ export default function AccountTermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         8. Changes to These Terms
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -243,7 +243,7 @@ export default function AccountTermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         9. Agreement
                     </h2>
                     <p className='text-text/80 leading-relaxed'>
@@ -269,7 +269,7 @@ export default function AccountTermsPage() {
                 </section>
 
                 <section>
-                    <h2 className='text-2xl font-serif font-semibold mb-4'>
+                    <h2 className='text-2xl font-semibold mb-4'>
                         10. Contact
                     </h2>
                     <p className='text-text/80 leading-relaxed'>

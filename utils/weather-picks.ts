@@ -178,6 +178,67 @@ export function rankMenuItemsForWeather<T extends RankableMenuItem>(
 }
 
 /**
+ * Roll a menu item for a cafe, weighted by the weather.
+ *
+ * Where {@link rankMenuItemsForWeather} answers "what is the single best drink
+ * right now", this one is for a **Surprise Me** roll: it still prefers what
+ * the cafe itself recommends, then the drinks, but it picks at random so
+ * re-rolling a cafe can land somewhere new.
+ *
+ * 1. Candidate pool — available items when any exist, otherwise the full list.
+ * 2. Preference — signature items if the cafe has any; otherwise drinks
+ *    (non-food); otherwise whatever is left, so a bakery still answers.
+ * 3. Weather — each pooled item's weight is its weather score, so a signature
+ *    that fits the day is drawn more often than one that fights it, without
+ *    ever being ruled out. The top-scored item is only ~8× as likely as the
+ *    worst-fitting one, which is what keeps a roll feeling like a roll.
+ *
+ * `random` is injectable so the roll is testable without stubbing globals.
+ */
+export function rollMenuPick<T extends RankableMenuItem>(
+    items: readonly T[],
+    weather: WeatherSummary,
+    random: () => number = Math.random
+): WeatherPick<T> | null {
+    if (items.length === 0) return null
+
+    const weatherClass = classifyWeather(weather)
+    const available = items.filter((item) => item.isAvailable !== false)
+    const source = available.length > 0 ? available : items
+
+    const signatures = source.filter((item) => item.isSignature)
+    const drinks = source.filter((item) => !item.isFood)
+    const pool =
+        signatures.length > 0 ? signatures : drinks.length > 0 ? drinks : source
+
+    const weighted = pool
+        .map((item) => ({
+            item,
+            weight: Math.max(1, scoreItem(item, weatherClass, true)),
+        }))
+        .sort((a, b) => {
+            if (b.weight !== a.weight) return b.weight - a.weight
+            const orderA = a.item.sortOrder ?? 0
+            const orderB = b.item.sortOrder ?? 0
+            if (orderA !== orderB) return orderA - orderB
+            return a.item.name.localeCompare(b.item.name)
+        })
+
+    const total = weighted.reduce((sum, entry) => sum + entry.weight, 0)
+    let target = random() * total
+
+    for (const entry of weighted) {
+        target -= entry.weight
+        if (target < 0) {
+            return { item: entry.item, reason: weatherReason(weather) }
+        }
+    }
+
+    const last = weighted[weighted.length - 1]
+    return { item: last.item, reason: weatherReason(weather) }
+}
+
+/**
  * Compact label for the UI chip, e.g. "32°C · Humid".
  */
 export function weatherLabel(weather: WeatherSummary): string {

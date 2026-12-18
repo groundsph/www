@@ -236,7 +236,11 @@ describe("Cafe route not-found boundary", () => {
         const metadata = await cafeMetadata({
             params: Promise.resolve({ slug: PUBLISHED_CAFE.slug as string }),
         })
-        expect(metadata.title).toBe(PUBLISHED_CAFE.name)
+        expect(metadata.title).toEqual({
+            absolute: "Kalye Roast — Menu, Hours & Reviews | GroundsPH",
+        })
+        expect(String(metadata.description)).toContain("menu")
+        expect(String(metadata.description)).toContain("opening hours")
     })
 
     it("answers a cafe that does not exist with a 404 that carries no cafe name", async () => {

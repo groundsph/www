@@ -16,45 +16,14 @@ import ActivityFeedWrapper from "@/components/feed/ActivityFeedWrapper"
 import { CafeWithRatings } from "@/utils/types/extra"
 import CafeLeaderboardSection from "@/components/landing/CafeLeaderboardSection"
 import { PWAInstallInline } from "@/components/pwa"
+import { buildSiteJsonLd } from "@/utils/seo/site"
 
 // Dynamic rendering for Dokploy build compatibility
 export const dynamic = "force-dynamic"
 
 export default async function Home() {
-    const jsonLd = {
-        "@context": "https://schema.org",
-        "@graph": [
-            {
-                "@type": "Organization",
-                "@id": "https://grounds.ph/#organization",
-                name: "Grounds",
-                url: "https://grounds.ph",
-                logo: {
-                    "@type": "ImageObject",
-                    url: "https://grounds.ph/og-image.png",
-                },
-                description:
-                    "Community-driven cafe database featuring the best cafes in Cebu",
-                address: {
-                    "@type": "PostalAddress",
-                    addressLocality: "Cebu",
-                    addressRegion: "Cebu",
-                    addressCountry: "PH",
-                },
-            },
-            {
-                "@type": "WebSite",
-                "@id": "https://grounds.ph/#website",
-                url: "https://grounds.ph",
-                name: "Grounds - Discover Cebu's Best Cafes",
-                description: "Discover and explore the best cafes in Cebu",
-                publisher: {
-                    "@id": "https://grounds.ph/#organization",
-                },
-                inLanguage: "en-PH",
-            },
-        ],
-    }
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://grounds.ph"
+    const jsonLd = buildSiteJsonLd(siteUrl)
     // Fetch data using server actions
     const [
         featured,
@@ -86,7 +55,7 @@ export default async function Home() {
             />
             <LandingHero featured={featured} />
 
-            {/* Stories & Events Section - Side by Side */}
+            {/* Stories & Events Section - Stories, then Events below */}
             <StoriesEventsSection
                 latestPosts={latestPosts}
                 upcomingEvents={upcomingEvents}

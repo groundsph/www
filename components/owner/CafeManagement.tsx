@@ -108,6 +108,19 @@ type Tab =
     | "inventory"
     | "settings"
 
+/**
+ * Canvas font string for the sitewide DM Sans face. next/font exposes the
+ * generated family name through the `--font-dm-sans` CSS variable, so resolve
+ * it at draw time instead of hard-coding a family that is not loaded.
+ */
+function dmSansCanvasFont(sizePx: number, weight: string = "bold"): string {
+    const family =
+        getComputedStyle(document.documentElement)
+            .getPropertyValue("--font-dm-sans")
+            .trim() || "sans-serif"
+    return `${weight} ${sizePx}px ${family}`
+}
+
 export default function CafeManagement({
     cafe,
     reviews: initialReviews,
@@ -599,7 +612,7 @@ export default function CafeManagement({
                         <div className='flex items-start justify-between gap-4'>
                             <div>
                                 <div className='flex items-center gap-2 flex-wrap'>
-                                    <h1 className='text-2xl font-serif font-bold'>
+                                    <h1 className='text-2xl font-bold'>
                                         {cafe.name}
                                     </h1>
                                 </div>
@@ -912,7 +925,7 @@ export default function CafeManagement({
                                                                     ctx.fillStyle =
                                                                         "#1a1a1a"
                                                                     ctx.font =
-                                                                        "bold 22px 'Playfair Display', Georgia, serif"
+                                                                        dmSansCanvasFont(22)
                                                                     ctx.textAlign =
                                                                         "center"
                                                                     ctx.fillText(
@@ -1136,7 +1149,7 @@ export default function CafeManagement({
                                                                             ctx.fillStyle =
                                                                                 "#1a1a1a"
                                                                             ctx.font =
-                                                                                "bold 22px 'Playfair Display', Georgia, serif"
+                                                                                dmSansCanvasFont(22)
                                                                             ctx.textAlign =
                                                                                 "center"
                                                                             ctx.fillText(

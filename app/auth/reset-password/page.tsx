@@ -78,8 +78,8 @@ export default function ResetPasswordPage() {
                 </Link>
 
                 {/* Card */}
-                <div className=''>
-                    <h2 className='text-2xl font-semibold font-serif text-text mb-6'>
+                <div>
+                    <h2 className='text-2xl font-semibold text-text mb-6'>
                         Set New Password
                     </h2>
 

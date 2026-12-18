@@ -33,3 +33,34 @@ describe("city landing metadata", () => {
     expect(meta.alternates?.canonical).toContain("/cafes/location/metro-manila/makati")
   })
 })
+describe("city landing metadata — search visibility", () => {
+  it("leaves the brand suffix to the root title template", () => {
+    const meta = buildMetadata({
+      city: "Makati",
+      province: "Metro Manila",
+      cafeCount: 42,
+    })
+    expect(meta.title).toBe("Best Cafes in Makati, Metro Manila")
+    expect(meta.openGraph?.title).toBe(
+      "Best Cafes in Makati, Metro Manila | GroundsPH",
+    )
+  })
+
+  it("keeps a one-cafe city page out of the index", () => {
+    const meta = buildMetadata({
+      city: "Siquijor",
+      province: "Siquijor",
+      cafeCount: 1,
+    })
+    expect(meta.robots).toEqual({ index: false, follow: false })
+  })
+
+  it("indexes a city page with several cafes", () => {
+    const meta = buildMetadata({
+      city: "Cebu City",
+      province: "Cebu",
+      cafeCount: 12,
+    })
+    expect(meta.robots).toBeUndefined()
+  })
+})

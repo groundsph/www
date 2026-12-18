@@ -3,6 +3,7 @@ import {
     classifyWeather,
     isRainyWeather,
     rankMenuItemsForWeather,
+    rollMenuPick,
     weatherLabel,
     weatherReason,
     type RankableMenuItem,
@@ -186,6 +187,79 @@ describe("rankMenuItemsForWeather", () => {
 
     it("carries a reason alongside the item", () => {
         const pick = rankMenuItemsForWeather([item({ name: "Iced Latte", isCold: true })], hotDay)
+        expect(pick?.reason).toContain("35°C")
+    })
+})
+
+describe("rollMenuPick", () => {
+    const hotDay = weather({ tempC: 35, feelsLikeC: 38, humidity: 55 })
+    it("returns null for a cafe with no menu", () => {
+        expect(rollMenuPick([], hotDay, () => 0)).toBeNull()
+    })
+
+    it("rolls from the signature pool when the cafe has signatures", () => {
+        const items = [
+            item({ name: "Iced Americano", isCold: true }),
+            item({ name: "Iced Spanish Latte", isCold: true, isSignature: true }),
+            item({ name: "Pour Over", isHot: true }),
+        ]
+        // Even at the top of the random range, a non-signature can never win.
+        expect(rollMenuPick(items, hotDay, () => 0.999)?.item.name).toBe("Iced Spanish Latte")
+        expect(rollMenuPick(items, hotDay, () => 0)?.item.name).toBe("Iced Spanish Latte")
+    })
+
+    it("rolls from the drinks when the cafe has no signatures", () => {
+        const items = [
+            item({ name: "Croissant", isFood: true }),
+            item({ name: "Iced Latte", isCold: true }),
+            item({ name: "Hot Latte", isHot: true }),
+        ]
+        const picked = rollMenuPick(items, hotDay, () => 0.999)?.item.name
+        expect(picked).not.toBe("Croissant")
+        expect(["Iced Latte", "Hot Latte"]).toContain(picked)
+    })
+
+    it("rolls from food only when the cafe lists no drinks", () => {
+        const items = [item({ name: "Croissant", isFood: true })]
+        expect(rollMenuPick(items, hotDay, () => 0)?.item.name).toBe("Croissant")
+    })
+
+    it("ignores a sold-out signature when other items are available", () => {
+        const items = [
+            item({ name: "Sold Out Signature", isCold: true, isSignature: true, isAvailable: false }),
+            item({ name: "Iced Latte", isCold: true }),
+        ]
+        expect(rollMenuPick(items, hotDay, () => 0)?.item.name).toBe("Iced Latte")
+    })
+
+    it("can roll any signature, not always the first one", () => {
+        const items = [
+            item({ name: "Spanish Latte", isCold: true, isSignature: true, sortOrder: 1 }),
+            item({ name: "Mocha", isCold: true, isSignature: true, sortOrder: 2 }),
+        ]
+        expect(rollMenuPick(items, hotDay, () => 0)?.item.name).toBe("Spanish Latte")
+        expect(rollMenuPick(items, hotDay, () => 0.999)?.item.name).toBe("Mocha")
+    })
+
+    it("weights the weather-suited signature higher, without excluding the other", () => {
+        const items = [
+            item({ name: "Hot Barako", isHot: true, isSignature: true }),
+            item({ name: "Iced Barako", isCold: true, isSignature: true }),
+        ]
+
+        // Hot day: iced carries the weight, so the same low draw lands on it.
+        expect(rollMenuPick(items, hotDay, () => 0.2)?.item.name).toBe("Iced Barako")
+        // A high draw still reaches the hot signature occasionally.
+        expect(rollMenuPick(items, hotDay, () => 0.95)?.item.name).toBe("Hot Barako")
+
+        // Cool day: the weights flip, and the same low draw lands on the hot drink.
+        const coolDay = weather({ tempC: 18, feelsLikeC: 18 })
+        expect(rollMenuPick(items, coolDay, () => 0.2)?.item.name).toBe("Hot Barako")
+        expect(rollMenuPick(items, coolDay, () => 0.95)?.item.name).toBe("Iced Barako")
+    })
+
+    it("carries the weather reason alongside the rolled item", () => {
+        const pick = rollMenuPick([item({ name: "Iced Latte", isCold: true })], hotDay, () => 0)
         expect(pick?.reason).toContain("35°C")
     })
 })

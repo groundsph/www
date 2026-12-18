@@ -169,7 +169,7 @@ export default function ReviewModal({
                                             ? "Edit Review"
                                             : "Write a Review"}
                                     </span>
-                                    <h2 className='text-2xl md:text-3xl font-serif font-semibold text-text'>
+                                    <h2 className='text-2xl md:text-3xl font-semibold text-text'>
                                         {cafeName}
                                     </h2>
                                 </div>

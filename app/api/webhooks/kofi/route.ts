@@ -241,7 +241,7 @@ async function sendKofiDiscordNotification(payload: KofiWebhookPayload): Promise
                     color: embed.color,
                     timestamp: new Date().toISOString(),
                     footer: {
-                        text: 'Ko-fi • Grounds Support',
+                        text: 'Ko-fi • GroundsPH Support',
                     },
                 }],
             }),

@@ -85,7 +85,7 @@ export function CafeHighlightCard({
                 {/* Content */}
                 <div className="flex flex-col gap-1.5 flex-1 p-4"
                 >
-                    <span className="font-serif font-semibold text-lg text-text group-hover:text-primary transition-colors line-clamp-1"
+                    <span className="font-semibold text-lg text-text group-hover:text-primary transition-colors line-clamp-1"
                     >
                         {cafe.name}
                     </span>
@@ -112,7 +112,7 @@ export default function BlogCafeHighlights({ cafes }: BlogCafeHighlightsProps) {
 
     return (
         <section className="mb-12">
-            <h2 className="text-xl font-bold font-serif text-text mb-4">
+            <h2 className="text-xl font-bold text-text mb-4">
                 {cafes.length === 1 ? "Featured Cafe" : "Featured Cafes"}
             </h2>
             <div className={`grid gap-4 ${cafes.length === 1 ? "grid-cols-1 max-w-md" : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"}`}>

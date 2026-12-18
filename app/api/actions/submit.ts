@@ -11,6 +11,7 @@ import { cafeSubmissionSchema, CafeSubmissionError, SubmitError } from "@/utils/
 import { generateSlug } from "@/utils/slug"
 import { serializePaymentMethods } from "@/utils/payment-methods"
 import { escapeLikePattern } from "@/utils/sql-like"
+import { normalizeAllergens } from "@/utils/allergens"
 
 
 
@@ -233,7 +234,7 @@ export async function submitCafe(
 
             const message = allPending
                 ? "A cafe with a similar name and location has already been submitted and is awaiting review."
-                : `This cafe may already exist on Grounds. Check: ${duplicate.existingCafes.map((c) => c.name).join(", ")}`
+                : `This cafe may already exist on GroundsPH. Check: ${duplicate.existingCafes.map((c) => c.name).join(", ")}`
 
             return { success: false, error: CafeSubmissionError.duplicate(message) }
         }
@@ -392,6 +393,7 @@ export async function submitCafe(
                         isCold: item.isCold ?? false,
                         isVegan: item.isVegan ?? false,
                         isVegetarian: item.isVegetarian ?? false,
+                        allergens: normalizeAllergens(item.allergens),
                         calories: item.calories ?? null,
                         sizeOptions: item.sizeOptions && item.sizeOptions.length > 0 ? item.sizeOptions : null,
                         sortOrder: i,

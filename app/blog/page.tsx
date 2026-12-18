@@ -6,7 +6,7 @@ import { getFeaturedPosts, getPublishedBlogPosts } from "@/app/api/actions/blog"
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
-    title: "Blog | GroundsPH",
+    title: "Blog",
     description: "Latest cafe news, guides, and community stories from GroundsPH.",
     alternates: {
         canonical: "/blog",

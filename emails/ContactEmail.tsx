@@ -50,7 +50,7 @@ export default function ContactEmail({
                     <Container className='mx-auto py-12 px-4 max-w-xl'>
                         {/* Header */}
                         <Section className='text-center mb-8'>
-                            <Heading className='text-4xl font-bold text-primary font-serif m-0'>
+                            <Heading className='text-4xl font-bold text-primary m-0'>
                                 GroundsPH
                             </Heading>
                         </Section>
