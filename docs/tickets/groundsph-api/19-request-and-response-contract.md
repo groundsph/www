@@ -15,7 +15,7 @@ Runtime), `GLOSSARY.md`.
 message. Misses behaviour that only appears under real data.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/52
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Every error response — validation, not-found, forbidden, unauthenticated, rate-limited,

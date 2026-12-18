@@ -15,7 +15,7 @@ out of a URL.
 Catches a moderator acting outside their regions. Misses the ownership rules inside a handler.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/49
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] A moderator assigned to one region is refused a cafe image deletion for a cafe in another,
