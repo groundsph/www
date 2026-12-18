@@ -14,8 +14,8 @@ real client address rather than a header a client can forge, and a client is tol
 choose. Misses the fairness of the limits themselves.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/67
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** in_progress
 
 - [ ] [test] Two processes share one counter, so a request against one reduces the allowance on the other
 - [ ] [test] The bucket key comes from the real client address header, and a forged forwarded header does

@@ -15,8 +15,8 @@ discovered by a user.
 the website's implementation itself has, which the harness inherits as correct.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/70
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** in_progress
 
 - [ ] [test] A read operation driven through both implementations returns equivalent results, and a
   deliberate divergence is reported rather than swallowed

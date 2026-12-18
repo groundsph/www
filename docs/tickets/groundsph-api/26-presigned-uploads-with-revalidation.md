@@ -15,8 +15,8 @@ published so the presigned address is never a trust boundary.
 Misses storage-provider failures.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/69
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** in_progress
 
 - [ ] [test] An upload request returns a short-lived presigned address and an upload identifier, and the
   bytes never pass through the API

@@ -17,8 +17,8 @@ and a missing region scope. Misses business-rule authorisation inside a handler,
 specific cafe.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/64
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** in_progress
 
 - [ ] [test] A route that declares no requirement is refused for an anonymous caller; a route that
   declares a session is refused for an anonymous caller and served for a signed-in one

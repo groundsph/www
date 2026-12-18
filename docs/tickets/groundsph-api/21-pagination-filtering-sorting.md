@@ -15,8 +15,8 @@ in one round trip.
 screen. Misses query performance.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/65
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** in_progress
 
 - [ ] [test] Paging through a list while rows are inserted returns every row exactly once
 - [ ] [test] A cursor whose sort key does not match the requested sort is refused
