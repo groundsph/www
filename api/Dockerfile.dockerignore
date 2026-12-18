@@ -1,0 +1,11 @@
+.git
+node_modules
+api/node_modules
+.env
+.env.*
+!.env.example
+.next
+coverage
+**/__tests__
+**/*.test.ts
+**/*.test.tsx
