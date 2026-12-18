@@ -16,12 +16,12 @@ constraint a migration could silently weaken. Misses anything SQL cannot express
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/68
 **Tracker state:** in_progress
-**Status:** in_progress
+**Status:** done
 
-- [ ] [test] The counters currently maintained in application code are computed by the database, and a
+- [x] [test] The counters currently maintained in application code are computed by the database, and a
   write from either application produces the same value
-- [ ] [test] The role column rejects a value outside the four allowed roles
-- [ ] [test] Each invariant rejects a violating write, and a test fails if a migration removes one
-- [ ] [test] The sweep reports every stored row that violates an API rule, and the report is reproducible
-- [ ] [inspect] The sweep was run against the restored copy of production and its findings are recorded;
+- [x] [test] The role column rejects a value outside the four allowed roles
+- [x] [test] Each invariant rejects a violating write, and a test fails if a migration removes one
+- [x] [test] The sweep reports every stored row that violates an API rule, and the report is reproducible
+- [x] [inspect] The sweep was run against the restored copy of production and its findings are recorded;
   the report names the artefact

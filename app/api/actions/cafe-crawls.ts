@@ -760,24 +760,16 @@ export async function toggleLikeCafeCrawl(crawlId: string): Promise<ToggleLikeCa
             .limit(1)
 
         if (existingLike.length > 0) {
-            // Unlike
+            // Unlike; the database trigger recomputes cafe_crawls.likes_count.
             await db.delete(cafeCrawlLikes).where(eq(cafeCrawlLikes.id, existingLike[0].id))
-            await db
-                .update(cafeCrawls)
-                .set({ likesCount: sql`${cafeCrawls.likesCount} - 1` })
-                .where(eq(cafeCrawls.id, crawlId))
             revalidatePath("/crawls")
             return { success: true, liked: false }
         } else {
-            // Like
+            // Like; the database trigger recomputes cafe_crawls.likes_count.
             await db.insert(cafeCrawlLikes).values({
                 crawlId,
                 userId: user.id,
             })
-            await db
-                .update(cafeCrawls)
-                .set({ likesCount: sql`${cafeCrawls.likesCount} + 1` })
-                .where(eq(cafeCrawls.id, crawlId))
             revalidatePath("/crawls")
             return { success: true, liked: true }
         }
