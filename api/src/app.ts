@@ -1,6 +1,12 @@
 import { Elysia, t } from "elysia"
 import { Client } from "pg"
 import { contractPlugin, listErrorCodes, type ContractOptions } from "./contract"
+import {
+    AUTH_MOUNT_PATH,
+    authGuardPlugin,
+    handleAuthRequest,
+    type IdentityOptions,
+} from "./identity"
 
 export const READINESS_TIMEOUT_MS = 2000
 
@@ -35,23 +41,42 @@ const errorCodeListSchema = t.Object({
     ),
 })
 
-export type CreateAppOptions = ContractOptions
+export interface CreateAppOptions extends ContractOptions {
+    identity?: IdentityOptions
+}
 
 export function createApp(options: CreateAppOptions = {}) {
+    const allowedOrigins = options.allowedOrigins
+        ? [...options.allowedOrigins]
+        : undefined
+
     const app = new Elysia({ systemRouter: false })
+        .use(contractPlugin(options))
+        .use(
+            authGuardPlugin({
+                ...options.identity,
+                allowedOrigins,
+                authMountPath: AUTH_MOUNT_PATH,
+            }),
+        )
 
-    app.use(contractPlugin(options))
+    app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
 
-    app.get("/healthz", () => ({ status: "ok" }))
-    app.get("/readyz", async ({ set }) => {
-        if (!(await databaseIsReachable())) {
-            set.status = 503
-            return { status: "unavailable" }
-        }
-        return { status: "ready" }
-    })
+    app.get("/healthz", () => ({ status: "ok" }), { auth: "public" })
+    app.get(
+        "/readyz",
+        async ({ set }) => {
+            if (!(await databaseIsReachable())) {
+                set.status = 503
+                return { status: "unavailable" }
+            }
+            return { status: "ready" }
+        },
+        { auth: "public" },
+    )
     app.get("/v1/errors", () => ({ errors: listErrorCodes() }), {
         response: { 200: errorCodeListSchema },
+        auth: "public",
         detail: {
             tags: ["platform"],
             summary: "Published error codes",

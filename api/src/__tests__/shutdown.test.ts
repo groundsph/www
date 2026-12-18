@@ -79,7 +79,7 @@ const app = createApp()
 app.get("/slow", async () => {
     await Bun.sleep(400)
     return { drained: true }
-})
+}, { auth: "public" })
 const started = startServer(app, { port: Number(process.env.PORT), hostname: "127.0.0.1" })
 console.log("LISTENING " + started.port)
 `,
