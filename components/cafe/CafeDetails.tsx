@@ -2,6 +2,7 @@
 
 import { allergenLabels } from "@/utils/allergens"
 import { sortMenuPreviewItems } from "@/utils/menu-preview"
+import { BLUR_DATA_URL } from "@/utils/image-placeholder"
 import { useHaptics } from "@/hooks/useHaptics"
 import Link from "next/link"
 import { CafeWithRatings } from "@/utils/types/extra"
@@ -668,6 +669,8 @@ export default function CafeDetails({
                                                 className='object-cover transition-transform duration-500 group-hover:scale-105'
                                                 sizes='(min-width: 768px) 50vw, 100vw'
                                                 priority
+                                                placeholder='blur'
+                                                blurDataURL={BLUR_DATA_URL}
                                             />
                                             <div className='absolute inset-0 bg-black/10 group-hover:bg-black/0 transition-colors' />
                                         </div>
@@ -699,6 +702,8 @@ export default function CafeDetails({
                                                             loading='lazy'
                                                             className='object-cover transition-transform duration-500 group-hover:scale-110'
                                                             sizes='(min-width: 768px) 25vw, 50vw'
+                                                            placeholder='blur'
+                                                            blurDataURL={BLUR_DATA_URL}
                                                         />
                                                         <div className='absolute inset-0 bg-black/5 group-hover:bg-black/0 transition-colors' />
                                                         {isLastVisible && (
@@ -732,6 +737,8 @@ export default function CafeDetails({
                                                 className='object-cover transition-transform duration-500 group-hover:scale-105'
                                                 sizes='(min-width: 768px) 50vw, 100vw'
                                                 priority={idx === 0}
+                                                placeholder='blur'
+                                                blurDataURL={BLUR_DATA_URL}
                                             />
                                             <div className='absolute inset-0 bg-black/10 group-hover:bg-black/0 transition-colors' />
                                         </div>

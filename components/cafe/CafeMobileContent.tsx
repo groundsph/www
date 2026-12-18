@@ -44,6 +44,7 @@ import Link from "next/link"
 import { motion } from "motion/react"
 import { getCafeVisitStats, getTodayVisitors } from "@/app/api/actions/profile"
 import MarkdownRender from "@/components/ui/MarkdownRender"
+import { BLUR_DATA_URL } from "@/utils/image-placeholder"
 
 const ImageLightbox = dynamic(
     () => import("@/components/modal/ImageLightbox"),
@@ -163,7 +164,7 @@ export function AboutTabContent({ cafe }: CafeMobileContentProps) {
                                     sizes='(max-width: 768px) 90vw, 400px'
                                     className='h-full w-auto object-cover'
                                     placeholder='blur'
-                                    blurDataURL='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAIAAoDASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAAAAUH/8QAIhAAAAUDBAMAAAAAAAAAAAAAAAECAwQFESESBhMxQVH/xAAVAQEBAAAAAAAAAAAAAAAAAAADBP/EABoRAAICAwAAAAAAAAAAAAAAAAECABEDITH/2gAMAwEAAhEDEEA/ALS9cV6W3HuVPUYuT/qZSyH6k+AAFZdD/9k='
+                                    blurDataURL={BLUR_DATA_URL}
                                 />
                             </div>
                         ))}

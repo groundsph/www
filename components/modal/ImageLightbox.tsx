@@ -1,5 +1,6 @@
 "use client"
 
+import { BLUR_DATA_URL } from "@/utils/image-placeholder"
 import { useState, useEffect, useCallback } from "react"
 import Image from "next/image"
 import { X, ChevronLeft, ChevronRight } from "lucide-react"
@@ -140,6 +141,8 @@ export default function ImageLightbox({
                     className='object-contain'
                     sizes='100vw'
                     priority
+                    placeholder='blur'
+                    blurDataURL={BLUR_DATA_URL}
                 />
             </div>
 
@@ -163,6 +166,8 @@ export default function ImageLightbox({
                                 fill
                                 className='object-cover'
                                 sizes='48px'
+                                placeholder='blur'
+                                blurDataURL={BLUR_DATA_URL}
                             />
                         </button>
                     ))}

@@ -22,6 +22,7 @@ import {
 import { useState } from "react"
 import { getCafeDescription, getCafeThumbnailUrl, isOpenNow } from "@/utils/extras"
 import { cityLandingPath } from "@/utils/seo/location-query"
+import { BLUR_DATA_URL } from "@/utils/image-placeholder"
 
 // Simple user type - only used for truthiness check
 type SimpleUser = { id: string } | null
@@ -203,7 +204,7 @@ export default function CafeHero({
                         fetchPriority='high'
                         sizes='100vw'
                         placeholder='blur'
-                        blurDataURL='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAIAAoDASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAAAAUH/8QAIhAAAAUDBAMAAAAAAAAAAAAAAAECAwQFESESBhMxQVH/xAAVAQEBAAAAAAAAAAAAAAAAAAADBP/EABoRAAICAwAAAAAAAAAAAAAAAAECABEDITH/2gAMAwAAhEDEQA/ALS9cV6W3HuVPUYuT/qZSyH6k+AAFZdD/9k='
+                        blurDataURL={BLUR_DATA_URL}
                     />
                 </div>
             )}

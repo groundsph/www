@@ -10,6 +10,7 @@ import { useHaptics } from "@/hooks/useHaptics"
 import RandomCafeButton from "@/components/map/RandomCafeButton"
 import HeroLocationCheckIn from "@/components/checkin/HeroLocationCheckIn"
 import { getCafeDescription } from "@/utils/extras"
+import { BLUR_DATA_URL } from "@/utils/image-placeholder"
 
 interface LandingHeroProps {
     featured: CafeWithRatings | null
@@ -216,7 +217,7 @@ export default function LandingHero({
                                     priority
                                     sizes='(max-width: 768px) 100vw, (max-width: 1200px) 90vw, 80vw'
                                     placeholder='blur'
-                                    blurDataURL='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAIAAoDASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAAAAUH/8QAIhAAAAUDBAMAAAAAAAAAAAAAAAECAwQFESESBhMxQVH/xAAVAQEBAAAAAAAAAAAAAAAAAAADBP/EABoRAAICAwAAAAAAAAAAAAAAAAECABEDITH/2gAMAwEAAhEDEEA/ALS9cV6W3HuVPUYuT/qZSyH6k+AAFZdD/9k='
+                                    blurDataURL={BLUR_DATA_URL}
                                 />
                             )}
                         </motion.div>

@@ -25,6 +25,7 @@ import {
 } from "lucide-react"
 import { CafeWithRatings } from "@/utils/types/extra"
 import { getCafeDescription, getCafeThumbnailUrl, getPriceLevel, isOpenNow } from "@/utils/extras"
+import { BLUR_DATA_URL } from "@/utils/image-placeholder"
 
 const ANIMATION_DELAY_MULTIPLIER = 0.2
 
@@ -307,7 +308,7 @@ const CafeCard = React.memo(function CafeCard({
                     sizes='(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw'
                     loading='lazy'
                     placeholder='blur'
-                    blurDataURL='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAIAAoDASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAAAAUH/8QAIhAAAAUDBAMAAAAAAAAAAAAAAAECAwQFESESBhMxQVH/xAAVAQEBAAAAAAAAAAAAAAAAAAADBP/EABoRAAICAwAAAAAAAAAAAAAAAAECABEDITH/2gAMAwEAAhEDEEA/ALS9cV6W3HuVPUYuT/qZSyH6k+AAFZdD/9k='
+                    blurDataURL={BLUR_DATA_URL}
                 />
             </div>
         </motion.a>

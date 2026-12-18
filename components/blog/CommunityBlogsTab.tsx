@@ -5,6 +5,7 @@ import Image from "next/image"
 import { BlogPost } from "@/utils/types/blog"
 import { estimateReadingTime, BLOG_CATEGORIES } from "@/utils/types/blog"
 import { ArrowRight, Coffee, BookOpen } from "lucide-react"
+import { BLUR_DATA_URL } from "@/utils/image-placeholder"
 
 interface CommunityBlogsTabProps {
     featuredPosts: BlogPost[]
@@ -59,7 +60,7 @@ export default function CommunityBlogsTab({
                                             sizes='(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw'
                                             loading='lazy'
                                             placeholder='blur'
-                                            blurDataURL='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAIAAoDASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAAAAUH/8QAIhAAAAUDBAMAAAAAAAAAAAAAAAECAwQFESESBhMxQVH/xAAVAQEBAAAAAAAAAAAAAAAAAAADBP/EABoRAAICAwAAAAAAAAAAAAAAAAECABEDITH/2gAMAwEAAhEDEEA/ALS9cV6W3HuVPUYuT/qZSyH6k+AAFZdD/9k='
+                                            blurDataURL={BLUR_DATA_URL}
                                         />
                                     ) : (
                                         <div className='w-full h-full bg-linear-to-br from-primary/20 to-secondary/20 flex items-center justify-center'>
@@ -161,7 +162,7 @@ export default function CommunityBlogsTab({
                                                     sizes='(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw'
                                                     loading='lazy'
                                                     placeholder='blur'
-                                                    blurDataURL='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAIAAoDASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAAAAUH/8QAIhAAAAUDBAMAAAAAAAAAAAAAAAECAwQFESESBhMxQVH/xAAVAQEBAAAAAAAAAAAAAAAAAAADBP/EABoRAAICAwAAAAAAAAAAAAAAAAECABEDITH/2gAMAwEAAhEDEEA/ALS9cV6W3HuVPUYuT/qZSyH6k+AAFZdD/9k='
+                                                    blurDataURL={BLUR_DATA_URL}
                                                 />
                                             ) : (
                                                 <div className='w-full h-full bg-text/5 flex items-center justify-center'>

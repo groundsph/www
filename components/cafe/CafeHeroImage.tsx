@@ -1,6 +1,7 @@
 import Image from "next/image"
 import { getCafeThumbnailUrl } from "@/utils/extras"
 import { getCloudflareOptimizedUrl } from "@/utils/cloudflare-image"
+import { BLUR_DATA_URL } from "@/utils/image-placeholder"
 
 interface CafeHeroImageProps {
     thumbnail: string
@@ -46,7 +47,7 @@ export default function CafeHeroImage({ thumbnail }: CafeHeroImageProps) {
                 fetchPriority='high'
                 sizes='100vw'
                 placeholder='blur'
-                blurDataURL='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAIAAoDASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAAAAUH/8QAIhAAAAUDBAMAAAAAAAAAAAAAAAECAwQFESESBhMxQVH/xAAVAQEBAAAAAAAAAAAAAAAAAAADBP/EABoRAAICAwAAAAAAAAAAAAAAAAECABEDITH/2gAMAwAAhEDEQA/ALS9cV6W3HuVPUYuT/qZSyH6k+AAFZdD/9k='
+                blurDataURL={BLUR_DATA_URL}
                 // Disable Next.js image optimization when using Cloudflare
                 unoptimized={USE_CLOUDFLARE_RESIZE}
             />
