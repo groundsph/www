@@ -15,6 +15,9 @@ ENV PORT=3001
 COPY --from=deps /app/api/node_modules ./api/node_modules
 COPY api/package.json api/bun.lock api/tsconfig.json api/bunfig.toml ./api/
 COPY api/src ./api/src
+# The shared db/schema files import drizzle-orm; expose the API's installed
+# dependency tree to them without copying the website's node_modules.
+RUN ln -s /app/api/node_modules /app/node_modules
 
 COPY db/index.ts ./db/index.ts
 COPY db/schema ./db/schema

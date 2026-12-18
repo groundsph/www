@@ -40,6 +40,11 @@ export const ERROR_CODE_DEFINITIONS = {
         retryable: false,
         message: "Request validation failed.",
     },
+    duplicate_notification: {
+        status: 409,
+        retryable: false,
+        message: "This notification has already been processed.",
+    },
     rate_limited: {
         status: 429,
         retryable: true,
