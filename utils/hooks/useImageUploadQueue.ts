@@ -62,7 +62,6 @@ function isSupportedImage(file: File): boolean {
     return ACCEPTED_EXTENSIONS.includes(extension)
 }
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024
 
 async function defaultCompress(purpose: ImagePurpose, file: File): Promise<File> {
     const { compressImageFor } = await import("@/utils/image-processing")
@@ -163,10 +162,6 @@ export function useImageUploadQueue(options: UseImageUploadQueueOptions) {
             }
             if (!isSupportedImage(file)) {
                 onReject?.(file.name, `${file.name} is not a supported image`)
-                continue
-            }
-            if (file.size > MAX_FILE_BYTES) {
-                onReject?.(file.name, `${file.name} is larger than 5MB`)
                 continue
             }
 

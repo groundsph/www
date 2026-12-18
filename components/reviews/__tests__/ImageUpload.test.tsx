@@ -71,6 +71,19 @@ describe("ImageUpload — gallery picker", () => {
         expect(onChange).not.toHaveBeenCalled()
     })
 
+    it("accepts a large original because compression runs before upload", async () => {
+        const onChange = mock(() => {})
+        const { container } = render(<Harness onChange={onChange} />)
+
+        pickFiles(container, [
+            new File([new Uint8Array(25 * 1024 * 1024)], "big.jpg", { type: "image/jpeg" }),
+        ])
+
+        await waitFor(() => expect(onChange).toHaveBeenCalled())
+        const lastCall = onChange.mock.calls.at(-1) as [(string | File)[]]
+        expect(lastCall[0]).toHaveLength(1)
+    })
+
     it("keeps earlier previews alive when another batch is added", async () => {
         const { container } = render(<Harness />)
 

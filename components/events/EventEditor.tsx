@@ -252,7 +252,7 @@ export default function EventEditor({
                                             Click to upload cover image
                                         </span>
                                         <span className='text-xs'>
-                                            Recommended: 16:9 ratio, max 5MB
+                                            Recommended: 16:9 ratio — resized automatically
                                         </span>
                                     </>
                                 )}

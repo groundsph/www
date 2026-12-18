@@ -192,4 +192,27 @@ describe("ImageSection — gallery upload on iOS and desktop", () => {
             "error",
         )
     })
+
+    it("accepts a multi-megabyte badge PNG because compression runs before upload", async () => {
+        renderSection({
+            thumbnail: null,
+            gallery: [],
+            badgeStampUrl: null,
+            onBadgeStampChange: mock(),
+        })
+
+        const stampInput = document.querySelector<HTMLInputElement>(
+            'input[type="file"][accept="image/png"]',
+        )
+        const png = new File([new Uint8Array(2 * 1024 * 1024)], "stamp.png", {
+            type: "image/png",
+        })
+        fireEvent.change(stampInput!, { target: { files: [png] } })
+
+        await waitFor(() => expect(uploadCafeBadgeStampSpy).toHaveBeenCalled())
+        expect(addNotificationSpy).not.toHaveBeenCalledWith(
+            "File size must be less than 500KB",
+            "error",
+        )
+    })
 })

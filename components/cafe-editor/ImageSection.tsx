@@ -185,13 +185,6 @@ export default function ImageSection({
             return
         }
 
-        // Validate file size (max 500KB)
-        if (file.size > 500 * 1024) {
-            addNotification("File size must be less than 500KB", "error")
-            e.target.value = ""
-            return
-        }
-
         setUploadingBadgeStamp(true)
         const processed = await compressBadgeStamp(file)
         const result = await uploadCafeBadgeStamp(processed, cafeId)
@@ -582,7 +575,7 @@ export default function ImageSection({
                         </div>
                     </div>
                     <p className='mt-2 text-xs text-text/60'>
-                        512x512 PNG, transparent background, max 500KB
+                        512x512 PNG, transparent background — resized automatically
                     </p>
                 </div>
             )}

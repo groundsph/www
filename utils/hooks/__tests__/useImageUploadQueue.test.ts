@@ -150,13 +150,31 @@ describe("useImageUploadQueue — iOS photo library compatibility", () => {
 
         act(() => result.current.enqueue([
             new File(["x"], "notes.txt", { type: "text/plain" }),
-            new File([new Uint8Array(6 * 1024 * 1024)], "huge.jpg", { type: "image/jpeg" }),
         ]))
 
-        expect(rejections).toHaveLength(2)
+        expect(rejections).toHaveLength(1)
         expect(rejections[0][1]).toContain("not a supported image")
-        expect(rejections[1][1]).toContain("larger than 5MB")
         expect(result.current.items).toHaveLength(0)
+    })
+
+    it("accepts a large original because compression runs before upload", async () => {
+        let compressCalled = false
+        const { result } = renderHook(() => useImageUploadQueue({
+            purpose: "cafe-gallery",
+            compress: async (_purpose, f) => {
+                compressCalled = true
+                return f
+            },
+            upload: uploaded,
+        }))
+
+        act(() => result.current.enqueue([
+            new File([new Uint8Array(40 * 1024 * 1024)], "IMG_0004.HEIC", { type: "image/heic" }),
+        ]))
+
+        await waitForSettled(() => expect(result.current.items[0]?.status).toBe("done"))
+        expect(compressCalled).toBe(true)
+        expect(result.current.items).toHaveLength(1)
     })
 
     it("frees a slot once an upload is cleared so the cap counts live items", async () => {

@@ -249,10 +249,6 @@ export default function CollectionEditor({
             addNotification("Please select an image file", "error")
             return
         }
-        if (file.size > 10 * 1024 * 1024) {
-            addNotification("Image must be less than 10MB", "error")
-            return
-        }
         setCroppingImage(file)
         setShowCropper(true)
         e.target.value = ""

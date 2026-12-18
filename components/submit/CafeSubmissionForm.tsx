@@ -2162,7 +2162,7 @@ export default function CafeSubmissionForm({
                                                         thumbnail
                                                     </span>
                                                     <span className='text-xs'>
-                                                        JPG, PNG, WebP up to 5MB
+                                                        JPG, PNG, WebP, HEIC — resized automatically
                                                     </span>
                                                 </div>
                                                 <input

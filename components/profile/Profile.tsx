@@ -178,7 +178,6 @@ export default function Profile() {
     const [uploadStatus, setUploadStatus] = useState<string | null>(null)
 
     // Constants for avatar processing
-    const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5MB input limit (will be resized)
     const AVATAR_SIZE = 400 // Output size in pixels
     const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"]
 
@@ -672,15 +671,6 @@ export default function Profile() {
                                 if (!isValidType) {
                                     setAvatarError(
                                         "Please use JPEG, PNG, WebP, or GIF",
-                                    )
-                                    e.target.value = ""
-                                    return
-                                }
-
-                                // Validate file size
-                                if (file.size > MAX_FILE_SIZE) {
-                                    setAvatarError(
-                                        "Image too large. Please use an image under 5MB",
                                     )
                                     e.target.value = ""
                                     return

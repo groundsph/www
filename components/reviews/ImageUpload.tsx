@@ -81,7 +81,7 @@ export default function ImageUpload({
     // hands over with an unexpected type or size must say why they were skipped.
     const onDropRejected = useCallback((rejections: FileRejection[]) => {
         const names = rejections.map((rejection) => rejection.file.name).join(", ")
-        setRejectMessage(`Could not add ${names}: use an image under 20MB`)
+        setRejectMessage(`Could not add ${names}: those files are not images`)
     }, [])
 
     const removeImage = (itemToRemove: string | File) => {
@@ -120,7 +120,6 @@ export default function ImageUpload({
                 ".heif",
             ],
         },
-        maxSize: 20 * 1024 * 1024, // originals are compressed client-side
         disabled: disabled || (maxImages > 0 && value.length >= maxImages),
         multiple: true,
     })
@@ -239,7 +238,7 @@ export default function ImageUpload({
                             Click to upload images
                         </p>
                         <p className='text-xs text-text/50'>
-                            JPG, PNG, WebP, HEIC up to 20MB
+                            JPG, PNG, WebP, HEIC — resized automatically
                             {maxImages > 0 ? ` (Max ${maxImages})` : ""}
                         </p>
                     </div>
