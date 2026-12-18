@@ -4,6 +4,10 @@
     "lib": ["ESNext"],
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "baseUrl": "..",
+    "paths": {
+      "@/*": ["*"]
+    },
     "types": ["bun-types"],
     "strict": true,
     "noEmit": true,
