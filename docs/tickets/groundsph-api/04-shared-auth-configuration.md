@@ -16,11 +16,11 @@ two applications. Misses runtime session behaviour, which belongs to the guard t
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/47
 **Tracker state:** in_progress
-**Status:** in_progress
+**Status:** done
 
-- [ ] [test] The website still signs in, signs out and resolves a session exactly as before
-- [ ] [test] A session created through the shared configuration is accepted by a second consumer of the
+- [x] [test] The website still signs in, signs out and resolves a session exactly as before
+- [x] [test] A session created through the shared configuration is accepted by a second consumer of the
   same module
-- [ ] [inspect] The exported configuration contains no framework-specific import; the report names the
+- [x] [inspect] The exported configuration contains no framework-specific import; the report names the
   module and the import list it inspected
-- [ ] [inspect] The four custom user fields that nothing reads are gone from the configuration
+- [x] [inspect] The four custom user fields that nothing reads are gone from the configuration
