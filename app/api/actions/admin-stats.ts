@@ -1,10 +1,10 @@
 "use server"
 
 import { db } from "@/db"
-import { profiles, cafes, reviews, blogPosts, cafeClaims } from "@/db/schema"
+import { user, cafes, reviews, blogPosts, cafeClaims } from "@/db/schema"
 import { eq, count } from "drizzle-orm"
 import { sql } from "drizzle-orm"
-import { getCurrentUser } from "@/lib/auth"
+import { getCurrentActor, isStaffRole } from "./admin/role-gate"
 import { getStorageProvider, STORAGE_BUCKETS, type StorageBucket } from "@/utils/storage"
 
 export interface SystemStats {
@@ -141,21 +141,13 @@ async function getStorageStats(): Promise<{
  * Only accessible by admins and moderators
  */
 export async function getSystemStats(): Promise<StatsResult> {
-    // 1. Verify Authentication
-    const user = await getCurrentUser()
-    if (!user) {
+    // 1. Verify authentication and role
+    const actor = await getCurrentActor()
+    if (!actor) {
         return { success: false, error: "Not authenticated" }
     }
 
-    // 2. Verify Role
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, user.id))
-        .limit(1)
-
-    const role = profileResult[0]?.role
-    if (role !== "admin" && role !== "moderator") {
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized access" }
     }
 
@@ -172,7 +164,7 @@ export async function getSystemStats(): Promise<StatsResult> {
             pendingClaimsResult,
         ] = await Promise.all([
             // User count
-            db.select({ count: count() }).from(profiles),
+            db.select({ count: count() }).from(user),
             // DB size (approximate via pg_database_size)
             db.execute(sql`SELECT pg_database_size(current_database()) as size`),
             // Total cafes

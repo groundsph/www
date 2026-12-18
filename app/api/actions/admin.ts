@@ -7,7 +7,6 @@ import {
     cafeRatingStats,
     cafeClaims,
     contributionLogs,
-    profiles,
     user,
     monthlyLeaderboardSnapshots,
     cafeStories,
@@ -15,7 +14,7 @@ import {
 import { PH_REGIONS } from "@/utils/ph-regions"
 import { eq, and, or, desc, asc, sql, ilike, count as drizzleCount, isNull, inArray } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
-import { getCurrentUser } from "@/lib/auth"
+import { getCurrentActor, isAdminRole, isStaffRole } from "./admin/role-gate"
 import { deleteCafeImagesAction, deleteSingleCafeImageAction, cleanupOrphanedImages, processAvatarDeletionQueue } from "@/utils/storage/actions"
 import { deleteCafeImagesRemovedByPatch, findCafeImageIdentifier, isStoredObjectUrl } from "@/utils/storage/deletion"
 import { sendCafeApprovedEmail, sendCafeRejectedEmail, sendVerificationApprovedEmail } from "@/utils/email"
@@ -96,9 +95,9 @@ async function calculateActivityPoints(userId: string): Promise<{
 
     // Count visits from passport
     const profileResult = await db
-        .select({ passport: profiles.passport })
-        .from(profiles)
-        .where(eq(profiles.id, userId))
+        .select({ passport: user.passport })
+        .from(user)
+        .where(eq(user.id, userId))
         .limit(1)
 
     const passport = profileResult[0]?.passport as { visited_ids?: string[]; visits?: { cafe_id: string }[] } | null
@@ -129,9 +128,9 @@ export async function updateUserActivityStats(userId: string): Promise<void> {
 
         // Get current profile stats
         const profileResult = await db
-            .select({ stats: profiles.stats })
-            .from(profiles)
-            .where(eq(profiles.id, userId))
+            .select({ stats: user.stats })
+            .from(user)
+            .where(eq(user.id, userId))
             .limit(1)
 
         const profile = profileResult[0]
@@ -158,9 +157,9 @@ export async function updateUserActivityStats(userId: string): Promise<void> {
         }
 
         // Update profile with new stats
-        await db.update(profiles)
+        await db.update(user)
             .set({ stats: updatedStats })
-            .where(eq(profiles.id, userId))
+            .where(eq(user.id, userId))
     } catch (error) {
         console.error("Error updating user activity stats:", error)
     }
@@ -189,8 +188,8 @@ export async function getLeaderboardSnapshotStatus(months: string[]): Promise<{
     }>
     error?: string
 }> {
-    const user = await getCurrentUser()
-    if (!user || (await getUserRole()) !== "admin") {
+    const actor = await getCurrentActor()
+    if (!actor || !isAdminRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -240,8 +239,8 @@ export async function backfillAllMissingLeaderboardSnapshots(months: string[]): 
     message: string
     processed?: number
 }> {
-    const user = await getCurrentUser()
-    if (!user || (await getUserRole()) !== "admin") {
+    const actor = await getCurrentActor()
+    if (!actor || !isAdminRole(actor.role)) {
         return { success: false, message: "Unauthorized" }
     }
 
@@ -266,17 +265,9 @@ export async function backfillAllMissingLeaderboardSnapshots(months: string[]): 
  * Check if the current user has admin or moderator role
  */
 export async function isAdmin(): Promise<boolean> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return false
-
-    const result = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    const role = result[0]?.role
-    return role === 'admin' || role === 'moderator'
+    const actor = await getCurrentActor()
+    if (!actor) return false
+    return isStaffRole(actor.role)
 }
 
 /**
@@ -284,16 +275,9 @@ export async function isAdmin(): Promise<boolean> {
  * Returns 'admin', 'moderator', 'writer', 'user', or null if not authenticated
  */
 export async function getUserRole(): Promise<'admin' | 'moderator' | 'writer' | 'user' | null> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return null
-
-    const result = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    return (result[0]?.role as 'admin' | 'moderator' | 'writer' | 'user') ?? 'user'
+    const actor = await getCurrentActor()
+    if (!actor) return null
+    return actor.role
 }
 
 /**
@@ -375,16 +359,9 @@ function mapCafeToCafeWithRatings(cafe: any, contributor?: any, ratings?: any): 
  * Only accessible by admins/moderators
  */
 export async function getPendingCafes(): Promise<CafeWithRatings[]> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return []
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return []
+    if (!isStaffRole(actor.role)) {
         return []
     }
 
@@ -410,13 +387,13 @@ export async function getPendingCafes(): Promise<CafeWithRatings[]> {
     const contributorsResult = contributorIds.length > 0
         ? await db
             .select({
-                id: profiles.id,
-                username: profiles.username,
-                displayName: profiles.displayName,
-                avatarUrl: profiles.avatarUrl,
+                id: user.id,
+                username: user.username,
+                displayName: user.name,
+                avatarUrl: user.image,
             })
-            .from(profiles)
-            .where(inArray(profiles.id, contributorIds))
+            .from(user)
+            .where(inArray(user.id, contributorIds))
         : []
 
     const contributorMap = new Map(contributorsResult.map(c => [c.id, c]))
@@ -435,18 +412,12 @@ export interface AdminActionResult {
  * Approve a cafe submission (set is_published = true)
  */
 export async function approveCafe(cafeId: string): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
+    const currentUser = actor.user
 
     // Get cafe info before updating
     const cafeResult = await db
@@ -535,9 +506,9 @@ export async function approveCafe(cafeId: string): Promise<AdminActionResult> {
                 .limit(1)
 
             const contributorProfileResult = await db
-                .select({ displayName: profiles.displayName })
-                .from(profiles)
-                .where(eq(profiles.id, cafe.contributorId))
+                .select({ displayName: user.name })
+                .from(user)
+                .where(eq(user.id, cafe.contributorId))
                 .limit(1)
 
             const userEmail = userResult[0]?.email
@@ -571,16 +542,9 @@ export async function approveCafe(cafeId: string): Promise<AdminActionResult> {
  * Reject a cafe submission (delete it and its images)
  */
 export async function rejectCafe(cafeId: string, reason?: string): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -656,9 +620,9 @@ export async function rejectCafe(cafeId: string, reason?: string): Promise<Admin
                 .limit(1)
 
             const contributorProfileResult = await db
-                .select({ displayName: profiles.displayName })
-                .from(profiles)
-                .where(eq(profiles.id, contributorId))
+                .select({ displayName: user.name })
+                .from(user)
+                .where(eq(user.id, contributorId))
                 .limit(1)
 
             const userEmail = userResult[0]?.email
@@ -694,16 +658,9 @@ export async function rejectCafe(cafeId: string, reason?: string): Promise<Admin
  * Used for removing accepted cafes that need to be completely deleted
  */
 export async function deleteCafe(cafeId: string): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -779,16 +736,9 @@ export async function deleteCafe(cafeId: string): Promise<AdminActionResult> {
  * Get a single cafe by ID (for admin preview/edit)
  */
 export async function getCafeById(cafeId: string): Promise<CafeWithRatings | null> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return null
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return null
+    if (!isStaffRole(actor.role)) {
         return null
     }
 
@@ -812,13 +762,13 @@ export async function getCafeById(cafeId: string): Promise<CafeWithRatings | nul
     if (cafe.contributorId) {
         const contributorResult = await db
             .select({
-                id: profiles.id,
-                username: profiles.username,
-                displayName: profiles.displayName,
-                avatarUrl: profiles.avatarUrl,
+                id: user.id,
+                username: user.username,
+                displayName: user.name,
+                avatarUrl: user.image,
             })
-            .from(profiles)
-            .where(eq(profiles.id, cafe.contributorId))
+            .from(user)
+            .where(eq(user.id, cafe.contributorId))
             .limit(1)
         contributor = contributorResult[0]
     }
@@ -887,18 +837,12 @@ export async function updateCafe(
         straw_type_other: string
     }>
 ): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
+    const currentUser = actor.user
 
     // Fetch current cafe data for change detection and region validation
     const currentCafeResult = await db
@@ -1017,16 +961,9 @@ export async function bulkMarkAsChain(
     cafeIds: string[],
     isChain: boolean
 ): Promise<AdminActionResult & { count?: number }> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isAdminRole(actor.role)) {
         return { success: false, error: "Only admins can bulk update chain status" }
     }
 
@@ -1075,16 +1012,9 @@ export async function adminDeleteCafeImage(
     const cafeId = legacyOrder ? second : first
     const imageIdentifier = legacyOrder ? first : second
 
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -1136,19 +1066,13 @@ export async function updateCafeImages(
     cafeId: string,
     patch: { thumbnail?: string | null; gallery?: string[] }
 ): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
 
     const parsed = parseCafeImagesPatch(patch)
     if (!parsed.ok) return { success: false, error: parsed.error }
 
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -1204,16 +1128,9 @@ export async function updateCafeImages(
  * Get all published cafes (for admin management)
  */
 export async function getPublishedCafes(): Promise<CafeWithRatings[]> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return []
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return []
+    if (!isStaffRole(actor.role)) {
         return []
     }
 
@@ -1238,13 +1155,13 @@ export async function getPublishedCafes(): Promise<CafeWithRatings[]> {
     const contributorsResult = contributorIds.length > 0
         ? await db
             .select({
-                id: profiles.id,
-                username: profiles.username,
-                displayName: profiles.displayName,
-                avatarUrl: profiles.avatarUrl,
+                id: user.id,
+                username: user.username,
+                displayName: user.name,
+                avatarUrl: user.image,
             })
-            .from(profiles)
-            .where(inArray(profiles.id, contributorIds))
+            .from(user)
+            .where(inArray(user.id, contributorIds))
         : []
 
     const contributorMap = new Map(contributorsResult.map(c => [c.id, c]))
@@ -1295,16 +1212,9 @@ export async function getPaginatedCafes(params: CafePaginationParams): Promise<P
         isPublished
     } = params
 
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { cafes: [], total: 0, page, pageSize, hasMore: false }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { cafes: [], total: 0, page, pageSize, hasMore: false }
+    if (!isStaffRole(actor.role)) {
         return { cafes: [], total: 0, page, pageSize, hasMore: false }
     }
 
@@ -1397,13 +1307,13 @@ export async function getPaginatedCafes(params: CafePaginationParams): Promise<P
     const contributorsResult = contributorIds.length > 0
         ? await db
             .select({
-                id: profiles.id,
-                username: profiles.username,
-                displayName: profiles.displayName,
-                avatarUrl: profiles.avatarUrl,
+                id: user.id,
+                username: user.username,
+                displayName: user.name,
+                avatarUrl: user.image,
             })
-            .from(profiles)
-            .where(inArray(profiles.id, contributorIds))
+            .from(user)
+            .where(inArray(user.id, contributorIds))
         : []
 
     const contributorMap = new Map(contributorsResult.map(c => [c.id, c]))
@@ -1435,16 +1345,9 @@ export interface CafeFilterOptions {
  * Used to populate filter dropdowns without loading all cafes
  */
 export async function getCafeFilterOptions(): Promise<CafeFilterOptions> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { provinces: [], cities: [], totalPublished: 0, totalPending: 0 }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { provinces: [], cities: [], totalPublished: 0, totalPending: 0 }
+    if (!isStaffRole(actor.role)) {
         return { provinces: [], cities: [], totalPublished: 0, totalPending: 0 }
     }
 
@@ -1509,16 +1412,9 @@ export async function getCafeFilterOptions(): Promise<CafeFilterOptions> {
  * Unpublish a cafe (set is_published = false)
  */
 export async function unpublishCafe(cafeId: string): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -1568,16 +1464,9 @@ export async function unpublishCafe(cafeId: string): Promise<AdminActionResult> 
  * Get cafe story by cafe ID
  */
 export async function getCafeStory(cafeId: string): Promise<{ id: string; content: string } | null> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return null
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return null
+    if (!isStaffRole(actor.role)) {
         return null
     }
 
@@ -1609,16 +1498,9 @@ export async function getCafeStory(cafeId: string): Promise<{ id: string; conten
  * Create or update cafe story
  */
 export async function upsertCafeStory(cafeId: string, content: string): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -1675,16 +1557,9 @@ export async function upsertCafeStory(cafeId: string, content: string): Promise<
  * Delete cafe story
  */
 export async function deleteCafeStory(cafeId: string): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -1748,16 +1623,9 @@ export async function adminCleanupOrphanedImages(): Promise<{
     }
     error?: string
 }> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isAdminRole(actor.role)) {
         return { success: false, error: "Admin access required" }
     }
 
@@ -1772,16 +1640,9 @@ export async function adminProcessAvatarQueue(): Promise<{
     processed?: number
     error?: string
 }> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isAdminRole(actor.role)) {
         return { success: false, error: "Admin access required" }
     }
 
@@ -1822,16 +1683,9 @@ export interface ReviewForModeration {
  * Get all reviews that have been reported
  */
 export async function getReportedReviews(): Promise<ReviewForModeration[]> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return []
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return []
+    if (!isStaffRole(actor.role)) {
         return []
     }
 
@@ -1880,11 +1734,11 @@ export async function getReportedReviews(): Promise<ReviewForModeration[]> {
 
     const [authorsResult, cafesInfoResult] = await Promise.all([
         userIds.length > 0 ? db.select({
-            id: profiles.id,
-            username: profiles.username,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
-        }).from(profiles).where(inArray(profiles.id, userIds)) : [],
+            id: user.id,
+            username: user.username,
+            displayName: user.name,
+            avatarUrl: user.image,
+        }).from(user).where(inArray(user.id, userIds)) : [],
         cafeIds.length > 0 ? db.select({
             id: cafes.id,
             name: cafes.name,
@@ -1944,16 +1798,9 @@ export async function getFlaggedReviews(): Promise<ReviewForModeration[]> {
 export async function getReviewsForModeration(
     status?: 'published' | 'hidden' | 'flagged'
 ): Promise<ReviewForModeration[]> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return []
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return []
+    if (!isStaffRole(actor.role)) {
         return []
     }
 
@@ -1992,11 +1839,11 @@ export async function getReviewsForModeration(
 
     const [authorsResult, cafesInfoResult, reportCountsResult] = await Promise.all([
         userIds.length > 0 ? db.select({
-            id: profiles.id,
-            username: profiles.username,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
-        }).from(profiles).where(inArray(profiles.id, userIds)) : [],
+            id: user.id,
+            username: user.username,
+            displayName: user.name,
+            avatarUrl: user.image,
+        }).from(user).where(inArray(user.id, userIds)) : [],
         cafeIds.length > 0 ? db.select({
             id: cafes.id,
             name: cafes.name,
@@ -2055,16 +1902,9 @@ export async function moderateReview(
     reviewId: string,
     newStatus: 'published' | 'hidden' | 'flagged'
 ): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -2135,16 +1975,9 @@ export async function moderateReview(
  * Delete a review as admin (permanently removes it)
  */
 export async function deleteReviewAsAdmin(reviewId: string): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -2242,16 +2075,9 @@ export interface BadgeDefinition {
  * Get all badge definitions
  */
 export async function getAllBadgeDefinitions(): Promise<BadgeDefinition[]> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return []
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return []
+    if (!isStaffRole(actor.role)) {
         return []
     }
 
@@ -2283,16 +2109,9 @@ export async function createBadgeDefinition(badge: {
     rarity: 'common' | 'rare' | 'legendary'
     metadata?: Record<string, unknown>
 }): Promise<AdminActionResult & { badge?: BadgeDefinition }> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -2356,16 +2175,9 @@ export async function updateBadgeDefinition(
         metadata: Record<string, unknown> | null
     }>
 ): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -2403,16 +2215,9 @@ export async function updateBadgeDefinition(
  * Delete a badge definition (cascades to user_badges)
  */
 export async function deleteBadgeDefinition(badgeId: string): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -2451,16 +2256,9 @@ export async function awardBadgeToUser(
     badgeId: string,
     evidenceUrl?: string
 ): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -2497,16 +2295,9 @@ export async function awardBadgeToUser(
  * Revoke a badge from a user
  */
 export async function revokeBadgeFromUser(userId: string, badgeId: string): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -2533,16 +2324,9 @@ export async function searchUsersForBadge(query: string): Promise<{
     display_name: string
     avatar_url: string | null
 }[]> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return []
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return []
+    if (!isStaffRole(actor.role)) {
         return []
     }
 
@@ -2551,15 +2335,15 @@ export async function searchUsersForBadge(query: string): Promise<{
     const searchTerm = `%${query}%`
     const result = await db
         .select({
-            id: profiles.id,
-            username: profiles.username,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
+            id: user.id,
+            username: user.username,
+            displayName: user.name,
+            avatarUrl: user.image,
         })
-        .from(profiles)
+        .from(user)
         .where(or(
-            ilike(profiles.username, searchTerm),
-            ilike(profiles.displayName, searchTerm)
+            ilike(user.username, searchTerm),
+            ilike(user.name, searchTerm)
         ))
         .limit(10)
 
@@ -2594,28 +2378,21 @@ export async function getOwnerProfiles(ownerIds: string[]): Promise<{
 }[]> {
     if (!ownerIds || ownerIds.length === 0) return []
 
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return []
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return []
+    if (!isStaffRole(actor.role)) {
         return []
     }
 
     const result = await db
         .select({
-            id: profiles.id,
-            username: profiles.username,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
+            id: user.id,
+            username: user.username,
+            displayName: user.name,
+            avatarUrl: user.image,
         })
-        .from(profiles)
-        .where(inArray(profiles.id, ownerIds))
+        .from(user)
+        .where(inArray(user.id, ownerIds))
 
     return result.map(u => ({
         id: u.id,
@@ -2643,16 +2420,9 @@ export async function getUsersWithBadge(
     total: number
     hasMore: boolean
 }> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { users: [], total: 0, hasMore: false }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { users: [], total: 0, hasMore: false }
+    if (!isStaffRole(actor.role)) {
         return { users: [], total: 0, hasMore: false }
     }
 
@@ -2669,12 +2439,12 @@ export async function getUsersWithBadge(
         .select({
             userId: userBadges.userId,
             awardedAt: userBadges.awardedAt,
-            username: profiles.username,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
+            username: user.username,
+            displayName: user.name,
+            avatarUrl: user.image,
         })
         .from(userBadges)
-        .leftJoin(profiles, eq(userBadges.userId, profiles.id))
+        .leftJoin(user, eq(userBadges.userId, user.id))
         .where(eq(userBadges.badgeId, badgeId))
         .orderBy(desc(userBadges.awardedAt))
         .limit(limit)
@@ -2697,21 +2467,14 @@ export async function getUsersWithBadge(
  * Award a badge to ALL users (chunked for performance)
  */
 export async function awardBadgeToAllUsers(badgeId: string): Promise<{ success: boolean; error?: string }> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
     // Fetch all user IDs
-    const allProfiles = await db.select({ id: profiles.id }).from(profiles)
+    const allProfiles = await db.select({ id: user.id }).from(user)
 
     if (!allProfiles.length) return { success: true }
 
@@ -2762,16 +2525,9 @@ export interface FeaturedSchedule {
  * Get all featured schedules with cafe info
  */
 export async function getFeaturedSchedules(): Promise<FeaturedSchedule[]> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return []
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return []
+    if (!isStaffRole(actor.role)) {
         return []
     }
 
@@ -2832,16 +2588,9 @@ export async function checkFeaturedConflict(
     regionContext: string | null,
     excludeId?: string
 ): Promise<{ hasConflict: boolean; conflictingCafe?: string }> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { hasConflict: false }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { hasConflict: false }
+    if (!isStaffRole(actor.role)) {
         return { hasConflict: false }
     }
 
@@ -2892,16 +2641,9 @@ export async function createFeaturedSchedule(schedule: {
     custom_title?: string
     custom_description?: string
 }): Promise<AdminActionResult & { schedule?: FeaturedSchedule }> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -3005,16 +2747,9 @@ export async function updateFeaturedSchedule(
         custom_description: string | null
     }>
 ): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -3088,16 +2823,9 @@ export async function updateFeaturedSchedule(
  * Delete a featured schedule
  */
 export async function deleteFeaturedSchedule(scheduleId: string): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -3135,16 +2863,9 @@ export async function searchCafesForFeatured(query: string): Promise<{
 }[]> {
     if (!query || query.length < 2) return []
 
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return []
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return []
+    if (!isStaffRole(actor.role)) {
         return []
     }
 
@@ -3211,16 +2932,9 @@ export interface OwnerVerificationForAdmin {
  * Get all pending owner verification requests
  */
 export async function getPendingVerifications(): Promise<OwnerVerificationForAdmin[]> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return []
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return []
+    if (!isStaffRole(actor.role)) {
         return []
     }
 
@@ -3239,13 +2953,13 @@ export async function getPendingVerifications(): Promise<OwnerVerificationForAdm
             cafeSlug: cafes.slug,
             cafeThumbnail: cafes.thumbnail,
             cafeEmail: cafes.email,
-            userName: profiles.username,
-            userDisplayName: profiles.displayName,
-            userAvatarUrl: profiles.avatarUrl,
+            userName: user.username,
+            userDisplayName: user.name,
+            userAvatarUrl: user.image,
         })
         .from(ownerVerificationRequests)
         .leftJoin(cafes, eq(ownerVerificationRequests.cafeId, cafes.id))
-        .leftJoin(profiles, eq(ownerVerificationRequests.userId, profiles.id))
+        .leftJoin(user, eq(ownerVerificationRequests.userId, user.id))
         .where(eq(ownerVerificationRequests.status, 'pending'))
         .orderBy(asc(ownerVerificationRequests.createdAt))
 
@@ -3279,16 +2993,9 @@ export async function getPendingVerifications(): Promise<OwnerVerificationForAdm
  * Get all verification requests (for history view)
  */
 export async function getAllVerifications(status?: 'pending' | 'approved' | 'rejected'): Promise<OwnerVerificationForAdmin[]> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return []
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return []
+    if (!isStaffRole(actor.role)) {
         return []
     }
 
@@ -3309,13 +3016,13 @@ export async function getAllVerifications(status?: 'pending' | 'approved' | 'rej
             cafeSlug: cafes.slug,
             cafeThumbnail: cafes.thumbnail,
             cafeEmail: cafes.email,
-            userName: profiles.username,
-            userDisplayName: profiles.displayName,
-            userAvatarUrl: profiles.avatarUrl,
+            userName: user.username,
+            userDisplayName: user.name,
+            userAvatarUrl: user.image,
         })
         .from(ownerVerificationRequests)
         .leftJoin(cafes, eq(ownerVerificationRequests.cafeId, cafes.id))
-        .leftJoin(profiles, eq(ownerVerificationRequests.userId, profiles.id))
+        .leftJoin(user, eq(ownerVerificationRequests.userId, user.id))
         .where(conditions.length > 0 ? and(...conditions) : undefined)
         .orderBy(desc(ownerVerificationRequests.createdAt))
         .limit(100)
@@ -3350,18 +3057,12 @@ export async function getAllVerifications(status?: 'pending' | 'approved' | 'rej
  * Approve an owner verification request
  */
 export async function approveVerification(requestId: string): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
+    const currentUser = actor.user
 
     // Get the verification request
     const requestResult = await db
@@ -3436,18 +3137,12 @@ export async function approveVerification(requestId: string): Promise<AdminActio
  * Reject an owner verification request
  */
 export async function rejectVerification(requestId: string, reason: string): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
+    const currentUser = actor.user
 
     // Verify request exists and is pending
     const requestResult = await db
@@ -3504,26 +3199,19 @@ export async function rejectVerification(requestId: string, reason: string): Pro
  * Send the verification-approved email to the user who filed the request.
  *
  * The recipient is the requesting user, not the cafe's public contact address:
- * `owner_verification_requests.userId` references `profiles.id`, and a profile
+ * `owner_verification_requests.userId` references `user.id`, and a profile
  * shares its primary key with the better-auth `user` row (see `approveCafe` and
  * `approveClaim`, which both join `user.id` on a profile id).
  */
 export async function sendVerificationEmail(requestId: string): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
     // Load the request together with the cafe it targets and the email of the
-    // user who submitted it (profiles.id === user.id for the same account).
+    // user who submitted it.
     const requestResult = await db
         .select({
             id: ownerVerificationRequests.id,
@@ -3531,12 +3219,11 @@ export async function sendVerificationEmail(requestId: string): Promise<AdminAct
             cafeName: cafes.name,
             cafeSlug: cafes.slug,
             ownerEmail: user.email,
-            ownerName: profiles.displayName,
+            ownerName: user.name,
         })
         .from(ownerVerificationRequests)
         .leftJoin(cafes, eq(ownerVerificationRequests.cafeId, cafes.id))
-        .leftJoin(profiles, eq(ownerVerificationRequests.userId, profiles.id))
-        .leftJoin(user, eq(user.id, ownerVerificationRequests.userId))
+        .leftJoin(user, eq(ownerVerificationRequests.userId, user.id))
         .where(eq(ownerVerificationRequests.id, requestId))
         .limit(1)
 
@@ -3587,16 +3274,9 @@ export interface TeamMember {
  * Search users for role assignment
  */
 export async function searchUsersForRoleAssignment(query: string, limit: number = 10): Promise<TeamMember[]> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return []
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin') {
+    const actor = await getCurrentActor()
+    if (!actor) return []
+    if (!isAdminRole(actor.role)) {
         return []
     }
 
@@ -3605,17 +3285,17 @@ export async function searchUsersForRoleAssignment(query: string, limit: number 
     const searchTerm = `%${query.trim()}%`
     const result = await db
         .select({
-            id: profiles.id,
-            username: profiles.username,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
-            role: profiles.role,
-            createdAt: profiles.createdAt,
+            id: user.id,
+            username: user.username,
+            displayName: user.name,
+            avatarUrl: user.image,
+            role: user.role,
+            createdAt: user.createdAt,
         })
-        .from(profiles)
+        .from(user)
         .where(or(
-            ilike(profiles.username, searchTerm),
-            ilike(profiles.displayName, searchTerm)
+            ilike(user.username, searchTerm),
+            ilike(user.name, searchTerm)
         ))
         .limit(limit)
 
@@ -3634,18 +3314,12 @@ export async function searchUsersForRoleAssignment(query: string, limit: number 
  * Update a user's role
  */
 export async function updateUserRole(targetUserId: string, newRole: UserRole): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isAdminRole(actor.role)) {
         return { success: false, error: "Only admins can change user roles" }
     }
+    const currentUser = actor.user
 
     if (targetUserId === currentUser.id) {
         return { success: false, error: "You cannot change your own role" }
@@ -3658,15 +3332,15 @@ export async function updateUserRole(targetUserId: string, newRole: UserRole): P
 
     // Get old role before update
     const [oldProfile] = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, targetUserId))
+        .select({ role: user.role })
+        .from(user)
+        .where(eq(user.id, targetUserId))
         .limit(1)
 
     try {
-        await db.update(profiles)
+        await db.update(user)
             .set(updates)
-            .where(eq(profiles.id, targetUserId))
+            .where(eq(user.id, targetUserId))
     } catch (error) {
         console.error("Error updating user role:", error)
         return { success: false, error: "Failed to update user role" }
@@ -3689,25 +3363,20 @@ export async function updateUserRole(targetUserId: string, newRole: UserRole): P
  * Update moderator regions (admin only)
  */
 export async function updateModeratorRegions(targetUserId: string, regions: string[]): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
 
     if (!Array.isArray(regions)) {
         return { success: false, error: "Invalid regions format" }
     }
 
-    const profileResult = await db.select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin') {
+    if (!isAdminRole(actor.role)) {
         return { success: false, error: "Only admins can update moderator regions" }
     }
 
-    const targetResult = await db.select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, targetUserId))
+    const targetResult = await db.select({ role: user.role })
+        .from(user)
+        .where(eq(user.id, targetUserId))
         .limit(1)
 
     if (targetResult[0]?.role !== 'moderator') {
@@ -3717,9 +3386,9 @@ export async function updateModeratorRegions(targetUserId: string, regions: stri
     const normalized = normalizeRegions(regions)
 
     try {
-        await db.update(profiles)
+        await db.update(user)
             .set({ moderatorRegions: normalized.length > 0 ? normalized : null })
-            .where(eq(profiles.id, targetUserId))
+            .where(eq(user.id, targetUserId))
     } catch (error) {
         console.error("Error updating moderator regions:", error)
         return { success: false, error: "Failed to update moderator regions" }
@@ -3742,32 +3411,25 @@ export async function updateModeratorRegions(targetUserId: string, regions: stri
  * Get all admins and moderators
  */
 export async function getAdminsAndModerators(): Promise<TeamMember[]> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return []
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin') {
+    const actor = await getCurrentActor()
+    if (!actor) return []
+    if (!isAdminRole(actor.role)) {
         return []
     }
 
     const result = await db
         .select({
-            id: profiles.id,
-            username: profiles.username,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
-            role: profiles.role,
-            createdAt: profiles.createdAt,
-            moderatorRegions: profiles.moderatorRegions,
+            id: user.id,
+            username: user.username,
+            displayName: user.name,
+            avatarUrl: user.image,
+            role: user.role,
+            createdAt: user.createdAt,
+            moderatorRegions: user.moderatorRegions,
         })
-        .from(profiles)
-        .where(inArray(profiles.role, ['admin', 'moderator', 'writer']))
-        .orderBy(asc(profiles.role), asc(profiles.createdAt))
+        .from(user)
+        .where(inArray(user.role, ['admin', 'moderator', 'writer']))
+        .orderBy(asc(user.role), asc(user.createdAt))
 
     return result.map(u => ({
         id: u.id,
@@ -3833,16 +3495,9 @@ export async function getPaginatedUsers(params: UserPaginationParams): Promise<P
         sortOrder = 'desc'
     } = params
 
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { users: [], total: 0, page, pageSize, hasMore: false }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { users: [], total: 0, page, pageSize, hasMore: false }
+    if (!isStaffRole(actor.role)) {
         return { users: [], total: 0, page, pageSize, hasMore: false }
     }
 
@@ -3850,14 +3505,14 @@ export async function getPaginatedUsers(params: UserPaginationParams): Promise<P
     const conditions = []
 
     if (role) {
-        conditions.push(eq(profiles.role, role))
+        conditions.push(eq(user.role, role))
     }
 
     if (search && search.trim()) {
         const searchTerm = `%${search.trim()}%`
         conditions.push(or(
-            ilike(profiles.username, searchTerm),
-            ilike(profiles.displayName, searchTerm),
+            ilike(user.username, searchTerm),
+            ilike(user.name, searchTerm),
             ilike(user.email, searchTerm)
         )!)
     }
@@ -3867,8 +3522,7 @@ export async function getPaginatedUsers(params: UserPaginationParams): Promise<P
     // Get total count
     const countQuery = db
         .select({ count: drizzleCount() })
-        .from(profiles)
-        .leftJoin(user, eq(profiles.id, user.id))
+        .from(user)
 
     if (whereClause) {
         countQuery.where(whereClause)
@@ -3878,23 +3532,22 @@ export async function getPaginatedUsers(params: UserPaginationParams): Promise<P
     const total = countResult[0]?.count ?? 0
 
     // Determine sorting
-    const sortCol = sortBy === 'name' ? profiles.displayName : profiles.createdAt
+    const sortCol = sortBy === 'name' ? user.name : user.createdAt
     const orderBy = sortOrder === 'asc' ? asc(sortCol!) : desc(sortCol!)
 
     // Fetch users
     const usersQuery = db
         .select({
-            id: profiles.id,
-            username: profiles.username,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
-            role: profiles.role,
-            createdAt: profiles.createdAt,
+            id: user.id,
+            username: user.username,
+            displayName: user.name,
+            avatarUrl: user.image,
+            role: user.role,
+            createdAt: user.createdAt,
             email: user.email,
             isBanned: user.banned
         })
-        .from(profiles)
-        .leftJoin(user, eq(profiles.id, user.id))
+        .from(user)
         .limit(pageSize)
         .offset((page - 1) * pageSize)
         .orderBy(orderBy)
@@ -3925,28 +3578,21 @@ import { auth } from "@/lib/auth"
  * Uses Better Auth Admin API to properly remove user and all related data
  */
 export async function deleteUserAsAdmin(userId: string): Promise<AdminActionResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { success: false, error: "Not authenticated" }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin') {
+    const actor = await getCurrentActor()
+    if (!actor) return { success: false, error: "Not authenticated" }
+    if (!isAdminRole(actor.role)) {
         return { success: false, error: "Unauthorized: Admin access required" }
     }
 
     // Get user profile info before deletion for logging
     const targetProfileResult = await db
         .select({
-            username: profiles.username,
-            displayName: profiles.displayName,
-            role: profiles.role,
+            username: user.username,
+            displayName: user.name,
+            role: user.role,
         })
-        .from(profiles)
-        .where(eq(profiles.id, userId))
+        .from(user)
+        .where(eq(user.id, userId))
         .limit(1)
 
     const targetProfile = targetProfileResult[0]
@@ -4020,16 +3666,9 @@ export async function getProfilesForAdmin(options: {
     sortField?: ProfileSortField
     sortDirection?: ProfileSortDirection
 }): Promise<GetProfilesResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) return { profiles: [], total: 0, totalSupporters: 0, totalContribution: 0 }
-
-    const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (profileResult[0]?.role !== 'admin' && profileResult[0]?.role !== 'moderator') {
+    const actor = await getCurrentActor()
+    if (!actor) return { profiles: [], total: 0, totalSupporters: 0, totalContribution: 0 }
+    if (!isStaffRole(actor.role)) {
         return { profiles: [], total: 0, totalSupporters: 0, totalContribution: 0 }
     }
 
@@ -4044,8 +3683,8 @@ export async function getProfilesForAdmin(options: {
     // Build search condition
     const searchCondition = search.trim()
         ? or(
-            ilike(profiles.username, `%${search.trim()}%`),
-            ilike(profiles.displayName, `%${search.trim()}%`),
+            ilike(user.username, `%${search.trim()}%`),
+            ilike(user.name, `%${search.trim()}%`),
             ilike(user.email, `%${search.trim()}%`)
         )
         : undefined
@@ -4053,35 +3692,34 @@ export async function getProfilesForAdmin(options: {
     // Build order by based on sort field
     const orderFn = sortDirection === "asc" ? asc : desc
     const orderByColumn = {
-        created_at: profiles.createdAt,
-        username: profiles.username,
-        display_name: profiles.displayName,
+        created_at: user.createdAt,
+        username: user.username,
+        display_name: user.name,
         email: user.email,
-        role: profiles.role,
-        total_contribution: profiles.createdAt, // Sort by date when sorting by contribution since we count separately
+        role: user.role,
+        total_contribution: user.createdAt, // Sort by date when sorting by contribution since we count separately
     }[sortField]
 
     // Get profiles with pagination
     const profilesResult = await db
         .select({
-            id: profiles.id,
+            id: user.id,
             email: user.email,
-            username: profiles.username,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
-            role: profiles.role,
-            isSupporter: profiles.isSupporter,
-            createdAt: profiles.createdAt,
-            contributionCount: sql<number>`(SELECT COUNT(*) FROM contribution_logs WHERE contribution_logs.user_id = profiles.id AND (contribution_logs.details->>'source' IS NULL OR contribution_logs.details->>'source' != 'admin_edit'))`,
+            username: user.username,
+            displayName: user.name,
+            avatarUrl: user.image,
+            role: user.role,
+            isSupporter: user.isSupporter,
+            createdAt: user.createdAt,
+            contributionCount: sql<number>`(SELECT COUNT(*) FROM contribution_logs WHERE contribution_logs.user_id = ${user.id} AND (contribution_logs.details->>'source' IS NULL OR contribution_logs.details->>'source' != 'admin_edit'))`,
         })
-        .from(profiles)
-        .innerJoin(user, eq(profiles.id, user.id))
+        .from(user)
         .where(searchCondition)
         .orderBy(
             sortField === "total_contribution"
                 ? sortDirection === "asc"
-                    ? sql`(SELECT COUNT(*) FROM contribution_logs WHERE contribution_logs.user_id = profiles.id AND (contribution_logs.details->>'source' IS NULL OR contribution_logs.details->>'source' != 'admin_edit')) ASC`
-                    : sql`(SELECT COUNT(*) FROM contribution_logs WHERE contribution_logs.user_id = profiles.id AND (contribution_logs.details->>'source' IS NULL OR contribution_logs.details->>'source' != 'admin_edit')) DESC`
+                    ? sql`(SELECT COUNT(*) FROM contribution_logs WHERE contribution_logs.user_id = ${user.id} AND (contribution_logs.details->>'source' IS NULL OR contribution_logs.details->>'source' != 'admin_edit')) ASC`
+                    : sql`(SELECT COUNT(*) FROM contribution_logs WHERE contribution_logs.user_id = ${user.id} AND (contribution_logs.details->>'source' IS NULL OR contribution_logs.details->>'source' != 'admin_edit')) DESC`
                 : orderFn(orderByColumn)
         )
         .limit(limit)
@@ -4091,17 +3729,16 @@ export async function getProfilesForAdmin(options: {
     // Get total count (for current search)
     const countResult = await db
         .select({ count: sql<number>`count(*)` })
-        .from(profiles)
-        .leftJoin(user, eq(profiles.id, user.id))
+        .from(user)
         .where(searchCondition)
 
     // Get aggregate stats (all profiles, not filtered)
     const statsResult = await db
         .select({
             total: sql<number>`count(*)`,
-            totalSupporters: sql<number>`count(*) filter (where ${profiles.isSupporter} = true)`,
+            totalSupporters: sql<number>`count(*) filter (where ${user.isSupporter} = true)`,
         })
-        .from(profiles)
+        .from(user)
 
     // Get total contribution logs count
     const contributionCountResult = await db
@@ -4117,7 +3754,7 @@ export async function getProfilesForAdmin(options: {
         profiles: profilesResult.map((p) => ({
             id: p.id,
             email: p.email,
-            username: p.username,
+            username: p.username ?? "",
             displayName: p.displayName,
             avatarUrl: p.avatarUrl,
             role: p.role,
@@ -4428,16 +4065,10 @@ export async function setCafeTestFlag(
   cafeId: string,
   isTest: boolean
 ): Promise<{ success: boolean; error?: string }> {
-  const currentUser = await getCurrentUser()
-  if (!currentUser) return { success: false, error: "Not authenticated" }
+  const actor = await getCurrentActor()
+  if (!actor) return { success: false, error: "Not authenticated" }
 
-  const profileResult = await db
-    .select({ role: profiles.role })
-    .from(profiles)
-    .where(eq(profiles.id, currentUser.id))
-    .limit(1)
-
-  if (profileResult[0]?.role !== "admin") {
+  if (!isAdminRole(actor.role)) {
     return { success: false, error: "Only admins can change test flag" }
   }
 
