@@ -16,14 +16,14 @@ client that cannot tell it is out of date. Misses the deprecation policy's calen
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/66
 **Tracker state:** in_progress
-**Status:** in_progress
+**Status:** done
 
-- [ ] [test] Every route is served under the version prefix
-- [ ] [test] A deprecated route carries the deprecation and sunset headers and appears in the
+- [x] [test] Every route is served under the version prefix
+- [x] [test] A deprecated route carries the deprecation and sunset headers and appears in the
   machine-readable deprecation list
-- [ ] [test] A client below the minimum supported version receives a distinct status that names the
+- [x] [test] A client below the minimum supported version receives a distinct status that names the
   upgrade, not a generic failure
-- [ ] [test] The meta endpoint returns server time, API version, minimum and latest client version,
+- [x] [test] The meta endpoint returns server time, API version, minimum and latest client version,
   maintenance state, limits and the timezone, and touches no database
-- [ ] [inspect] The meta response is small enough to serve as a connectivity probe; the report states its
+- [x] [inspect] The meta response is small enough to serve as a connectivity probe; the report states its
   size
