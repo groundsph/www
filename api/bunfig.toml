@@ -1,0 +1,4 @@
+# The API is a server runtime, not a browser: no JSDOM preload from the
+# repository root applies to its own test runs.
+[test]
+root = "./src"
