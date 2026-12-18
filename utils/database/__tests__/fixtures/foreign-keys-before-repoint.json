@@ -1,0 +1,408 @@
+{
+  "capturedFrom": "groundsph_rehearsal",
+  "capturedAt": "2026-12-18T16:21:47.387Z",
+  "profilesReferences": [
+    {
+      "table": "blog_posts",
+      "column": "author_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "NO ACTION",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "blog_posts",
+      "column": "rejected_by",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "NO ACTION",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "blog_reports",
+      "column": "reporter_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "blog_reports",
+      "column": "reviewed_by",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "NO ACTION",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "cafe_claims",
+      "column": "reviewed_by",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "NO ACTION",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "cafe_claims",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "cafe_crawl_likes",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "cafe_crawl_reports",
+      "column": "reporter_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "cafe_crawl_reports",
+      "column": "reviewed_by",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "NO ACTION",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "cafe_crawl_saves",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "cafe_crawls",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "cafe_edit_suggestions",
+      "column": "reviewed_by",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "NO ACTION",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "cafe_edit_suggestions",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "cafe_menu_items",
+      "column": "last_updated_by",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "NO ACTION",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "cafe_reports",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "cafe_visits",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "cafes",
+      "column": "contributor_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "SET NULL",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "chat_conversations",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "NO ACTION",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "chat_feedback",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "NO ACTION",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "collection_likes",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "collection_saves",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "collections",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "contribution_logs",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "discount_campaigns",
+      "column": "created_by",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "discount_vouchers",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "SET NULL",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "events",
+      "column": "created_by",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "SET NULL",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "follow_requests",
+      "column": "requester_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "follow_requests",
+      "column": "target_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "mall_cafe_verifications",
+      "column": "reviewed_by",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "NO ACTION",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "mall_cafe_verifications",
+      "column": "submitted_by",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "menu_item_suggestions",
+      "column": "reviewed_by",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "NO ACTION",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "menu_item_suggestions",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "monthly_leaderboard_snapshots",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "notifications",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "owner_review_responses",
+      "column": "owner_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "owner_verification_requests",
+      "column": "reviewed_by",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "NO ACTION",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "owner_verification_requests",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "review_interactions",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "reviews",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "supporter_subscriptions",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "SET NULL",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "system_logs",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "SET NULL",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "user_badges",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "user_follows",
+      "column": "follower_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "user_follows",
+      "column": "following_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "voucher_redemption_logs",
+      "column": "redeemed_by",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "SET NULL",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "voucher_redemption_logs",
+      "column": "user_id",
+      "referencedTable": "profiles",
+      "referencedColumn": "id",
+      "onDelete": "SET NULL",
+      "onUpdate": "NO ACTION"
+    }
+  ],
+  "userReferencesBefore": [
+    {
+      "table": "account",
+      "column": "user_id",
+      "referencedTable": "user",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "apikey",
+      "column": "user_id",
+      "referencedTable": "user",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "passkey",
+      "column": "user_id",
+      "referencedTable": "user",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "table": "session",
+      "column": "user_id",
+      "referencedTable": "user",
+      "referencedColumn": "id",
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    }
+  ]
+}

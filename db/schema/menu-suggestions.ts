@@ -1,5 +1,6 @@
 import { pgTable, uuid, text, timestamp, jsonb } from "drizzle-orm/pg-core"
-import { profiles, cafes } from "./tables"
+import { cafes } from "./tables"
+import { user } from "./auth"
 
 export const menuItemSuggestions = pgTable("menu_item_suggestions", {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -8,7 +9,7 @@ export const menuItemSuggestions = pgTable("menu_item_suggestions", {
         .references(() => cafes.id, { onDelete: "cascade" }),
     userId: uuid("user_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     type: text("type").notNull(), // 'add' | 'edit' | 'remove'
     targetItemId: uuid("target_item_id"), // for edit/remove, references cafeMenuItems.id
     suggestedData: jsonb("suggested_data").notNull(), // the proposed menu item data
@@ -19,7 +20,7 @@ export const menuItemSuggestions = pgTable("menu_item_suggestions", {
     // untouched and old code that never reads it stays correct.
     batchId: uuid("batch_id"),
     adminNotes: text("admin_notes"),
-    reviewedBy: uuid("reviewed_by").references(() => profiles.id),
+    reviewedBy: uuid("reviewed_by").references(() => user.id),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
