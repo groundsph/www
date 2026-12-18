@@ -15,8 +15,8 @@ and test runner no longer see it.
 root files, and a service that boots without its dependencies. Misses anything about request handling.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/46
-**Tracker state:** ready
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** in_progress
 
 - [ ] [test] The service starts and its liveness endpoint answers without touching a database
 - [ ] [test] The service's own test runner runs its tests with no browser DOM preload

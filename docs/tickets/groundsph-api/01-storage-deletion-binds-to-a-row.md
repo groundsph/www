@@ -16,8 +16,8 @@ a cafe they own. The three delete exports nothing calls are removed rather than 
 Catches a caller-supplied string reaching a delete. Misses storage-provider failures.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/45
-**Tracker state:** ready
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** in_progress
 
 - [ ] [test] No callable export accepts a URL or a path and deletes an object from it; every deletion
   takes a row identifier and resolves the key server-side

@@ -14,8 +14,8 @@ and a test proves that copy and production agree on which database triggers and 
 behaves differently from production. Misses the API's own logic.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/48
-**Tracker state:** ready
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** in_progress
 
 - [ ] [test] A test asserts the rehearsal database and production hold the same set of triggers and
   functions, and fails when they differ
