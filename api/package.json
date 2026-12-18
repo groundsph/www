@@ -8,14 +8,20 @@
   "scripts": {
     "dev": "bun --watch src/index.ts",
     "start": "bun src/index.ts",
+    "migrate": "bun src/migrate.ts",
     "test": "bun test --isolate",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "elysia": "1.4.32"
+    "drizzle-orm": "0.45.4",
+    "elysia": "1.4.32",
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
+    "@types/micromatch": "4.0.9",
+    "@types/pg": "8.20.0",
+    "micromatch": "4.0.8",
     "typescript": "5.9.3"
   }
 }

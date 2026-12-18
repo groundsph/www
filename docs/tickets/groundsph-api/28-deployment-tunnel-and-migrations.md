@@ -19,9 +19,15 @@ shared root files and a migration that runs twice. Misses anything about request
 
 - [ ] [test] The public hostname answers the liveness endpoint and the readiness endpoint, and the
   readiness endpoint fails when the database is unreachable
-- [ ] [test] A push touching only the service directory does not rebuild the website, and a push touching
+  - Deferred: local `/healthz` and `/readyz` behaviour is verified by `api/src/__tests__/readiness.test.ts`,
+    but live verification of `https://api.grounds.ph` is pending after the `api` branch deploys.
+- [x] [test] A push touching only the service directory does not rebuild the website, and a push touching
   only the website does not rebuild the service
-- [ ] [test] A migration runs exactly once even when two instances start at the same time
+- [x] [test] A migration runs exactly once even when two instances start at the same time
 - [ ] [inspect] The tunnel route for the public hostname points at the service, and the report names what
   it targets
-- [ ] [inspect] A failed build leaves the previous container serving
+  - Deploy config and report verified: `deploy/dokploy.json` targets `api.grounds.ph` on port 3001 via
+    tunnel `ranio-s1` → `http://localhost:80`, and `docs/deployments/2026-12-18-api-deployment.md` names
+    the target application and port. Live verification that the route reaches the deployed service is
+    pending after the `api` branch deploys.
+- [x] [inspect] A failed build leaves the previous container serving
