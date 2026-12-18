@@ -25,7 +25,7 @@ import { logContribution, getChangedFields, generateChangeSummary } from "@/util
 import { serializePaymentMethods } from "@/utils/payment-methods"
 import { logSystemAction } from "./system-logs"
 import { parseCafeImagesPatch } from "@/utils/validation/cafe-images"
-import { getModeratorRegionsForCurrentUser, normalizeRegions } from "@/utils/moderation/region-access"
+import { canAccessRegion, getModeratorRegionsForCurrentUser, normalizeRegions } from "@/utils/moderation/region-access"
 
 type ScoutRank = 'novice' | 'scout' | 'explorer' | 'expert' | 'vanguard' | 'legend'
 
@@ -1089,13 +1089,20 @@ export async function adminDeleteCafeImage(
     }
 
     const cafeResult = await db
-        .select({ thumbnail: cafes.thumbnail, gallery: cafes.gallery })
+        .select({ thumbnail: cafes.thumbnail, gallery: cafes.gallery, region: cafes.region })
         .from(cafes)
         .where(eq(cafes.id, cafeId))
         .limit(1)
 
     const cafe = cafeResult[0]
     if (!cafe) {
+        return { success: false, error: "Cafe not found" }
+    }
+
+    // A moderator is scoped to their assigned regions. A cafe outside that
+    // scope is indistinguishable from a cafe that does not exist.
+    const regions = await getModeratorRegionsForCurrentUser()
+    if (!canAccessRegion(regions, cafe.region)) {
         return { success: false, error: "Cafe not found" }
     }
 
