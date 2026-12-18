@@ -4,6 +4,7 @@ export * from "./tables"
 export * from "./auth"
 export * from "./inventory"
 export * from "./discount"
+export * from "./media"
 
 // Explicit exports for social tables
 export { followRequests } from "./tables"

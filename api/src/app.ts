@@ -1,6 +1,7 @@
 import { Elysia, t } from "elysia"
 import { Client } from "pg"
 import { contractPlugin, listErrorCodes, type ContractOptions } from "./contract"
+import { mediaPlugin, type MediaOptions } from "./media"
 
 export const READINESS_TIMEOUT_MS = 2000
 
@@ -35,12 +36,18 @@ const errorCodeListSchema = t.Object({
     ),
 })
 
-export type CreateAppOptions = ContractOptions
+export type CreateAppOptions = ContractOptions & MediaOptions
 
 export function createApp(options: CreateAppOptions = {}) {
     const app = new Elysia({ systemRouter: false })
 
     app.use(contractPlugin(options))
+    app.use(
+        mediaPlugin({
+            resolveSession: options.resolveSession,
+            storage: options.storage,
+        })
+    )
 
     app.get("/healthz", () => ({ status: "ok" }))
     app.get("/readyz", async ({ set }) => {
