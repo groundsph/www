@@ -10,7 +10,7 @@ import {
     cafeCrawlReports,
     cafes,
     cafeRatingStats,
-    profiles,
+    user as userTable,
 } from "@/db/schema"
 import { auth } from "@/lib/auth"
 import { headers } from "next/headers"
@@ -217,15 +217,15 @@ export async function getPublicCafeCrawls(
     const userIds = [...new Set(results.map((c) => c.userId))]
     const authors = await db
         .select({
-            id: profiles.id,
-            username: profiles.username,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
+            id: userTable.id,
+            username: userTable.username,
+            displayName: userTable.name,
+            avatarUrl: userTable.image,
         })
-        .from(profiles)
-        .where(inArray(profiles.id, userIds))
+        .from(userTable)
+        .where(inArray(userTable.id, userIds))
 
-    const authorMap = new Map(authors.map((a) => [a.id, a]))
+    const authorMap = new Map(authors.map((a) => [a.id, { ...a, username: a.username ?? "" }]))
 
     return {
         crawls: results.map((c) => ({
@@ -271,12 +271,12 @@ export async function getCafeCrawlById(id: string): Promise<CafeCrawlDetail | nu
             likesCount: cafeCrawls.likesCount,
             createdAt: cafeCrawls.createdAt,
             updatedAt: cafeCrawls.updatedAt,
-            authorDisplayName: profiles.displayName,
-            authorUsername: profiles.username,
-            authorAvatarUrl: profiles.avatarUrl,
+            authorDisplayName: userTable.name,
+            authorUsername: userTable.username,
+            authorAvatarUrl: userTable.image,
         })
         .from(cafeCrawls)
-        .leftJoin(profiles, eq(cafeCrawls.userId, profiles.id))
+        .leftJoin(userTable, eq(cafeCrawls.userId, userTable.id))
         .where(eq(cafeCrawls.id, id))
         .limit(1)
 
@@ -430,12 +430,12 @@ export async function getCafeCrawlBySlug(slug: string): Promise<CafeCrawlDetail 
             likesCount: cafeCrawls.likesCount,
             createdAt: cafeCrawls.createdAt,
             updatedAt: cafeCrawls.updatedAt,
-            authorDisplayName: profiles.displayName,
-            authorUsername: profiles.username,
-            authorAvatarUrl: profiles.avatarUrl,
+            authorDisplayName: userTable.name,
+            authorUsername: userTable.username,
+            authorAvatarUrl: userTable.image,
         })
         .from(cafeCrawls)
-        .leftJoin(profiles, eq(cafeCrawls.userId, profiles.id))
+        .leftJoin(userTable, eq(cafeCrawls.userId, userTable.id))
         .where(eq(cafeCrawls.slug, slug))
         .limit(1)
 
@@ -877,15 +877,15 @@ export async function getSavedCafeCrawls(): Promise<CafeCrawlListItem[]> {
     const userIds = [...new Set(results.map((c) => c.userId))]
     const authors = await db
         .select({
-            id: profiles.id,
-            username: profiles.username,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
+            id: userTable.id,
+            username: userTable.username,
+            displayName: userTable.name,
+            avatarUrl: userTable.image,
         })
-        .from(profiles)
-        .where(inArray(profiles.id, userIds))
+        .from(userTable)
+        .where(inArray(userTable.id, userIds))
 
-    const authorMap = new Map(authors.map((a) => [a.id, a]))
+    const authorMap = new Map(authors.map((a) => [a.id, { ...a, username: a.username ?? "" }]))
 
     return results.map((c) => ({
         id: c.id,
@@ -948,15 +948,15 @@ export async function getUserCafeCrawls(userId?: string): Promise<CafeCrawlListI
     const userIds = [...new Set(results.map((c) => c.userId))]
     const authors = await db
         .select({
-            id: profiles.id,
-            username: profiles.username,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
+            id: userTable.id,
+            username: userTable.username,
+            displayName: userTable.name,
+            avatarUrl: userTable.image,
         })
-        .from(profiles)
-        .where(inArray(profiles.id, userIds))
+        .from(userTable)
+        .where(inArray(userTable.id, userIds))
 
-    const authorMap = new Map(authors.map((a) => [a.id, a]))
+    const authorMap = new Map(authors.map((a) => [a.id, { ...a, username: a.username ?? "" }]))
 
     return results.map((c) => ({
         id: c.id,

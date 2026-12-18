@@ -15,10 +15,10 @@ ownership rules, which the guard ticket owns.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/58
 **Tracker state:** blocked
-**Status:** ready
+**Status:** done
 
-- [ ] [test] No action in this batch references the profile table
-- [ ] [test] Crawl and collection author joins, community directory ordering, owner review joins,
+- [x] [test] No action in this batch references the profile table
+- [x] [test] Crawl and collection author joins, community directory ordering, owner review joins,
   suggestion authors, claimants and cafe contributors all return the same rows
-- [ ] [inspect] The report names each join it changed and confirms the ordering by contribution total is
+- [x] [inspect] The report names each join it changed and confirms the ordering by contribution total is
   unchanged
