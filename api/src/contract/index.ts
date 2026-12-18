@@ -20,6 +20,7 @@ export {
     contractPlugin,
     DEFAULT_ALLOWED_ORIGINS,
     DEFAULT_MAX_BODY_BYTES,
+    getRequestServerTime,
     parseAllowedOrigins,
     type ContractOptions,
 } from "./plugin"

@@ -13,18 +13,23 @@ ENV NODE_ENV=production
 ENV PORT=3001
 
 COPY --from=deps /app/api/node_modules ./api/node_modules
+# Root files (db, lib, utils) resolve the API's own dependencies only.
+RUN ln -s /app/api/node_modules /app/node_modules
 COPY api/package.json api/bun.lock api/tsconfig.json api/bunfig.toml ./api/
 COPY api/src ./api/src
-# The shared db/schema files import drizzle-orm; expose the API's installed
-# dependency tree to them without copying the website's node_modules.
-RUN ln -s /app/api/node_modules /app/node_modules
+COPY tsconfig.json ./tsconfig.json
 
 COPY db/index.ts ./db/index.ts
 COPY db/schema ./db/schema
+COPY lib/auth-config.ts ./lib/auth-config.ts
+COPY utils/storage/types.ts ./utils/storage/types.ts
+COPY utils/storage/helpers.ts ./utils/storage/helpers.ts
+COPY utils/storage/factory.ts ./utils/storage/factory.ts
+COPY utils/storage/providers/cloudflare-r2.ts ./utils/storage/providers/cloudflare-r2.ts
 COPY drizzle/migrations ./drizzle/migrations
 COPY drizzle.config.ts ./drizzle.config.ts
 
-RUN chmod -R a+rX /app/api /app/db /app/drizzle /app/drizzle.config.ts
+RUN chmod -R a+rX /app/api /app/db /app/drizzle /app/drizzle.config.ts /app/lib /app/utils
 USER bun
 EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \

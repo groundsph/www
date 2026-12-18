@@ -4,6 +4,7 @@
     "lib": ["ESNext"],
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "baseUrl": "..",
     "types": ["bun-types"],
     "strict": true,
     "noEmit": true,
@@ -11,8 +12,9 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
     "paths": {
-      "drizzle-orm": ["./node_modules/drizzle-orm"],
-      "drizzle-orm/*": ["./node_modules/drizzle-orm/*"]
+      "@/*": ["*"],
+      "drizzle-orm": ["./api/node_modules/drizzle-orm"],
+      "drizzle-orm/*": ["./api/node_modules/drizzle-orm/*"]
     },
     "esModuleInterop": true,
     "allowJs": true,
