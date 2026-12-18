@@ -15,12 +15,12 @@ behaves differently from production. Misses the API's own logic.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/48
 **Tracker state:** in_progress
-**Status:** in_progress
+**Status:** done
 
-- [ ] [test] A test asserts the rehearsal database and production hold the same set of triggers and
+- [x] [test] A test asserts the rehearsal database and production hold the same set of triggers and
   functions, and fails when they differ
-- [ ] [test] A logical backup of production restores into the rehearsal database with row counts matching
-- [ ] [inspect] The rehearsal database is a restore of production, not the empty scratch database, and the
+- [x] [test] A logical backup of production restores into the rehearsal database with row counts matching
+- [x] [inspect] The rehearsal database is a restore of production, not the empty scratch database, and the
   report names the backup it was restored from
-- [ ] [inspect] The rehearsal database carries the migration history table, so a migration replay cannot
+- [x] [inspect] The rehearsal database carries the migration history table, so a migration replay cannot
   destroy it
