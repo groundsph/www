@@ -1,18 +1,26 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { randomUUID } from "node:crypto"
 import { Client } from "pg"
+import { localDatabaseUrl } from "../../__tests__/support"
 
 process.env.BETTER_AUTH_SECRET ??= "test-secret-at-least-32-characters-long"
 process.env.BETTER_AUTH_URL ??= "https://localhost:3000"
 
-const databaseUrl = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL ?? null
-
 async function reachable(url: string | null): Promise<string | null> {
     if (!url) return null
-    const client = new Client({ connectionString: url, connectionTimeoutMillis: 1000 })
+    try {
+        const database = new URL(url).pathname.replace(/^\//, "")
+        // Never run fixtures against the live production database.
+        if (database === "groundsph") return null
+    } catch {
+        return null
+    }
+    const client = new Client({ connectionString: url, connectionTimeoutMillis: 2000 })
     try {
         await client.connect()
-        await client.query("SELECT 1 FROM profiles LIMIT 1")
+        await client.query(
+            'SELECT role, profile_completed, is_private, moderator_regions, username FROM "user" LIMIT 0',
+        )
         return url
     } catch {
         return null
@@ -21,7 +29,7 @@ async function reachable(url: string | null): Promise<string | null> {
     }
 }
 
-const liveDatabaseUrl = await reachable(databaseUrl)
+const liveDatabaseUrl = await reachable(localDatabaseUrl())
 const { createApp } = await import("../../app")
 
 const userId = randomUUID()
@@ -54,9 +62,19 @@ describe("profile read from the database", () => {
             const url = liveDatabaseUrl!
             await withClient(url, async (client) => {
                 await client.query(
-                    `INSERT INTO profiles (id, username, display_name, role, is_private, profile_completed, moderator_regions)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-                    [userId, `guard_${userId.slice(-12)}`, "Guard Test", "user", false, false, ["Metro Manila"]],
+                    `INSERT INTO "user"
+                        (id, name, email, username, role, is_private, profile_completed, moderator_regions)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+                    [
+                        userId,
+                        "Guard Test",
+                        `${userId}@example.com`,
+                        `guard_${userId.replace(/-/g, "").slice(-12)}`,
+                        "user",
+                        false,
+                        false,
+                        ["Metro Manila"],
+                    ],
                 )
             })
 
@@ -103,7 +121,7 @@ describe("profile read from the database", () => {
 
                 await withClient(url, async (client) => {
                     await client.query(
-                        `UPDATE profiles
+                        `UPDATE "user"
                             SET role = $2, is_private = $3, profile_completed = $4, moderator_regions = $5
                           WHERE id = $1`,
                         [userId, "moderator", true, true, ["Metro Manila"]],
@@ -125,7 +143,7 @@ describe("profile read from the database", () => {
                 expect(staffAfter.status).toBe(404)
             } finally {
                 await withClient(url, async (client) => {
-                    await client.query("DELETE FROM profiles WHERE id = $1", [userId])
+                    await client.query('DELETE FROM "user" WHERE id = $1', [userId])
                 })
             }
         },
