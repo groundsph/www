@@ -15,11 +15,11 @@ own delivery behaviour.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/71
 **Tracker state:** in_progress
-**Status:** done
+**Status:** in_progress
 
-- [x] [test] A notification with a wrong verification token is refused
-- [x] [test] The token comparison is constant-time
-- [x] [test] A replayed notification is refused and does not award a badge twice
-- [x] [test] A genuine notification records the payment, updates supporter status and awards badges
-- [x] [test] The endpoint is not reachable by a browser session
-- [x] [inspect] The report names how replay protection is stored
+- [ ] [test] A notification with a wrong verification token is refused
+- [ ] [test] The token comparison is constant-time
+- [ ] [test] A replayed notification is refused and does not award a badge twice
+- [ ] [test] A genuine notification records the payment, updates supporter status and awards badges
+- [ ] [test] The endpoint is not reachable by a browser session
+- [ ] [inspect] The report names how replay protection is stored

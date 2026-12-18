@@ -167,13 +167,9 @@ describe.skipIf(!live)("POST /v1/inbound/webhooks/kofi", () => {
         fixture.sessionIds = []
 
         await client.query(
-            `INSERT INTO "user" (id, name, email, email_verified, created_at, updated_at)
-             VALUES ($1, $2, $3, true, now(), now())`,
-            [id, "Test Supporter", email],
-        )
-        await client.query(
-            "INSERT INTO profiles (id, username, display_name) VALUES ($1, $2, $3)",
-            [id, username, "Test Supporter"],
+            `INSERT INTO "user" (id, name, email, email_verified, username, created_at, updated_at)
+             VALUES ($1, $2, $3, true, $4, now(), now())`,
+            [id, "Test Supporter", email, username],
         )
     })
 
@@ -193,7 +189,6 @@ describe.skipIf(!live)("POST /v1/inbound/webhooks/kofi", () => {
             fixture.userId,
         ])
         await client.query("DELETE FROM user_badges WHERE user_id = $1", [fixture.userId])
-        await client.query("DELETE FROM profiles WHERE id = $1", [fixture.userId])
         await client.query('DELETE FROM "user" WHERE id = $1', [fixture.userId])
     })
 
@@ -223,14 +218,14 @@ describe.skipIf(!live)("POST /v1/inbound/webhooks/kofi", () => {
         )
         expect(subscriptionRows.rowCount).toBe(0)
 
-        const profileRows = await client.query(
+        const userRows = await client.query(
             `SELECT is_supporter, support_since, supporter_expires_at
-             FROM profiles WHERE id = $1`,
+             FROM "user" WHERE id = $1`,
             [fixture.userId],
         )
-        expect(profileRows.rows[0].is_supporter).toBe(false)
-        expect(profileRows.rows[0].support_since).toBeNull()
-        expect(profileRows.rows[0].supporter_expires_at).toBeNull()
+        expect(userRows.rows[0].is_supporter).toBe(false)
+        expect(userRows.rows[0].support_since).toBeNull()
+        expect(userRows.rows[0].supporter_expires_at).toBeNull()
 
         const badgeRows = await client.query(
             "SELECT id FROM user_badges WHERE user_id = $1",
@@ -279,16 +274,16 @@ describe.skipIf(!live)("POST /v1/inbound/webhooks/kofi", () => {
         })
         expect(Number(subscriptionRows.rows[0].amount)).toBeCloseTo(10, 4)
 
-        const profileRows = await client.query(
+        const userRows = await client.query(
             `SELECT is_supporter, support_since, supporter_expires_at
-             FROM profiles WHERE id = $1`,
+             FROM "user" WHERE id = $1`,
             [fixture.userId],
         )
-        const profile = profileRows.rows[0]
-        expect(profile.is_supporter).toBe(true)
-        expect(profile.support_since).not.toBeNull()
-        expect(profile.supporter_expires_at).not.toBeNull()
-        const days = (new Date(profile.supporter_expires_at).getTime() - Date.now()) / 86_400_000
+        const userRow = userRows.rows[0]
+        expect(userRow.is_supporter).toBe(true)
+        expect(userRow.support_since).not.toBeNull()
+        expect(userRow.supporter_expires_at).not.toBeNull()
+        const days = (new Date(userRow.supporter_expires_at).getTime() - Date.now()) / 86_400_000
         expect(days).toBeGreaterThan(29)
         expect(days).toBeLessThan(31)
 
@@ -310,11 +305,11 @@ describe.skipIf(!live)("POST /v1/inbound/webhooks/kofi", () => {
         const firstBody = (await first.json()) as Record<string, unknown>
         expect(firstBody.badgeAwarded).toBe(true)
 
-        const profileAfterFirst = await client.query(
-            "SELECT supporter_expires_at FROM profiles WHERE id = $1",
+        const userAfterFirst = await client.query(
+            'SELECT supporter_expires_at FROM "user" WHERE id = $1',
             [fixture.userId],
         )
-        const expiryAfterFirst = profileAfterFirst.rows[0].supporter_expires_at
+        const expiryAfterFirst = userAfterFirst.rows[0].supporter_expires_at
 
         const replay = await app.handle(formRequest(data))
         const replayBody = (await replay.json()) as Record<string, unknown>
@@ -332,11 +327,11 @@ describe.skipIf(!live)("POST /v1/inbound/webhooks/kofi", () => {
         )
         expect(badges.rowCount).toBe(1)
 
-        const profileAfterReplay = await client.query(
-            "SELECT supporter_expires_at FROM profiles WHERE id = $1",
+        const userAfterReplay = await client.query(
+            'SELECT supporter_expires_at FROM "user" WHERE id = $1',
             [fixture.userId],
         )
-        expect(profileAfterReplay.rows[0].supporter_expires_at).toEqual(expiryAfterFirst)
+        expect(userAfterReplay.rows[0].supporter_expires_at).toEqual(expiryAfterFirst)
     })
 
     test("a browser session cannot reach the endpoint without the verification token", async () => {

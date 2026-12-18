@@ -3,7 +3,6 @@ import { eq } from "drizzle-orm"
 import { Elysia, t } from "elysia"
 import {
     badgeDefinitions,
-    profiles,
     supporterSubscriptions,
     user,
     userBadges,
@@ -233,23 +232,23 @@ export async function processKofiPayment(
         let badgeAwarded = false
 
         if (userId && qualifiesForSupporterStatus(payload)) {
-            const currentProfiles = await tx
+            const currentUsers = await tx
                 .select({
-                    isSupporter: profiles.isSupporter,
-                    supportSince: profiles.supportSince,
-                    supporterExpiresAt: profiles.supporterExpiresAt,
+                    isSupporter: user.isSupporter,
+                    supportSince: user.supportSince,
+                    supporterExpiresAt: user.supporterExpiresAt,
                 })
-                .from(profiles)
-                .where(eq(profiles.id, userId))
+                .from(user)
+                .where(eq(user.id, userId))
                 .limit(1)
-            const currentProfile = currentProfiles[0]
+            const currentUser = currentUsers[0]
 
-            if (currentProfile) {
+            if (currentUser) {
                 const expiryDate = calculateSupporterExpiry(payload, now)
-                const currentExpiry = currentProfile.supporterExpiresAt
+                const currentExpiry = currentUser.supporterExpiresAt
 
                 let newExpiry: Date | null = expiryDate
-                if (currentExpiry === null && currentProfile.isSupporter) {
+                if (currentExpiry === null && currentUser.isSupporter) {
                     newExpiry = null
                 } else if (expiryDate && currentExpiry && expiryDate > currentExpiry) {
                     newExpiry = expiryDate
@@ -265,14 +264,14 @@ export async function processKofiPayment(
                     isSupporter: true,
                     supporterExpiresAt: newExpiry,
                 }
-                if (!currentProfile.isSupporter) {
+                if (!currentUser.isSupporter) {
                     updateData.supportSince = now
                 }
 
                 await tx
-                    .update(profiles)
+                    .update(user)
                     .set(updateData)
-                    .where(eq(profiles.id, userId))
+                    .where(eq(user.id, userId))
                 supporterUpdated = true
 
                 const badgeRows = await tx
