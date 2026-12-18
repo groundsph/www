@@ -1,5 +1,6 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
+  check,
   pgTable,
   text,
   timestamp,
@@ -10,29 +11,38 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-export const user = pgTable("user", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").default(false).notNull(),
-  image: text("image"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at")
-    .defaultNow()
-    .$onUpdate(() => /* @__PURE__ */ new Date())
-    .notNull(),
-  role: text("role"),
-  banned: boolean("banned").default(false),
-  banReason: text("ban_reason"),
-  banExpires: timestamp("ban_expires"),
-  isAnonymous: boolean("is_anonymous").default(false),
-  phoneNumber: text("phone_number").unique(),
-  phoneNumberVerified: boolean("phone_number_verified"),
-  userMetadata: jsonb("user_metadata"),
-  appMetadata: jsonb("app_metadata"),
-  invitedAt: timestamp("invited_at"),
-  lastSignInAt: timestamp("last_sign_in_at"),
-});
+export const user = pgTable(
+  "user",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    email: text("email").notNull().unique(),
+    emailVerified: boolean("email_verified").default(false).notNull(),
+    image: text("image"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+    role: text("role").notNull().default("user"),
+    banned: boolean("banned").default(false),
+    banReason: text("ban_reason"),
+    banExpires: timestamp("ban_expires"),
+    isAnonymous: boolean("is_anonymous").default(false),
+    phoneNumber: text("phone_number").unique(),
+    phoneNumberVerified: boolean("phone_number_verified"),
+    userMetadata: jsonb("user_metadata"),
+    appMetadata: jsonb("app_metadata"),
+    invitedAt: timestamp("invited_at"),
+    lastSignInAt: timestamp("last_sign_in_at"),
+  },
+  (table) => [
+    check(
+      "user_role_check",
+      sql`${table.role} IN ('user', 'writer', 'moderator', 'admin')`
+    ),
+  ]
+);
 
 export const session = pgTable(
   "session",

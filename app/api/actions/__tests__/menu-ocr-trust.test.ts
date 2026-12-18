@@ -82,6 +82,7 @@ mock.module("@/db", () => ({
         update: () => ({
             set: () => ({ where: () => Promise.resolve(undefined) }),
         }),
+        execute: () => Promise.resolve(undefined),
     },
 }))
 

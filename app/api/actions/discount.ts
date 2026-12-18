@@ -782,16 +782,8 @@ export async function redeemVoucher(
       })
       .where(eq(discountVouchers.id, voucher.id))
 
-    // Update campaign redemption count
-    await db
-      .update(discountCampaigns)
-      .set({
-        currentRedemptions: sql`${discountCampaigns.currentRedemptions} + 1`,
-        updatedAt: new Date(),
-      })
-      .where(eq(discountCampaigns.id, campaign.id))
-
-    // Create redemption log
+    // Create redemption log; the database trigger recomputes
+    // discount_campaigns.current_redemptions from these immutable logs.
     await db.insert(voucherRedemptionLogs).values({
       voucherId: voucher.id,
       campaignId: campaign.id,
