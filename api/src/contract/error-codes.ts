@@ -40,6 +40,11 @@ export const ERROR_CODE_DEFINITIONS = {
         retryable: false,
         message: "Request validation failed.",
     },
+    app_version_unsupported: {
+        status: 426,
+        retryable: false,
+        message: "This app version is no longer supported. Please update to continue.",
+    },
     rate_limited: {
         status: 429,
         retryable: true,
