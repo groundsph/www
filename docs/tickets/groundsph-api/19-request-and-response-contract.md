@@ -16,18 +16,18 @@ message. Misses behaviour that only appears under real data.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/52
 **Tracker state:** in_progress
-**Status:** in_progress
+**Status:** done
 
-- [ ] [test] Every error response — validation, not-found, forbidden, unauthenticated, rate-limited,
+- [x] [test] Every error response — validation, not-found, forbidden, unauthenticated, rate-limited,
   payload-too-large and unhandled — carries the same envelope with a code, a message, details, a
   retryable flag, a request identifier and a server timestamp
-- [ ] [test] An unhandled error in production returns the envelope and contains no internal message or
+- [x] [test] An unhandled error in production returns the envelope and contains no internal message or
   stack
-- [ ] [test] A response that violates its declared schema is reported as a server fault, not as a client
+- [x] [test] A response that violates its declared schema is reported as a server fault, not as a client
   validation error
-- [ ] [test] The published code list is served and every code a route can emit appears in it
-- [ ] [inspect] The framework's default cross-origin behaviour reflects only the allow-listed origins,
+- [x] [test] The published code list is served and every code a route can emit appears in it
+- [x] [inspect] The framework's default cross-origin behaviour reflects only the allow-listed origins,
   and the report names the response headers it inspected
-- [ ] [inspect] The framework's path-parameter regression is disabled and a smoke test covers a numeric
+- [x] [inspect] The framework's path-parameter regression is disabled and a smoke test covers a numeric
   path parameter
-- [ ] [inspect] The process shuts down gracefully on a termination signal, draining in-flight requests
+- [x] [inspect] The process shuts down gracefully on a termination signal, draining in-flight requests
