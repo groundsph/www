@@ -14,8 +14,8 @@ suite does not assert.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/50
 **Tracker state:** in_progress
-**Status:** in_progress
+**Status:** done
 
-- [ ] [test] A pull request runs the API suite and reports a failure when a test fails
-- [ ] [test] A push to the production branch runs the same suite
-- [ ] [inspect] The workflow does not deploy, and the report names the workflow file it inspected
+- [x] [test] A pull request runs the API suite and reports a failure when a test fails
+- [x] [test] A push to the production branch runs the same suite
+- [x] [inspect] The workflow does not deploy, and the report names the workflow file it inspected
