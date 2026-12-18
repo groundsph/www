@@ -35,6 +35,7 @@ import { parseCafeImagesPatch } from "@/utils/validation/cafe-images"
 import { recalculatePriceLevel } from "./price-level"
 import { isOwnerEditableField } from "@/utils/owner/owner-editable-fields"
 import { isCafeOwner } from "@/utils/owner/cafe-ownership"
+import { deleteCafeImagesRemovedByPatch } from "@/utils/storage/deletion"
 
 // ============================================
 // Permission Checks
@@ -432,16 +433,16 @@ export async function updateCafeAsOwner(
  */
 export async function deleteCafeImageAsOwner(
     cafeId: string,
-    imageUrl: string
+    imageIdentifier: string
 ): Promise<OwnerActionResult> {
     const isOwner = await isOwnerOfCafe(cafeId)
     if (!isOwner) {
         return { success: false, error: 'Not authorized to manage this cafe' }
     }
 
-    // Import and call the storage delete function
+    // The storage boundary binds the identifier to this cafe's row.
     const { deleteSingleCafeImageAction } = await import('@/utils/storage/actions')
-    return deleteSingleCafeImageAction(imageUrl)
+    return deleteSingleCafeImageAction(cafeId, imageIdentifier)
 }
 
 /**
@@ -460,6 +461,13 @@ export async function updateCafeImagesAsOwner(
     if (!parsed.ok) return { success: false, error: parsed.error }
 
     try {
+        const previousResult = await db
+            .select({ thumbnail: cafes.thumbnail, gallery: cafes.gallery })
+            .from(cafes)
+            .where(eq(cafes.id, cafeId))
+            .limit(1)
+        const previous = previousResult[0] ?? { thumbnail: null, gallery: null }
+
         await db
             .update(cafes)
             .set({
@@ -468,6 +476,18 @@ export async function updateCafeImagesAsOwner(
                 updatedAt: new Date(),
             })
             .where(eq(cafes.id, cafeId))
+
+        const deletion = await deleteCafeImagesRemovedByPatch(previous, {
+            thumbnail: parsed.value.thumbnail !== undefined
+                ? parsed.value.thumbnail
+                : previous.thumbnail,
+            gallery: parsed.value.gallery !== undefined
+                ? parsed.value.gallery
+                : (previous.gallery ?? []),
+        })
+        if (!deletion.success) {
+            console.warn("Cafe images removed from the row but not storage:", deletion.error)
+        }
 
         revalidatePath("/owner/cafes/[slug]/edit", "page")
         revalidatePath("/cafes/[slug]", "page")

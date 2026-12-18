@@ -34,7 +34,6 @@ import {
     deleteCafe,
     upsertCafeStory,
     deleteCafeStory,
-    adminDeleteCafeImage,
     updateCafeImages,
     searchUsersForOwner,
     getOwnerProfiles,
@@ -89,7 +88,9 @@ export default function CafeEditor({
         cafeId: cafe.id,
         initial: { thumbnail: cafe.thumbnail, gallery: cafe.gallery || [] },
         save: (patch) => updateCafeImages(cafe.id, patch),
-        removeFile: (url) => adminDeleteCafeImage(url, cafe.id),
+        // The save action deletes images the patch removed, resolving keys
+        // from the stored cafe row.
+        removeFile: async () => ({ success: true }),
     })
 
     const initialCafeRef = useRef(cafe)
