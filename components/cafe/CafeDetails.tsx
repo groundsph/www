@@ -1,6 +1,7 @@
 "use client"
 
 import { allergenLabels } from "@/utils/allergens"
+import { sortMenuPreviewItems } from "@/utils/menu-preview"
 import { useHaptics } from "@/hooks/useHaptics"
 import Link from "next/link"
 import { CafeWithRatings } from "@/utils/types/extra"
@@ -487,35 +488,13 @@ export default function CafeDetails({
                                             Compare
                                         </button>
                                     </div>
-                                    {menuItems
-                                        .filter(
+                                    {sortMenuPreviewItems(
+                                        menuItems.filter(
                                             (item) =>
                                                 item.is_available &&
                                                 item.category !== "Add-ons",
-                                        )
-                                        .sort((a, b) => {
-                                            const aIsSpecialty = a.category
-                                                .toLowerCase()
-                                                .includes("special")
-                                            const bIsSpecialty = b.category
-                                                .toLowerCase()
-                                                .includes("special")
-                                            if (aIsSpecialty && !bIsSpecialty)
-                                                return -1
-                                            if (!aIsSpecialty && bIsSpecialty)
-                                                return 1
-                                            if (
-                                                a.is_signature &&
-                                                !b.is_signature
-                                            )
-                                                return -1
-                                            if (
-                                                !a.is_signature &&
-                                                b.is_signature
-                                            )
-                                                return 1
-                                            return 0
-                                        })
+                                        ),
+                                    )
                                         .slice(0, 5)
                                         .map((item) => {
                                             const isInComparison = isItemInComparison(item.id)
@@ -533,6 +512,11 @@ export default function CafeDetails({
                                                         {item.is_signature && (
                                                             <span className='px-1.5 py-0.5 text-xs bg-amber-100 text-amber-700 rounded'>
                                                                 ★
+                                                            </span>
+                                                        )}
+                                                        {item.is_showcased && (
+                                                            <span className='px-1.5 py-0.5 text-xs bg-primary text-white rounded'>
+                                                                Featured
                                                             </span>
                                                         )}
                                                     </div>
@@ -986,30 +970,14 @@ export default function CafeDetails({
                                 </div>
                             </div>
                             <div className='space-y-3 bg-tertiary/30 p-4 rounded-xl'>
-                                {/* Sort items: specialties first, then by signature status */}
-                                {menuItems
-                                    .filter(
+                                {/* Sort items: showcased first, then specialties, then signatures */}
+                                {sortMenuPreviewItems(
+                                    menuItems.filter(
                                         (item) =>
                                             item.is_available &&
                                             item.category !== "Add-ons",
-                                    )
-                                    .sort((a, b) => {
-                                        const aIsSpecialty = a.category
-                                            .toLowerCase()
-                                            .includes("special")
-                                        const bIsSpecialty = b.category
-                                            .toLowerCase()
-                                            .includes("special")
-                                        if (aIsSpecialty && !bIsSpecialty)
-                                            return -1
-                                        if (!aIsSpecialty && bIsSpecialty)
-                                            return 1
-                                        if (a.is_signature && !b.is_signature)
-                                            return -1
-                                        if (!a.is_signature && b.is_signature)
-                                            return 1
-                                        return 0
-                                    })
+                                    ),
+                                )
                                     .slice(0, 5)
                                     .map((item) => {
                                         const isInComparison = isItemInComparison(item.id)
@@ -1027,6 +995,11 @@ export default function CafeDetails({
                                                     {item.is_signature && (
                                                         <span className='px-1.5 py-0.5 text-xs bg-amber-100 text-amber-700 rounded'>
                                                             ★
+                                                        </span>
+                                                    )}
+                                                    {item.is_showcased && (
+                                                        <span className='px-1.5 py-0.5 text-xs bg-primary text-white rounded'>
+                                                            Featured
                                                         </span>
                                                     )}
                                                 </div>

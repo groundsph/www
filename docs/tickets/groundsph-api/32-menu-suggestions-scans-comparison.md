@@ -19,6 +19,8 @@ model's accuracy.
 **Status:** ready
 
 - [ ] [test] A suggestion whose target item belongs to a different cafe is refused
+- [ ] [test] Allergens carried by a suggestion land on the approved item through the single
+  suggestion mapper (both single-item and batch approval)
 - [ ] [test] A scan started by anyone other than the cafe's owner or a staff member produces one batch
   of suggestions rather than writing to the menu
 - [ ] [test] A scan by the cafe's owner or a staff member writes to the menu directly and records the

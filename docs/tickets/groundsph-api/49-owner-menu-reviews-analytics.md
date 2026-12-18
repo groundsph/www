@@ -19,6 +19,8 @@ attributed to the wrong cafe. Misses the menu suggestion queue, which belongs to
 
 - [ ] [test] An owner adds, edits and removes menu items on their own cafe and is refused another's
 - [ ] [test] An owner's direct menu write records its provenance as community-submitted
+- [ ] [test] An owner writes allergens (known tokens only) on a menu item and showcases exactly one
+  item — showcasing a second clears the first
 - [ ] [test] An owner responds to a review on their own cafe, removes their response, and pins and
   unpins one
 - [ ] [test] An owner cannot respond to or pin a review on a cafe they do not own

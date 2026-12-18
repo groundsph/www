@@ -27,6 +27,8 @@ export interface RankableMenuItem {
     name: string
     price: number
     isSignature?: boolean | null
+    /** Owner-picked showcase item — preferred above signatures in a roll. */
+    isShowcased?: boolean | null
     isAvailable?: boolean | null
     isFood?: boolean | null
     isHot?: boolean | null
@@ -186,8 +188,9 @@ export function rankMenuItemsForWeather<T extends RankableMenuItem>(
  * re-rolling a cafe can land somewhere new.
  *
  * 1. Candidate pool — available items when any exist, otherwise the full list.
- * 2. Preference — signature items if the cafe has any; otherwise drinks
- *    (non-food); otherwise whatever is left, so a bakery still answers.
+ * 2. Preference — the owner's showcased item(s) if any; otherwise signature
+ *    items; otherwise drinks (non-food); otherwise whatever is left, so a
+ *    bakery still answers.
  * 3. Weather — each pooled item's weight is its weather score, so a signature
  *    that fits the day is drawn more often than one that fights it, without
  *    ever being ruled out. The top-scored item is only ~8× as likely as the
@@ -206,10 +209,17 @@ export function rollMenuPick<T extends RankableMenuItem>(
     const available = items.filter((item) => item.isAvailable !== false)
     const source = available.length > 0 ? available : items
 
+    const showcased = source.filter((item) => item.isShowcased)
     const signatures = source.filter((item) => item.isSignature)
     const drinks = source.filter((item) => !item.isFood)
     const pool =
-        signatures.length > 0 ? signatures : drinks.length > 0 ? drinks : source
+        showcased.length > 0
+            ? showcased
+            : signatures.length > 0
+              ? signatures
+              : drinks.length > 0
+                ? drinks
+                : source
 
     const weighted = pool
         .map((item) => ({

@@ -190,6 +190,10 @@ export const cafeMenuItems = pgTable("cafe_menu_items", {
     imageUrl: text("image_url"),
     isAvailable: boolean("is_available").default(true),
     isSignature: boolean("is_signature").default(false),
+    // Owner-picked showcase item: leads the cafe page preview and weights the
+    // Surprise Me roll above signatures (setMenuShowcase semantics live in the
+    // menu actions — only one item per cafe should carry this).
+    isShowcased: boolean("is_showcased").default(false),
     isFood: boolean("is_food").default(false),
     isHot: boolean("is_hot").default(false),
     isCold: boolean("is_cold").default(false),

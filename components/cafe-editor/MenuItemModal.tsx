@@ -42,6 +42,7 @@ const DEFAULT_FORM: MenuItemForm = {
     description: "",
     price: 0,
     is_signature: false,
+    is_showcased: false,
     is_available: true,
     is_food: false,
     is_hot: false,
@@ -90,6 +91,7 @@ export default function MenuItemModal({
                     price: editingItem.price,
                     image_url: editingItem.image_url || undefined,
                     is_signature: editingItem.is_signature,
+                    is_showcased: editingItem.is_showcased ?? false,
                     is_available: editingItem.is_available,
                     is_food: editingItem.is_food,
                     is_hot: editingItem.is_hot,
@@ -447,7 +449,24 @@ export default function MenuItemModal({
                                 />
                                 <span className='text-sm'>Available</span>
                             </label>
+                            <label className='flex items-center gap-2 cursor-pointer'>
+                                <input
+                                    type='checkbox'
+                                    checked={form.is_showcased || false}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            is_showcased: e.target.checked,
+                                        })
+                                    }
+                                    className={`rounded border-text/20 ${colors.text}`}
+                                />
+                                <span className='text-sm'>Showcase</span>
+                            </label>
                         </div>
+                        <p className='text-xs text-text/50 -mt-2'>
+                            Showcase leads the cafe page menu preview and the Surprise Me recommendation.
+                        </p>
 
                         {/* Type Toggles */}
                         <div>

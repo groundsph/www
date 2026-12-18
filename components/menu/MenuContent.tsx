@@ -37,6 +37,7 @@ interface MenuItem {
     category: string
     imageUrl: string | null
     isSignature: boolean | null
+    isShowcased?: boolean | null
     isAvailable: boolean | null
     isFood: boolean | null
     isHot: boolean | null
@@ -323,6 +324,11 @@ export default function MenuContent({
                 {item.calories && (
                     <span className="inline-flex items-center px-1.5 py-0.5 bg-gray-100 text-gray-600 text-[10px] font-medium rounded">
                         {item.calories} cal
+                    </span>
+                )}
+                {item.isShowcased && (
+                    <span className="inline-flex items-center px-1.5 py-0.5 bg-primary text-white text-[10px] font-semibold rounded">
+                        Featured
                     </span>
                 )}
                 {item.allergens && item.allergens.length > 0 && (

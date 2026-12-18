@@ -263,3 +263,36 @@ describe("rollMenuPick", () => {
         expect(pick?.reason).toContain("35°C")
     })
 })
+
+describe("rollMenuPick — owner showcase", () => {
+    const hotDay = weather({ tempC: 35, feelsLikeC: 38, humidity: 55 })
+    const showcaseItem = (name: string, overrides: Record<string, unknown> = {}) =>
+        ({ ...item({ name }), isShowcased: true, ...overrides }) as never
+
+    it("prefers the manually showcased item over signatures and drinks", () => {
+        const items = [
+            item({ name: "Spanish Latte", isCold: true, isSignature: true }),
+            showcaseItem("New Ube Latte", { category: "Specialty Drinks" }),
+            item({ name: "Barako", isHot: true }),
+        ]
+        expect(rollMenuPick(items, hotDay, () => 0)?.item.name).toBe("New Ube Latte")
+        expect(rollMenuPick(items, hotDay, () => 0.999)?.item.name).toBe("New Ube Latte")
+    })
+
+    it("still weights the weather when several items are showcased", () => {
+        const items = [
+            showcaseItem("Hot Showcase", { isHot: true }),
+            showcaseItem("Cold Showcase", { isCold: true }),
+        ]
+        expect(rollMenuPick(items, hotDay, () => 0.2)?.item.name).toBe("Cold Showcase")
+        expect(rollMenuPick(items, hotDay, () => 0.95)?.item.name).toBe("Hot Showcase")
+    })
+
+    it("falls back to signatures when no item is showcased", () => {
+        const items = [
+            item({ name: "Americano", isCold: true }),
+            item({ name: "Signature Mocha", isCold: true, isSignature: true }),
+        ]
+        expect(rollMenuPick(items, hotDay, () => 0.999)?.item.name).toBe("Signature Mocha")
+    })
+})

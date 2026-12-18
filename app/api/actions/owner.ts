@@ -13,7 +13,7 @@ import {
     ownerReviewResponses,
     ownerVerificationRequests,
 } from "@/db/schema"
-import { eq, and, desc, inArray, sql } from "drizzle-orm"
+import { eq, and, desc, inArray, sql, ne } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import {
     OwnedCafe,
@@ -920,6 +920,7 @@ export async function getCafeMenuItems(cafeId: string): Promise<CafeMenuItem[]> 
         image_url: item.imageUrl,
         is_available: item.isAvailable ?? true,
         is_signature: item.isSignature ?? false,
+        is_showcased: item.isShowcased ?? false,
         is_food: item.isFood ?? false,
         is_hot: item.isHot ?? false,
         is_cold: item.isCold ?? false,
@@ -974,6 +975,13 @@ export async function addMenuItem(
     const sortOrder = countResult[0]?.count || 0
 
     try {
+        if (item.is_showcased) {
+            await db
+                .update(cafeMenuItems)
+                .set({ isShowcased: false })
+                .where(and(eq(cafeMenuItems.cafeId, cafeId), eq(cafeMenuItems.isShowcased, true)))
+        }
+
         const [newItem] = await db.insert(cafeMenuItems).values({
             cafeId,
             category: item.category,
@@ -982,6 +990,7 @@ export async function addMenuItem(
             price: item.price,
             imageUrl: item.image_url || null,
             isSignature: item.is_signature || false,
+            isShowcased: item.is_showcased || false,
             isAvailable: item.is_available ?? true,
             isFood: item.is_food || false,
             isHot: item.is_hot || false,
@@ -1012,6 +1021,7 @@ export async function addMenuItem(
                 image_url: newItem.imageUrl,
                 is_available: newItem.isAvailable ?? true,
                 is_signature: newItem.isSignature ?? false,
+                is_showcased: newItem.isShowcased ?? false,
                 is_food: newItem.isFood ?? false,
                 is_hot: newItem.isHot ?? false,
                 is_cold: newItem.isCold ?? false,
@@ -1083,6 +1093,7 @@ export async function updateMenuItem(
     if (updates.price !== undefined) drizzleUpdates.price = updates.price
     if (updates.image_url !== undefined) drizzleUpdates.imageUrl = updates.image_url
     if (updates.is_signature !== undefined) drizzleUpdates.isSignature = updates.is_signature
+    if (updates.is_showcased !== undefined) drizzleUpdates.isShowcased = updates.is_showcased
     if (updates.is_available !== undefined) drizzleUpdates.isAvailable = updates.is_available
     if (updates.is_food !== undefined) drizzleUpdates.isFood = updates.is_food
     if (updates.is_hot !== undefined) drizzleUpdates.isHot = updates.is_hot
@@ -1094,6 +1105,19 @@ export async function updateMenuItem(
     if (updates.size_options !== undefined) drizzleUpdates.sizeOptions = updates.size_options
 
     try {
+        if (updates.is_showcased === true) {
+            await db
+                .update(cafeMenuItems)
+                .set({ isShowcased: false })
+                .where(
+                    and(
+                        eq(cafeMenuItems.cafeId, item.cafeId),
+                        eq(cafeMenuItems.isShowcased, true),
+                        ne(cafeMenuItems.id, itemId)
+                    )
+                )
+        }
+
         await db.update(cafeMenuItems)
             .set(drizzleUpdates)
             .where(eq(cafeMenuItems.id, itemId))

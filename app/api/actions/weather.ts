@@ -171,6 +171,7 @@ export async function getCafeMenuItems(cafeId: string): Promise<RankableMenuItem
                 name: cafeMenuItems.name,
                 price: cafeMenuItems.price,
                 isSignature: cafeMenuItems.isSignature,
+                isShowcased: cafeMenuItems.isShowcased,
                 isAvailable: cafeMenuItems.isAvailable,
                 isFood: cafeMenuItems.isFood,
                 isHot: cafeMenuItems.isHot,

@@ -19,9 +19,10 @@ the review-writing rules, which belong to the reviews ticket.
 
 - [ ] [test] A visitor reads a cafe's menu, its reviews, its story, its contributions and its visit
   statistics
-- [ ] [test] The menu response carries signature, availability, hot/cold and food flags, and the cafe
-  response carries payment methods and amenity flags, so the Surprise Me roll can be reproduced from
-  the API
+- [ ] [test] The menu response carries each item's allergens and showcase flag alongside signature,
+  availability, hot/cold and food flags, and the cafe response carries payment methods and amenity
+  flags, so the cafe preview order (showcased first), the Surprise Me roll and the New to Coffee picks
+  can be reproduced from the API
 - [ ] [test] A signed-in person sees which of their own collections contain the cafe
 - [ ] [test] A signed-in person reports a cafe, and the product's auto-hide threshold still applies
 - [ ] [test] A report is rate limited and a repeat report from the same person does not count twice

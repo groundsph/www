@@ -167,8 +167,8 @@ per endpoint.
 | `DELETE /v1/cafes/:slug/images` | session + owner or staff | `deleteCafeImageAsOwner`, `adminDeleteCafeImage` | **Resolves the object key server-side from an image identifier. Never accepts a URL.** |
 | `PUT /v1/cafes/:slug/story` | session + owner or staff | `updateCafeStory`, `upsertCafeStory` | |
 | `PUT /v1/cafes/:slug/badge-stamp` · `DELETE` | session + owner or staff | `setCafeBadgeStamp`, `removeCafeBadgeStamp` | |
-| `POST /v1/cafes/:slug/menu/items` | session + owner or staff | `addMenuItem` | Direct write, marked as community-submitted for provenance (ADR 0003) |
-| `PATCH /v1/menu/items/:id` | session + owner or staff | `updateMenuItem` | |
+| `POST /v1/cafes/:slug/menu/items` | session + owner or staff | `addMenuItem` | Direct write, marked as community-submitted for provenance (ADR 0003); accepts `allergens` and `is_showcased`; showcasing clears the flag on siblings |
+| `PATCH /v1/menu/items/:id` | session + owner or staff | `updateMenuItem` | Accepts `allergens` and `is_showcased`; showcasing clears the flag on siblings — one showcase per cafe |
 | `DELETE /v1/menu/items/:id` | session + owner or staff | `deleteMenuItem` | |
 | `GET /v1/cafes/:slug/reviews/manage` | session + owner or staff | `getCafeReviewsForOwner` | |
 | `POST /v1/reviews/:id/response` | session + owner | `respondToReview` | |

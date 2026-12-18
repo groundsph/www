@@ -59,6 +59,7 @@ export interface CafeMenuItem {
     price: number;
     image_url: string | null;
     is_signature: boolean;
+    is_showcased?: boolean;
     is_available: boolean;
     is_food: boolean;
     is_hot: boolean;
@@ -139,6 +140,7 @@ export interface MenuItemForm {
     price: number;
     image_url?: string;
     is_signature?: boolean;
+    is_showcased?: boolean;
     is_available?: boolean;
     is_food?: boolean;
     is_hot?: boolean;

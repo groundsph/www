@@ -21,8 +21,20 @@ The itemised list of what a cafe sells, held as individual **Menu items**. Every
 _Avoid_: menu list, price list, catalog, offerings
 
 **Menu item**:
-One line on a Menu: a name, a category, a price, and optionally a description, dietary and temperature flags, and a photo. The unit every suggestion and scan operates on.
+One line on a Menu: a name, a category, a price, and optionally a description, dietary and temperature flags, an **Allergen** declaration, a photo, and the **Showcase** flag. The unit every suggestion and scan operates on.
 _Avoid_: dish, product, entry, menu entry
+
+**Allergen**:
+One of the nine major allergens (milk, eggs, peanuts, tree nuts, wheat/gluten, soy, fish, shellfish, sesame) declared present in a **Menu item**, using the closed tokens in `utils/allergens.ts`. "Not declared" is null, never "none". People may list the allergens they avoid as private **Dietary allergens** on their profile; a menu item that contains one is flagged, never hidden.
+_Avoid_: allergen tag, allergen list, ingredient; and never "allergen-free" for an undeclared item
+
+**Showcase item**:
+The one **Menu item** a cafe owner marks to lead the cafe page's menu preview and to win the Surprise Me roll. Only one per cafe is showcased; showcasing a second clears the first.
+_Avoid_: featured item, pinned item, highlight, promoted item
+
+**Beginner pick**:
+A mild, milk-based **Menu item** suggested to someone new to coffee, derived from the menu (never black coffee, cold brew or pour over) with a short reason. Hidden when the menu carries no clear signal. Shown as the "New to coffee?" card.
+_Avoid_: coffee quiz, recommendation, starter drink, beginner mode
 
 **Menu photo**:
 An image of a cafe's printed or posted menu. Source material for a **Menu scan**; it is not itself attached to the cafe and is not kept after the scan.

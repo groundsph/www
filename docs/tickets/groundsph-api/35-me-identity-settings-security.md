@@ -21,6 +21,8 @@ and a confirmation reused for a different action. Misses the actions the confirm
 - [ ] [test] A person reads and edits their own profile, including username, and the username
   availability check is rate limited
 - [ ] [test] A person reads and changes their privacy setting
+- [ ] [test] A person reads and edits their private `dietary_allergens`, and that field never appears
+  on a public profile response
 - [ ] [test] A person sees which authentication methods they have, and the one that requires a plugin the
   product does not install is reported as unavailable rather than as present
 - [ ] [test] A person adds a password and the existing password policy still applies

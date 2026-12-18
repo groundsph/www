@@ -72,6 +72,12 @@ describe("MenuContent — allergens and beginner picks", () => {
         expect(screen.queryByText(/Contains your allergen/)).toBeNull()
     })
 
+    it("marks the owner's showcased item as Featured", () => {
+        renderMenu([item({ name: "Ube Latte", isShowcased: true })])
+
+        expect(screen.getAllByText("Featured").length).toBeGreaterThan(0)
+    })
+
     it("shows a New to coffee card with mild picks, and hides it otherwise", () => {
         renderMenu([item({ name: "Latte" })])
         expect(screen.getByText("New to coffee?")).toBeTruthy()

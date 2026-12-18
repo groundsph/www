@@ -262,9 +262,11 @@ Deletion resolves object keys server-side from a row identifier. It never accept
 URL or path.
 
 The accepted original types include HEIC/HEIF, which iOS and iPadOS hand over from the photo library.
-The website transcodes gallery photos to WebP client-side (up to 20 MB per picked file for a
-submission, 5 MB in the owner gallery queue, twelve gallery images per cafe); the API must either
-accept HEIC/HEIF originals directly or state a required client-side transcode and enforce it.
+The website expects the client to compress every image before upload (1920px WebP at roughly
+100–500KB, badge stamps 512px PNG at 500KB, avatars 400px) and no longer caps the original file size
+anywhere in the pickers — the limits below apply to the uploaded (compressed) object. Twelve gallery
+images per cafe. The API must either accept HEIC/HEIF originals directly or state a required
+client-side transcode and enforce it.
 
 ### Route-group map
 

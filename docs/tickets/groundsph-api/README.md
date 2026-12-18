@@ -94,28 +94,40 @@ rules document and no mockup to cite.
 
 ## Updates from the website (2026-12-18 session)
 
-The baseline `1f040ec9` predates the website branches cut on 2026-12-18. They are unmerged, so the
-differential harness has nothing new to compare against yet — once they land, these tickets absorb them:
+The website changes from 2026-12-18 are now on `prod` (`4c8a3d1`, followed by `d989312` and `9d36530`).
+The baseline `1f040ec9` is where the API spec was written, so the differential harness absorbs the
+following when it is built:
 
-- **Surprise Me roll** (`feat/random-cafe-details`): the roll card now shows a weather-weighted
-  recommended item (signature first, drinks next, food only when nothing else exists; the weather score
-  is the draw weight) plus payment-method and amenity chips. Absorbed by tickets **30** and **39**;
-  the two endpoints it needs are now named in `2026-12-11-api-public-surface.md`
+- **Surprise Me roll**: the roll card shows a weather-weighted recommended item — the owner's
+  showcased item first, then signatures, then drinks, then food only when nothing else exists; the
+  weather score is the draw weight — plus payment-method and amenity chips. Absorbed by tickets **30**
+  and **39**; the two endpoints it needs are named in `2026-12-11-api-public-surface.md`
   (`GET /v1/cafes/:slug/menu` flags, `GET /v1/explore/weather`).
-- **City landing pages** (`feat/seo-location-pages`, `feat/seo-cafe-metadata`): `/cafes/location/<province>/<city>`
-  now requires the city **and** province to match and is in the sitemap; cafe and menu pages carry
-  richer metadata and JSON-LD. Absorbed by tickets **30** and **39**; the city listing endpoint is named
-  in the public-surface spec.
-- **Gallery uploads on iOS** (`fix/gallery-upload-ios`): HEIC/HEIF originals are accepted and the
-  website transcodes to WebP client-side; gallery caps are twelve images per cafe. Absorbed by ticket
-  **26** and the Storage section of `2026-12-11-api-platform.md`.
-- **Brand and type** (`fix/brand-naming`, `fix/serif-font-to-dm-sans`): user-facing copy and metadata now
-  read **GroundsPH** everywhere (no dotted or spaced variants) and the site is DM Sans only. No API
-  surface changes; API error copy and OpenAPI examples should follow the same naming rule.
-- **Pending specs** — the Allergens work (menu items, cafe, profile) and New to Coffee Suggestions were
-  not specified in this session. Both add schema and therefore routes: when specified they extend
-  tickets **30**, **35** and **49** and the public/owner specs, and the profile field needs the privacy
-  decision recorded before ticket 35 is built.
+- **Owner showcase item** (`9d36530`): `cafe_menu_items.is_showcased` (migration `0027`), one per cafe,
+  cleared on siblings when set. It leads the cafe page menu preview (ahead of specialty and signature
+  items) with a Featured badge and wins the roll; the menu page badges it too. Absorbed by tickets
+  **30**, **39** and **49**.
+- **Allergens** (migration `0026`): `cafe_menu_items.allergens text[]` and
+  `profiles.dietary_allergens text[]`, tokens from the closed Big 9 vocabulary in `utils/allergens.ts`.
+  All menu write paths carry the field (owner add/update/read, suggestion approval both mapper branches,
+  cafe submission, admin/owner modal, shared suggestion/submission forms). The cafe page and menu page
+  show `Contains: …`, the signed-in visitor's private preferences flag `Contains your allergen: …`, and
+  the profile edits/displays them. Absorbed by tickets **30**, **32**, **35** and **49**; the profile
+  field is private — it must never appear on `/v1/users/:username`.
+- **New to Coffee** (`7fa1b8f`): pure `suggestBeginnerDrinks()` in `utils/new-to-coffee.ts` derives mild
+  first-cup picks from the cafe's menu items (milk-based and mild; never black coffee, cold brew or
+  pour over; hidden when the menu has no clear signal). It is client-side logic over
+  `GET /v1/cafes/:slug/menu` — no new endpoint; ticket **30** carries the menu fields it reads.
+- **City landing pages**: `/cafes/location/<province>/<city>` now requires the city **and** province to
+  match and is in the sitemap; cafe and menu pages carry richer metadata and JSON-LD. Absorbed by
+  tickets **30** and **39**; the city listing endpoint is named in the public-surface spec.
+- **Gallery uploads on iOS** (`dd16797`, `d989312`): HEIC/HEIF originals and empty-MIME photos are
+  accepted, the website compresses to WebP client-side, and the client no longer caps the original file
+  size (server limits apply to the uploaded object). Gallery caps are twelve images per cafe. Absorbed
+  by ticket **26** and the Storage section of `2026-12-11-api-platform.md`.
+- **Brand and type**: user-facing copy and metadata read **GroundsPH** everywhere (no dotted or spaced
+  variants) and the site is DM Sans only. No API surface changes; API error copy and OpenAPI examples
+  should follow the same naming rule.
 
 ## Notes
 

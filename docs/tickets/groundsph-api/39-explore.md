@@ -28,5 +28,7 @@ ADR-0001, ADR-0002.
   return the whole province
 - [ ] [test] The weather feed returns the conditions the Surprise Me roll needs, and a cafe with no
   weather still answers
+- [ ] [test] A manually showcased item wins the roll over signatures, and the weather still weights
+  the odds when several items are showcased
 - [ ] [test] Address-derived location is never used as a presence signal
 - [ ] [inspect] The differential harness reports the leaderboard as equivalent to the website's own
