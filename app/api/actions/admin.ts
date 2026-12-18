@@ -17,6 +17,7 @@ import { eq, and, or, desc, asc, sql, ilike, count as drizzleCount, isNull, inAr
 import { revalidatePath } from "next/cache"
 import { getCurrentUser } from "@/lib/auth"
 import { deleteCafeImagesAction, deleteSingleCafeImageAction, cleanupOrphanedImages, processAvatarDeletionQueue } from "@/utils/storage/actions"
+import { deleteCafeImagesRemovedByPatch, findCafeImageIdentifier, isStoredObjectUrl } from "@/utils/storage/deletion"
 import { sendCafeApprovedEmail, sendCafeRejectedEmail, sendVerificationApprovedEmail } from "@/utils/email"
 import { CafeWithRatings, ProfileStats } from "@/utils/types/extra"
 import { checkAndAwardBadges } from "@/utils/badges/badge-logic"
@@ -610,9 +611,9 @@ export async function rejectCafe(cafeId: string, reason?: string): Promise<Admin
     const contributorId = cafe?.contributorId
     const wasPublished = cafe?.isPublished
 
-    // Delete images from storage
+    // Delete images from storage, resolving keys from the cafe row
     if (cafe) {
-        await deleteCafeImagesAction(cafe.thumbnail, cafe.gallery)
+        await deleteCafeImagesAction(cafeId)
     }
 
     // Delete related cafe_claims first (foreign key constraint)
@@ -734,8 +735,8 @@ export async function deleteCafe(cafeId: string): Promise<AdminActionResult> {
     const contributorId = cafe.contributorId
     const wasPublished = cafe.isPublished
 
-    // Delete images from storage
-    await deleteCafeImagesAction(cafe.thumbnail, cafe.gallery)
+    // Delete images from storage, resolving keys from the cafe row
+    await deleteCafeImagesAction(cafeId)
 
     // Delete related records in correct order to avoid trigger conflicts
     // The reviews table has a trigger that updates cafe_rating_stats, so we need to:
@@ -1061,23 +1062,19 @@ export async function bulkMarkAsChain(
 }
 
 /**
- * Extract the uuid path segment from a cafe storage URL.
- *
- * This is the uploader's user id for legacy uploads (<userId>/<file>) and the
- * cafe id for newer cafe-scoped ones, so it must not be treated as a cafe id.
- * It exists only to satisfy the uuid type of system_logs.entity_id when no
- * explicit cafe id was passed.
+ * Delete a single cafe image from storage (admin only).
+ * The image identifier must match an image stored on the cafe row.
  */
-function getImagePathOwnerId(imageUrl: string): string | null {
-    const match = imageUrl.match(/\/cafes\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\//i)
-    return match ? match[1] : null
-}
+export async function adminDeleteCafeImage(
+    first: string,
+    second: string
+): Promise<AdminActionResult> {
+    // Accept the historical (imageUrl, cafeId) order too, but always bind the
+    // identifier to the cafe row before resolving an object key.
+    const legacyOrder = isStoredObjectUrl(first) && !isStoredObjectUrl(second)
+    const cafeId = legacyOrder ? second : first
+    const imageIdentifier = legacyOrder ? first : second
 
-/**
- * Delete a single cafe image from storage (admin only)
- * Used when admins remove individual images from cafe thumbnail or gallery
- */
-export async function adminDeleteCafeImage(imageUrl: string, cafeId?: string): Promise<AdminActionResult> {
     const currentUser = await getCurrentUser()
     if (!currentUser) return { success: false, error: "Not authenticated" }
 
@@ -1091,19 +1088,32 @@ export async function adminDeleteCafeImage(imageUrl: string, cafeId?: string): P
         return { success: false, error: "Unauthorized" }
     }
 
-    // Use the storage action to delete the image
-    const result = await deleteSingleCafeImageAction(imageUrl)
+    const cafeResult = await db
+        .select({ thumbnail: cafes.thumbnail, gallery: cafes.gallery })
+        .from(cafes)
+        .where(eq(cafes.id, cafeId))
+        .limit(1)
+
+    const cafe = cafeResult[0]
+    if (!cafe) {
+        return { success: false, error: "Cafe not found" }
+    }
+
+    const matched = findCafeImageIdentifier(cafe, imageIdentifier)
+    if (!matched) {
+        return { success: false, error: "Image does not belong to this cafe" }
+    }
+
+    const result = await deleteSingleCafeImageAction(cafeId, matched)
 
     if (result.success) {
-        // system_logs.entity_id is a uuid column, so log against the cafe the image
-        // belongs to and keep the image URL in beforeValue/metadata instead.
         await logSystemAction(
             "delete",
             "cafe",
-            cafeId ?? getImagePathOwnerId(imageUrl) ?? imageUrl,
-            { imageUrl },
+            cafeId,
+            { imageUrl: matched },
             null,
-            { reason: "Cafe image deleted by admin", image_url: imageUrl }
+            { reason: "Cafe image deleted by admin", image_url: matched }
         )
     }
 
@@ -1136,6 +1146,13 @@ export async function updateCafeImages(
     }
 
     try {
+        const previousResult = await db
+            .select({ thumbnail: cafes.thumbnail, gallery: cafes.gallery })
+            .from(cafes)
+            .where(eq(cafes.id, cafeId))
+            .limit(1)
+        const previous = previousResult[0] ?? { thumbnail: null, gallery: null }
+
         await db
             .update(cafes)
             .set({
@@ -1144,6 +1161,18 @@ export async function updateCafeImages(
                 updatedAt: new Date(),
             })
             .where(eq(cafes.id, cafeId))
+
+        const deletion = await deleteCafeImagesRemovedByPatch(previous, {
+            thumbnail: parsed.value.thumbnail !== undefined
+                ? parsed.value.thumbnail
+                : previous.thumbnail,
+            gallery: parsed.value.gallery !== undefined
+                ? parsed.value.gallery
+                : (previous.gallery ?? []),
+        })
+        if (!deletion.success) {
+            console.warn("Cafe images removed from the row but not storage:", deletion.error)
+        }
 
         revalidatePath("/manage/preview/[id]", "page")
         revalidatePath("/cafes/[slug]", "page")
@@ -2149,10 +2178,8 @@ export async function deleteReviewAsAdmin(reviewId: string): Promise<AdminAction
 
     const reviewDetails = reviewDetailsResult[0]
 
-    // Delete review images from storage
-    if (review?.images && review.images.length > 0) {
-        await deleteReviewImagesAction(review.images)
-    }
+    // Delete review images from storage, resolving keys from the review row
+    await deleteReviewImagesAction(reviewId)
 
     // Delete review interactions
     await db.delete(reviewInteractions)
@@ -2382,12 +2409,12 @@ export async function deleteBadgeDefinition(badgeId: string): Promise<AdminActio
         return { success: false, error: "Unauthorized" }
     }
 
-    // Get badge image URL
-    const badgeResult = await db
-        .select({ imageUrl: badgeDefinitions.imageUrl })
-        .from(badgeDefinitions)
-        .where(eq(badgeDefinitions.id, badgeId))
-        .limit(1)
+    // Delete the badge image while its row still exists so its key can be
+    // resolved from the row rather than supplied by the caller.
+    const imageDeletion = await deleteBadgeImageAction(badgeId)
+    if (!imageDeletion.success && imageDeletion.error !== "Badge not found") {
+        console.warn("Badge image not deleted from storage:", imageDeletion.error)
+    }
 
     try {
         await db.delete(badgeDefinitions)
@@ -2395,11 +2422,6 @@ export async function deleteBadgeDefinition(badgeId: string): Promise<AdminActio
     } catch (error) {
         console.error("Error deleting badge:", error)
         return { success: false, error: "Failed to delete badge" }
-    }
-
-    // Delete badge image from storage
-    if (badgeResult[0]?.imageUrl) {
-        await deleteBadgeImageAction(badgeResult[0].imageUrl)
     }
 
     await logSystemAction(
