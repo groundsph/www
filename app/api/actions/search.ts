@@ -2,7 +2,7 @@
 
 import { db } from "@/db"
 import { toStoredThumbnail } from "@/utils/extras"
-import { cafes, profiles, blogPosts, cafeCrawls, collections, events, cafeMenuItems } from "@/db/schema"
+import { cafes, user as userTable, blogPosts, cafeCrawls, collections, events, cafeMenuItems } from "@/db/schema"
 import { ilike, or, eq, and } from "drizzle-orm"
 import { SearchResult } from "@/utils/types/search"
 import { staticPages, quickActions } from "@/utils/search-index"
@@ -30,13 +30,13 @@ export async function searchCafesAndUsers(
 
     !query.startsWith('>')
       ? db.select({
-          id: profiles.id,
-          username: profiles.username,
-          displayName: profiles.displayName,
-          avatarUrl: profiles.avatarUrl,
-          isPrivate: profiles.isPrivate,
-        }).from(profiles).where(
-          or(ilike(profiles.username, searchTerm), ilike(profiles.displayName, searchTerm))
+          id: userTable.id,
+          username: userTable.username,
+          displayName: userTable.name,
+          avatarUrl: userTable.image,
+          isPrivate: userTable.isPrivate,
+        }).from(userTable).where(
+          or(ilike(userTable.username, searchTerm), ilike(userTable.name, searchTerm))
         ).limit(MAX_RESULTS / 2)
       : Promise.resolve([]),
   ])
@@ -54,7 +54,7 @@ export async function searchCafesAndUsers(
     ...userResults.map(user => ({
       id: `user-${user.id}`,
       type: 'user' as const,
-      title: user.displayName || user.username,
+      title: user.displayName || user.username || "",
       subtitle: `@${user.username}`,
       href: `/profile/${user.username}`,
       imageUrl: user.avatarUrl || undefined,

@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/db"
-import { reviews, profiles, reviewInteractions, cafes } from "@/db/schema"
+import { reviews, user as userTable, reviewInteractions, cafes } from "@/db/schema"
 import { eq, and, sql, desc } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import { deleteReviewImagesAction } from "@/utils/storage/actions"
@@ -51,9 +51,9 @@ export async function createReview(
     // Update passport (visited list)
     try {
         const profileResult = await db
-            .select({ passport: profiles.passport })
-            .from(profiles)
-            .where(eq(profiles.id, user.id))
+            .select({ passport: userTable.passport })
+            .from(userTable)
+            .where(eq(userTable.id, user.id))
             .limit(1)
 
         if (profileResult[0]) {
@@ -67,14 +67,14 @@ export async function createReview(
             if (!visitedIds.has(cafeId)) {
                 visitedIds.add(cafeId)
                 await db
-                    .update(profiles)
+                    .update(userTable)
                     .set({
                         passport: {
                             ...passport,
                             visited_ids: Array.from(visitedIds),
                         },
                     })
-                    .where(eq(profiles.id, user.id))
+                    .where(eq(userTable.id, user.id))
             }
         }
     } catch (err) {
@@ -314,9 +314,9 @@ export async function reportReview(reviewId: string) {
     // Notify Discord
     if (review.cafeName && review.cafeSlug) {
         const reporterProfile = await db
-            .select({ displayName: profiles.displayName, username: profiles.username })
-            .from(profiles)
-            .where(eq(profiles.id, user.id))
+            .select({ displayName: userTable.name, username: userTable.username })
+            .from(userTable)
+            .where(eq(userTable.id, user.id))
             .limit(1)
 
         const reporterName = reporterProfile[0]?.displayName || reporterProfile[0]?.username
@@ -350,15 +350,15 @@ export async function getRecentReviews(limit: number = 6): Promise<{
                 rating: reviews.rating,
                 comment: reviews.comment,
                 createdAt: reviews.createdAt,
-                authorDisplayName: profiles.displayName,
-                authorUsername: profiles.username,
-                authorAvatarUrl: profiles.avatarUrl,
+                authorDisplayName: userTable.name,
+                authorUsername: userTable.username,
+                authorAvatarUrl: userTable.image,
                 cafeName: cafes.name,
                 cafeSlug: cafes.slug,
                 cafeThumbnail: cafes.thumbnail,
             })
             .from(reviews)
-            .innerJoin(profiles, eq(reviews.userId, profiles.id))
+            .innerJoin(userTable, eq(reviews.userId, userTable.id))
             .innerJoin(cafes, eq(reviews.cafeId, cafes.id))
             // `includeDrafts: true` on purpose: this hydrates the cafe attached to
             // an already-published review. The review stays valid content even if
@@ -378,7 +378,7 @@ export async function getRecentReviews(limit: number = 6): Promise<{
             created_at: r.createdAt?.toISOString() ?? null,
             author: {
                 display_name: r.authorDisplayName,
-                username: r.authorUsername,
+                username: r.authorUsername ?? "",
                 avatar_url: r.authorAvatarUrl,
             },
             cafe: {
