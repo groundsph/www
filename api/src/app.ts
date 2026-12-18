@@ -1,6 +1,7 @@
 import { Elysia, t } from "elysia"
 import { Client } from "pg"
 import { contractPlugin, listErrorCodes, type ContractOptions } from "./contract"
+import { rateLimitPlugin, type RateLimitPluginOptions } from "./rate-limit"
 
 export const READINESS_TIMEOUT_MS = 2000
 
@@ -35,12 +36,14 @@ const errorCodeListSchema = t.Object({
     ),
 })
 
-export type CreateAppOptions = ContractOptions
+export interface CreateAppOptions extends ContractOptions {
+    rateLimit?: RateLimitPluginOptions
+}
 
 export function createApp(options: CreateAppOptions = {}) {
     const app = new Elysia({ systemRouter: false })
-
-    app.use(contractPlugin(options))
+        .use(contractPlugin(options))
+        .use(rateLimitPlugin(options.rateLimit))
 
     app.get("/healthz", () => ({ status: "ok" }))
     app.get("/readyz", async ({ set }) => {
