@@ -1,11 +1,7 @@
-import { app } from "./app"
+import { createApp } from "./app"
+import { startServer } from "./server"
 
-const port = Number(process.env.PORT ?? 3001)
+const app = createApp()
+const running = startServer(app)
 
-if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new Error(`Invalid PORT: ${process.env.PORT}`)
-}
-
-app.listen({ port, hostname: "0.0.0.0" })
-
-console.log(`GroundsPH API listening on port ${app.server?.port ?? port}`)
+console.log(`GroundsPH API listening on port ${running.port}`)
