@@ -98,6 +98,40 @@ export interface SignedUrlResult {
 }
 
 /**
+ * Result of a presigned upload URL generation
+ */
+export interface SignedUploadResult {
+    success: boolean
+    /** The presigned URL the client PUTs the bytes to */
+    signedUrl?: string
+    /** Headers the client must send with the upload */
+    headers?: Record<string, string>
+    /** URL expiration timestamp */
+    expiresAt?: Date
+    error?: string
+}
+
+/**
+ * Metadata read back from a stored object
+ */
+export interface HeadObjectResult {
+    success: boolean
+    exists?: boolean
+    size?: number
+    contentType?: string
+    error?: string
+}
+
+/**
+ * Leading bytes read back from a stored object
+ */
+export interface ReadObjectPrefixResult {
+    success: boolean
+    bytes?: Uint8Array
+    error?: string
+}
+
+/**
  * Storage bucket configuration
  */
 export interface BucketConfig {
@@ -139,43 +173,43 @@ export const BUCKET_CONFIGS: Record<StorageBucket, BucketConfig> = {
         name: STORAGE_BUCKETS.CAFES,
         isPublic: true,
         maxFileSize: 5 * 1024 * 1024, // 5MB
-        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'],
-        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'],
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'heic', 'heif'],
+        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'image/heic', 'image/heif'],
     },
     [STORAGE_BUCKETS.REVIEWS]: {
         name: STORAGE_BUCKETS.REVIEWS,
         isPublic: true,
         maxFileSize: 5 * 1024 * 1024,
-        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'],
-        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'],
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'heic', 'heif'],
+        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'image/heic', 'image/heif'],
     },
     [STORAGE_BUCKETS.AVATARS]: {
         name: STORAGE_BUCKETS.AVATARS,
         isPublic: true,
         maxFileSize: 2 * 1024 * 1024, // 2MB
-        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'],
-        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'],
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'heic', 'heif'],
+        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'image/heic', 'image/heif'],
     },
     [STORAGE_BUCKETS.BLOGS]: {
         name: STORAGE_BUCKETS.BLOGS,
         isPublic: true,
         maxFileSize: 5 * 1024 * 1024,
-        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'],
-        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'],
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'heic', 'heif'],
+        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'image/heic', 'image/heif'],
     },
     [STORAGE_BUCKETS.EVENTS]: {
         name: STORAGE_BUCKETS.EVENTS,
         isPublic: true,
         maxFileSize: 5 * 1024 * 1024,
-        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'],
-        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'],
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'heic', 'heif'],
+        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'image/heic', 'image/heif'],
     },
     [STORAGE_BUCKETS.MENU_PHOTOS]: {
         name: STORAGE_BUCKETS.MENU_PHOTOS,
         isPublic: true,
         maxFileSize: 5 * 1024 * 1024,
-        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'],
-        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'],
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'heic', 'heif'],
+        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'image/heic', 'image/heif'],
     },
     [STORAGE_BUCKETS.BADGES]: {
         name: STORAGE_BUCKETS.BADGES,
@@ -188,22 +222,22 @@ export const BUCKET_CONFIGS: Record<StorageBucket, BucketConfig> = {
         name: STORAGE_BUCKETS.OWNERSHIP_PROOFS,
         isPublic: false, // Private bucket - requires signed URLs
         maxFileSize: 10 * 1024 * 1024, // 10MB
-        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
-        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'avif', 'heic', 'heif', 'pdf'],
+        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/heic', 'image/heif', 'application/pdf'],
     },
     [STORAGE_BUCKETS.COLLECTIONS]: {
         name: STORAGE_BUCKETS.COLLECTIONS,
         isPublic: true,
         maxFileSize: 5 * 1024 * 1024, // 5MB
-        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'],
-        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'],
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'heic', 'heif'],
+        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'image/heic', 'image/heif'],
     },
     [STORAGE_BUCKETS.CRAWLS]: {
         name: STORAGE_BUCKETS.CRAWLS,
         isPublic: true,
         maxFileSize: 5 * 1024 * 1024,
-        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'],
-        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'],
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'heic', 'heif'],
+        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'image/heic', 'image/heif'],
     },
 }
 
@@ -264,6 +298,29 @@ export interface StorageProvider {
         path: string,
         expiresIn: number
     ): Promise<SignedUrlResult>
+
+    /**
+     * Create a short-lived presigned URL for direct client upload.
+     */
+    createPresignedUploadUrl(
+        bucket: StorageBucket,
+        path: string,
+        options: { contentType: string; expiresIn: number }
+    ): Promise<SignedUploadResult>
+
+    /**
+     * Read an object's stored size and content type without downloading it.
+     */
+    head(bucket: StorageBucket, path: string): Promise<HeadObjectResult>
+
+    /**
+     * Read only the leading bytes of a stored object for magic-byte sniffing.
+     */
+    readPrefix(
+        bucket: StorageBucket,
+        path: string,
+        maxBytes: number
+    ): Promise<ReadObjectPrefixResult>
 
     /**
      * List files in a bucket
