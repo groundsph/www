@@ -5,6 +5,7 @@ import { cafes, profiles, cafeMenuItems } from "@/db/schema"
 import { eq, and, or, sql, like } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import { notifyDiscord, notifyDiscordCritical } from "./notify"
+import { recalculatePriceLevel } from "./price-level"
 import { SerializableCafeSubmission, type SerializableMenuItem } from "@/utils/types/extra"
 import { logContribution } from "@/utils/contribution-logging"
 import { cafeSubmissionSchema, CafeSubmissionError, SubmitError } from "@/utils/validation/cafe-submission"
@@ -404,6 +405,10 @@ export async function submitCafe(
                     warnings.push(`"${item.name}" could not be saved to the menu`)
                 }
             }
+
+            // Same rule as every menu write path: derive price_level from the
+            // available items once the menu is big enough (≥5 items).
+            await recalculatePriceLevel(cafe.id)
         }
 
         return {

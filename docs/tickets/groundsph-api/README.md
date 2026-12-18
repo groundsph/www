@@ -125,6 +125,12 @@ following when it is built:
   accepted, the website compresses to WebP client-side, and the client no longer caps the original file
   size (server limits apply to the uploaded object). Gallery caps are twelve images per cafe. Absorbed
   by ticket **26** and the Storage section of `2026-12-11-api-platform.md`.
+- **Price level recompute**: every menu write path now recomputes `cafes.price_level` from the
+  available items (average price, applied only once the cafe has at least five available items) —
+  owner add/update/delete, suggestion approve, batch approve, menu-scan save and cafe submission
+  (submission was the gap; fixed in the same pass). `scripts/recompute-price-levels.ts` (dry run by
+  default, `--apply` to write) backfilled existing cafes: 6 cafes with menu items, 2 below the
+  five-item threshold, 0 changes needed. Absorbed by tickets **32**, **46** and **49**.
 - **Brand and type**: user-facing copy and metadata read **GroundsPH** everywhere (no dotted or spaced
   variants) and the site is DM Sans only. No API surface changes; API error copy and OpenAPI examples
   should follow the same naming rule.

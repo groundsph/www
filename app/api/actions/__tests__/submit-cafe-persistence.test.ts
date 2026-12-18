@@ -9,6 +9,7 @@ interface InsertCall {
 
 const inserts: InsertCall[] = []
 let failMenuInsert = false
+const recalcSpy = mock(async () => {})
 
 function selectChain(rows: unknown[] = []) {
     const chain: any = {
@@ -38,6 +39,10 @@ mock.module("@/db", () => ({
 
 mock.module("@/lib/auth", () => ({
     getCurrentUser: () => ({ id: "user-1" }),
+}))
+
+mock.module("@/app/api/actions/price-level", () => ({
+    recalculatePriceLevel: recalcSpy,
 }))
 
 import { submitCafe } from "@/app/api/actions/submit"
@@ -113,6 +118,7 @@ function menuItem(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
     inserts.length = 0
     failMenuInsert = false
+    recalcSpy.mockClear()
 })
 
 describe("submitCafe persistence", () => {
@@ -158,5 +164,17 @@ describe("submitCafe persistence", () => {
     it("omits warnings when every menu item saves", async () => {
         const result = await submitCafe(submission(), null, [], [menuItem()])
         expect(result.warnings).toBeUndefined()
+    })
+
+    it("recomputes the price level after menu items are inserted", async () => {
+        const result = await submitCafe(submission(), null, [], [menuItem()])
+        expect(result.success).toBe(true)
+        expect(recalcSpy).toHaveBeenCalledWith("cafe-1")
+    })
+
+    it("does not recompute the price level when no menu items were submitted", async () => {
+        const result = await submitCafe(submission(), null, [])
+        expect(result.success).toBe(true)
+        expect(recalcSpy).not.toHaveBeenCalled()
     })
 })
