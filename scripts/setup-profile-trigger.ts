@@ -1,3 +1,12 @@
+/**
+ * Legacy transition script: creates the `handle_new_user` function and the
+ * `on_auth_user_created` trigger that inserts a `profiles` row.
+ *
+ * The trigger still runs until the contract step drops `profiles` and both
+ * triggers together, so this script stays in the tree for now. It is
+ * scheduled for removal with the contract step (ticket 18) — do not run it
+ * against the cut-over schema.
+ */
 
 import { db } from "@/db"
 import { sql } from "drizzle-orm"
