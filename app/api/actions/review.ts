@@ -136,9 +136,9 @@ export async function deleteReview(reviewId: string) {
     const user = await getCurrentUser()
     if (!user) return { error: "Unauthorized" }
 
-    // Verify ownership and get images
+    // Verify ownership
     const existing = await db
-        .select({ userId: reviews.userId, images: reviews.images })
+        .select({ userId: reviews.userId })
         .from(reviews)
         .where(eq(reviews.id, reviewId))
         .limit(1)
@@ -147,10 +147,8 @@ export async function deleteReview(reviewId: string) {
         return { error: "Unauthorized" }
     }
 
-    // Delete review images from storage
-    if (existing[0].images?.length) {
-        await deleteReviewImagesAction(existing[0].images)
-    }
+    // Delete review images from storage, resolving keys from the review row
+    await deleteReviewImagesAction(reviewId)
 
     await db.delete(reviews).where(eq(reviews.id, reviewId))
 
