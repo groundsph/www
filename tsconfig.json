@@ -32,6 +32,7 @@
   ],
   "exclude": [
     "node_modules",
+    "api/**",
     "test-setup.ts",
     "scripts/**",
     "**/__tests__/**/*",
