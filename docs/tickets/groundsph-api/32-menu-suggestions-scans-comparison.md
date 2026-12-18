@@ -19,8 +19,10 @@ model's accuracy.
 **Status:** ready
 
 - [ ] [test] A suggestion whose target item belongs to a different cafe is refused
-- [ ] [test] Allergens carried by a suggestion land on the approved item through the single
-  suggestion mapper (both single-item and batch approval)
+- [ ] [test] Allergens and size_options carried by a suggestion land on the approved item through the
+  single suggestion mapper (both single-item and batch approval)
+- [ ] [test] A menu scan returns per-size pricing as size_options entries (label + total price), never
+  as size/price text inside the description
 - [ ] [test] Approving a suggestion or batch recomputes the cafe's price level under the same
   five-item rule
 - [ ] [test] A scan started by anyone other than the cafe's owner or a staff member produces one batch

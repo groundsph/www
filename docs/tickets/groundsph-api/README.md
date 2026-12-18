@@ -133,6 +133,14 @@ following when it is built:
   are written. `scripts/recompute-price-levels.ts` (dry run by default, `--apply` to write) backfilled
   existing cafes: 6 cafes with menu items, 2 below the five-item threshold, 0 changes needed.
   Absorbed by tickets **32**, **46** and **49**.
+- **Menu size options** (`fix/ocr-size-options`): menu items carry `size_options` — a flat list of
+  `{ label, price }` where `price` is the total for that size (e.g. "Hot 12oz" ₱190). The OCR menu
+  extractor now asks for `size_options` explicitly and is told never to put sizes or per-size prices
+  in `description`; scanned items map through into suggestions, direct writes and the submission form.
+  `scripts/backfill-menu-size-options.ts` (dry run by default, `--apply` to write) converted existing
+  descriptions: 262 menu items, 31 converted (31 OCR scan items had size text in description). The
+  menu page, cafe page preview, comparison table and suggestion queue render sizes as totals (not
+  "+₱" surcharges). Absorbed by tickets **30**, **32**, **49** and **54**.
 - **Brand and type**: user-facing copy and metadata read **GroundsPH** everywhere (no dotted or spaced
   variants) and the site is DM Sans only. No API surface changes; API error copy and OpenAPI examples
   should follow the same naming rule.

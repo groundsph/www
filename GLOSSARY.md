@@ -24,6 +24,10 @@ _Avoid_: menu list, price list, catalog, offerings
 One line on a Menu: a name, a category, a price, and optionally a description, dietary and temperature flags, an **Allergen** declaration, a photo, and the **Showcase** flag. The unit every suggestion and scan operates on.
 _Avoid_: dish, product, entry, menu entry
 
+**Size option**:
+One size of a **Menu item** with its own price, held as `{ label, price }` where `price` is the total for that size (never a surcharge). Hot/iced variants that are priced separately carry that word in the label ("Hot 12oz", "Iced 16oz"). Size and price text never lives in the item's description.
+_Avoid_: size surcharge, add-on price, variant, size modifier
+
 **Allergen**:
 One of the nine major allergens (milk, eggs, peanuts, tree nuts, wheat/gluten, soy, fish, shellfish, sesame) declared present in a **Menu item**, using the closed tokens in `utils/allergens.ts`. "Not declared" is null, never "none". People may list the allergens they avoid as private **Dietary allergens** on their profile; a menu item that contains one is flagged, never hidden.
 _Avoid_: allergen tag, allergen list, ingredient; and never "allergen-free" for an undeclared item

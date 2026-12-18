@@ -98,7 +98,7 @@ export default function ComparisonTable({ items }: ComparisonTableProps) {
 				{item.sizeOptions.map((size, idx) => (
 					<div key={idx} className="flex items-center justify-between text-xs">
 						<span className="text-text/60">{size.label}</span>
-						<span className="font-medium">+₱{size.price}</span>
+						<span className="font-medium">₱{size.price.toFixed(0)}</span>
 					</div>
 				))}
 			</div>

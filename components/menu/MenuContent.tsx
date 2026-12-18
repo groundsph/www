@@ -2,6 +2,7 @@
 
 import { allergenLabels, hasUserAllergen } from "@/utils/allergens"
 import { suggestBeginnerDrinks } from "@/utils/new-to-coffee"
+import { formatSizeOptionsSummary } from "@/utils/menu-size"
 import { useState, useCallback, useMemo, useEffect, useRef } from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -272,19 +273,11 @@ export default function MenuContent({
             .map(toComparableItem)
     }, [menuItems, compareItemIds, toComparableItem])
 
-    // Helper to render size options
+    // Helper to render size options (label + total price per size)
     const renderSizeOptions = (sizeOptions: SizeOption[] | null) => {
-        if (!sizeOptions || sizeOptions.length === 0) return null
-        return (
-            <div className="text-xs text-text/50 mt-1">
-                {sizeOptions.map((size, idx) => (
-                    <span key={size.label}>
-                        {size.label}: ₱{size.price.toFixed(0)}
-                        {idx < sizeOptions.length - 1 && " | "}
-                    </span>
-                ))}
-            </div>
-        )
+        const summary = formatSizeOptionsSummary(sizeOptions)
+        if (!summary) return null
+        return <div className="text-xs text-text/50 mt-1">{summary}</div>
     }
 
     // Helper to render badges
@@ -682,6 +675,11 @@ export default function MenuContent({
                                         {renderBadges(item)}
                                         {communityIndicator(item)}
                                     </div>
+                                    {formatSizeOptionsSummary(item.sizeOptions) && (
+                                        <span className="text-xs text-text/60 truncate shrink-0">
+                                            {formatSizeOptionsSummary(item.sizeOptions)}
+                                        </span>
+                                    )}
                                     {item.description && (
                                         <span className="text-xs text-text/50 truncate hidden md:inline">
                                             {item.description}

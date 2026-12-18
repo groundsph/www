@@ -142,18 +142,24 @@ describe("ComparisonTable", () => {
 		expect(dietaryRow?.textContent).toContain("-")
 	})
 
-	it("displays size options when available", () => {
+	it("displays size options as total prices, not surcharges", () => {
 		const item = createMockItem("1", {
 			sizeOptions: [
-				{ label: "Small", price: 0 },
-				{ label: "Large", price: 30 },
+				{ label: "12oz", price: 150 },
+				{ label: "16oz", price: 180 },
 			],
 		})
 		const { container } = render(<ComparisonTable items={[item]} />)
 
-		expect(container.textContent).toContain("Small")
-		expect(container.textContent).toContain("Large")
-		expect(container.textContent).toContain("+₱30")
+		const rows = container.querySelectorAll("tr")
+		const sizesRow = Array.from(rows).find((row) =>
+			row.textContent?.includes("Sizes")
+		)
+		expect(sizesRow?.textContent).toContain("12oz")
+		expect(sizesRow?.textContent).toContain("16oz")
+		expect(sizesRow?.textContent).toContain("₱150")
+		expect(sizesRow?.textContent).toContain("₱180")
+		expect(sizesRow?.textContent).not.toContain("+₱")
 	})
 
 	it("displays dash for no size options", () => {

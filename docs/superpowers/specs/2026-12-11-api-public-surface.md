@@ -186,7 +186,7 @@ whose behaviour the endpoint must match; `—` means the capability does not exi
 | `GET /v1/cafes/bulk` | public | `getCafesByIds`, `getCafesBySlugs` | By id or slug list, at most 100 identifiers per request |
 | `GET /v1/cafes/:slug` | public | `getCafeBySlug` | `include` parameter so a screen is one round trip; carries payment methods and amenity flags for the Surprise Me card |
 | `GET /v1/cafes/locations/:province/:city` | public | — | City landing-page listing: the city and its province must both match; hidden-gem cafes included |
-| `GET /v1/cafes/:slug/menu` | public | `getCafeMenuItems` | Items carry `isShowcased`, `isSignature`, `isAvailable`, `isFood`, `isHot`, `isCold`, `sortOrder` and `allergens` (Big 9 tokens from `utils/allergens.ts`), so a client can reproduce the cafe preview order, the Surprise Me roll (`utils/weather-picks.ts`) and the New to Coffee picks (`utils/new-to-coffee.ts`) |
+| `GET /v1/cafes/:slug/menu` | public | `getCafeMenuItems` | Items carry `isShowcased`, `isSignature`, `isAvailable`, `isFood`, `isHot`, `isCold`, `sortOrder`, `size_options` (label + total price per size) and `allergens` (Big 9 tokens from `utils/allergens.ts`), so a client can reproduce the cafe preview order, the Surprise Me roll (`utils/weather-picks.ts`) and the New to Coffee picks (`utils/new-to-coffee.ts`) |
 | `GET /v1/cafes/:slug/reviews` | public | `getReviewsByCafeIdPaginated` | Cursor pagination |
 | `GET /v1/cafes/:slug/story` | public | — | The System reads the story only through admin and owner paths; the API exposes it publicly |
 | `GET /v1/cafes/:slug/contributions` | public | `getCafeContributions` | |

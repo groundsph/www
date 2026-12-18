@@ -9,7 +9,7 @@ import { canWriteMenuDirectly } from "@/utils/menu/trusted-menu-write"
 import { notifyDiscordMenuScanBatch } from "./notify"
 import { recalculatePriceLevel } from "./price-level"
 import { extractMenuItemsFromImage } from "@/utils/ai/menu-ocr"
-import type { OcrMenuItem } from "@/utils/ai/menu-ocr"
+import { normalizeSizeOptions, type OcrMenuItem } from "@/utils/ai/menu-ocr"
 import type { MenuItemSuggestionData } from "./menu-suggestions"
 
 export interface OcrResult {
@@ -228,6 +228,7 @@ async function queueMenuScanForReview(
             is_vegan: item.is_vegan ?? false,
             is_vegetarian: item.is_vegetarian ?? false,
             calories: item.calories ?? null,
+            size_options: normalizeSizeOptions(item.size_options),
         }
 
         return {
@@ -308,6 +309,10 @@ export async function saveOcrMenuItems(
         isVegan: item.is_vegan ?? false,
         isVegetarian: item.is_vegetarian ?? false,
         calories: item.calories ?? null,
+        sizeOptions:
+            normalizeSizeOptions(item.size_options).length > 0
+                ? normalizeSizeOptions(item.size_options)
+                : null,
         communitySubmitted: true,
         sortOrder: nextSortOrder + index,
         lastUpdatedBy: user.id,

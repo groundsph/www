@@ -3,6 +3,7 @@
 import { allergenLabels } from "@/utils/allergens"
 import { sortMenuPreviewItems } from "@/utils/menu-preview"
 import { BLUR_DATA_URL } from "@/utils/image-placeholder"
+import { formatSizeOptionsSummary } from "@/utils/menu-size"
 import { useHaptics } from "@/hooks/useHaptics"
 import Link from "next/link"
 import { CafeWithRatings } from "@/utils/types/extra"
@@ -526,6 +527,11 @@ export default function CafeDetails({
                                                             {item.description}
                                                         </p>
                                                     )}
+                                                    {item.size_options && item.size_options.length > 0 && (
+                                                        <p className='text-xs text-text/60 mt-0.5'>
+                                                            {formatSizeOptionsSummary(item.size_options)}
+                                                        </p>
+                                                    )}
                                                     {item.allergens && item.allergens.length > 0 && (
                                                         <p className='text-xs text-amber-700 mt-0.5'>
                                                             Contains: {allergenLabels(item.allergens).join(", ")}
@@ -1013,6 +1019,11 @@ export default function CafeDetails({
                                                 {item.description && (
                                                     <p className='text-sm text-text/60 mt-0.5'>
                                                         {item.description}
+                                                    </p>
+                                                )}
+                                                {item.size_options && item.size_options.length > 0 && (
+                                                    <p className='text-xs text-text/60 mt-0.5'>
+                                                        {formatSizeOptionsSummary(item.size_options)}
                                                     </p>
                                                 )}
                                                 {item.allergens && item.allergens.length > 0 && (

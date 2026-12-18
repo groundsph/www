@@ -72,6 +72,22 @@ describe("MenuContent — allergens and beginner picks", () => {
         expect(screen.queryByText(/Contains your allergen/)).toBeNull()
     })
 
+    it("renders per-size totals from the item's size options", () => {
+        renderMenu([
+            item({
+                name: "Latte",
+                sizeOptions: [
+                    { label: "Hot 12oz", price: 190 },
+                    { label: "Iced 16oz", price: 200 },
+                ],
+            }),
+        ])
+
+        expect(
+            screen.getAllByText("Hot 12oz ₱190 · Iced 16oz ₱200").length,
+        ).toBeGreaterThan(0)
+    })
+
     it("marks the owner's showcased item as Featured", () => {
         renderMenu([item({ name: "Ube Latte", isShowcased: true })])
 

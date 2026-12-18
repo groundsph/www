@@ -1,5 +1,6 @@
 "use client"
 
+import { normalizeSizeOptions } from "@/utils/ai/menu-ocr"
 import { useState, useEffect, useRef, useCallback } from "react"
 import { createPortal } from "react-dom"
 import Image from "next/image"
@@ -342,7 +343,7 @@ export default function MenuOcrScanModal({
                 isVegan: item.is_vegan ?? false,
                 isVegetarian: item.is_vegetarian ?? false,
                 calories: item.calories != null ? String(item.calories) : "",
-                sizeOptions: [],
+                sizeOptions: normalizeSizeOptions(item.size_options),
                 isExpanded: !!(item.is_food || item.is_hot || item.is_cold || item.is_vegan || item.is_vegetarian || item.description || item.calories),
             }
         })

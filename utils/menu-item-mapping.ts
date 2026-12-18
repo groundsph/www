@@ -1,4 +1,4 @@
-import type { OcrMenuItem } from "@/utils/ai/menu-ocr"
+import { normalizeSizeOptions, type OcrMenuItem } from "@/utils/ai/menu-ocr"
 import type { MenuItemSubmission } from "@/utils/types/extra"
 
 /**
@@ -25,6 +25,6 @@ export function ocrItemToMenuItem(item: OcrMenuItem): MenuItemSubmission {
         ...(item.is_vegan && { isVegan: true }),
         ...(item.is_vegetarian && { isVegetarian: true }),
         ...(item.calories != null && { calories: Number(item.calories) }),
-        sizeOptions: [],
+        sizeOptions: normalizeSizeOptions(item.size_options),
     }
 }
