@@ -23,6 +23,9 @@ export type {
     ListOptions,
     ListResult,
     SignedUrlResult,
+    SignedUploadResult,
+    HeadObjectResult,
+    ReadObjectPrefixResult,
     StorageFileObject,
     BucketConfig,
 } from "./types"
@@ -41,7 +44,12 @@ export {
 // Helpers
 export {
     validateFile,
+    validateStoredObject,
     sniffImageMime,
+    sniffFileMime,
+    normalizeContentType,
+    extensionFromFilename,
+    mimeMatchesExtension,
     generateFilePath,
     generateCafeFilePath,
     generateRootFilePath,
@@ -50,6 +58,9 @@ export {
     formatFileSize,
     getFileExtension,
     isPlaceholderUrl,
+    type StoredObjectValidationInput,
+    type StoredObjectValidationResult,
+    type StoredObjectMismatchField,
 } from "./helpers"
 
 // Server Actions (use these from Server Components or Server Actions)

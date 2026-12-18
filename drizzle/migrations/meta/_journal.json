@@ -176,6 +176,27 @@
       "when": 1797581716613,
       "tag": "0027_add_menu_item_showcase",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797582300000,
+      "tag": "0028_add_media_uploads",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797607980769,
+      "tag": "0029_client_infrastructure",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797608000000,
+      "tag": "0030_rate_limit_buckets",
+      "breakpoints": true
     }
   ]
 }

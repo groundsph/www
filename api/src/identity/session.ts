@@ -1,8 +1,8 @@
 import { auth } from "@/lib/auth-config"
 import type { AuthSession } from "./types"
 
-export async function resolveBetterAuthSession(headers: Headers): Promise<AuthSession | null> {
-    const result = await auth.api.getSession({ headers })
+export async function resolveBetterAuthSession(request: Request): Promise<AuthSession | null> {
+    const result = await auth.api.getSession({ headers: request.headers })
     if (!result) return null
     return {
         id: result.session.id,

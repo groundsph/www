@@ -42,6 +42,39 @@ function hasUntrustedOrigin(request: Request, allowedOrigins: readonly string[])
     return !allowedOrigins.includes(origin)
 }
 
+function normalizeSession(value: unknown): AuthSession | null {
+    if (!value || typeof value !== "object") return null
+    const record = value as Record<string, unknown>
+    const rawUser =
+        record.user && typeof record.user === "object"
+            ? (record.user as Record<string, unknown>)
+            : null
+    const userId =
+        typeof record.userId === "string"
+            ? record.userId
+            : typeof rawUser?.id === "string"
+              ? rawUser.id
+              : typeof record.id === "string"
+                ? record.id
+                : null
+    if (!userId) return null
+    const expiresAt =
+        typeof record.expiresAt === "string" || record.expiresAt instanceof Date
+            ? record.expiresAt
+            : undefined
+    return {
+        id: typeof record.id === "string" ? record.id : `session-${userId}`,
+        userId,
+        expiresAt,
+        user: {
+            id: userId,
+            email: typeof rawUser?.email === "string" ? rawUser.email : null,
+            name: typeof rawUser?.name === "string" ? rawUser.name : null,
+            image: typeof rawUser?.image === "string" ? rawUser.image : null,
+        },
+    }
+}
+
 function buildViewer(session: AuthSession, profile: ViewerProfile | null): Viewer {
     const resolved: ViewerProfile =
         profile ?? {
@@ -101,7 +134,7 @@ export function authGuardPlugin(options: GuardPluginOptions = {}) {
                 }
             }
 
-            const session = await resolveSession(request.headers)
+            const session = normalizeSession(await resolveSession(request))
             if (!session) {
                 return {
                     authRequirement: requirement,

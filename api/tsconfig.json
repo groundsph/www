@@ -4,6 +4,10 @@
     "lib": ["ESNext"],
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "baseUrl": "..",
+    "paths": {
+      "@/*": ["*"]
+    },
     "types": ["bun-types"],
     "strict": true,
     "noEmit": true,
@@ -12,10 +16,7 @@
     "resolveJsonModule": true,
     "esModuleInterop": true,
     "allowJs": true,
-    "verbatimModuleSyntax": true,
-    "paths": {
-      "@/*": ["../*"]
-    }
+    "verbatimModuleSyntax": true
   },
   "include": ["src/**/*.ts", "tests/**/*.ts"],
   "exclude": ["node_modules"]

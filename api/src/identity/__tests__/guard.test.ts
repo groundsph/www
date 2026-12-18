@@ -29,15 +29,15 @@ function makeProfile(overrides: Partial<TestProfile> & { id: string }): TestProf
     }
 }
 
-function makeIdentity(profiles: Map<string, TestProfile>) {
+function makeIdentity(users: Map<string, TestProfile>) {
     const tokens = new Map<string, string>()
-    for (const id of profiles.keys()) tokens.set(`token-${id}`, id)
+    for (const id of users.keys()) tokens.set(`token-${id}`, id)
     const loadCalls: string[] = []
     return {
         tokens,
         loadCalls,
-        resolveSession: async (headers: Headers) => {
-            const cookie = headers.get("cookie") ?? ""
+        resolveSession: async (request: Request) => {
+            const cookie = request.headers.get("cookie") ?? ""
             const match = cookie.match(/(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=([^;]+)/)
             if (!match) return null
             const userId = tokens.get(match[1]!)
@@ -56,7 +56,7 @@ function makeIdentity(profiles: Map<string, TestProfile>) {
         },
         loadProfile: async (userId: string) => {
             loadCalls.push(userId)
-            return profiles.get(userId) ?? null
+            return users.get(userId) ?? null
         },
     }
 }
@@ -76,8 +76,8 @@ function errorEnvelope(body: unknown): {
 
 describe("auth guard boundary", () => {
     test("a route with no requirement refuses an anonymous caller and a declared session route serves a signed-in caller", async () => {
-        const profiles = new Map([["user-1", makeProfile({ id: "user-1" })]])
-        const identity = makeIdentity(profiles)
+        const users = new Map([["user-1", makeProfile({ id: "user-1" })]])
+        const identity = makeIdentity(users)
         const app = createApp({
             allowedOrigins: [TRUSTED_ORIGIN],
             identity: {
@@ -120,13 +120,13 @@ describe("auth guard boundary", () => {
     })
 
     test("a staff route is refused for a signed-in non-staff caller", async () => {
-        const profiles = new Map([
+        const users = new Map([
             ["plain", makeProfile({ id: "plain", role: "user" })],
             ["writer", makeProfile({ id: "writer", role: "writer" })],
             ["mod", makeProfile({ id: "mod", role: "moderator" })],
             ["admin", makeProfile({ id: "admin", role: "admin" })],
         ])
-        const identity = makeIdentity(profiles)
+        const identity = makeIdentity(users)
         const app = createApp({
             allowedOrigins: [TRUSTED_ORIGIN],
             identity: {
@@ -161,7 +161,7 @@ describe("auth guard boundary", () => {
     })
 
     test("a moderator outside their assigned regions gets the same response as a missing resource", async () => {
-        const profiles = new Map([
+        const users = new Map([
             [
                 "mod",
                 makeProfile({ id: "mod", role: "moderator", moderatorRegions: ["Metro Manila"] }),
@@ -169,7 +169,7 @@ describe("auth guard boundary", () => {
             ["admin", makeProfile({ id: "admin", role: "admin", moderatorRegions: [] })],
             ["unscoped", makeProfile({ id: "unscoped", role: "moderator", moderatorRegions: [] })],
         ])
-        const identity = makeIdentity(profiles)
+        const identity = makeIdentity(users)
         const app = createApp({
             allowedOrigins: [TRUSTED_ORIGIN],
             identity: {
@@ -231,10 +231,10 @@ describe("auth guard boundary", () => {
     })
 
     test("role, privacy and profile completion are read again on every request rather than from the session", async () => {
-        const profiles = new Map([
+        const users = new Map([
             ["user-1", makeProfile({ id: "user-1", role: "user", isPrivate: false, profileCompleted: false })],
         ])
-        const identity = makeIdentity(profiles)
+        const identity = makeIdentity(users)
         const app = createApp({
             allowedOrigins: [TRUSTED_ORIGIN],
             identity: {
@@ -273,7 +273,7 @@ describe("auth guard boundary", () => {
         )
         expect(staffBefore.status).toBe(403)
 
-        profiles.set(
+        users.set(
             "user-1",
             makeProfile({
                 id: "user-1",
@@ -305,11 +305,11 @@ describe("auth guard boundary", () => {
     })
 
     test("the API ignores a caller-supplied viewer identity and derives privacy from the session", async () => {
-        const profiles = new Map([
+        const users = new Map([
             ["user-a", makeProfile({ id: "user-a", isPrivate: false })],
             ["user-b", makeProfile({ id: "user-b", isPrivate: true })],
         ])
-        const identity = makeIdentity(profiles)
+        const identity = makeIdentity(users)
         const app = createApp({
             allowedOrigins: [TRUSTED_ORIGIN],
             identity: {
@@ -377,8 +377,8 @@ describe("auth guard boundary", () => {
     })
 
     test("a mutating route reached with a cookie session and an untrusted origin is refused", async () => {
-        const profiles = new Map([["user-1", makeProfile({ id: "user-1" })]])
-        const identity = makeIdentity(profiles)
+        const users = new Map([["user-1", makeProfile({ id: "user-1" })]])
+        const identity = makeIdentity(users)
         const app = createApp({
             allowedOrigins: [TRUSTED_ORIGIN],
             identity: {

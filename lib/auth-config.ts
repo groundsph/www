@@ -1,6 +1,8 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
+import { eq } from "drizzle-orm"
 import { db } from "@/db"
+import { profileFieldsForNewUser } from "@/utils/auth/profile-provisioning"
 import { admin, apiKey, lastLoginMethod } from "better-auth/plugins"
 import { passkey } from "@better-auth/passkey"
 import * as authSchema from "@/db/schema/auth"
@@ -29,6 +31,42 @@ export const authConfig = {
                                 "Signups with @grounds.ph email addresses are not allowed. Please use a different email.",
                         })
                     }
+                },
+                after: async (user, context) => {
+                    const adapterId = (
+                        context as
+                            | {
+                                  context?: {
+                                      adapter?: {
+                                          options?: {
+                                              adapterConfig?: { adapterId?: string }
+                                          }
+                                      }
+                                  }
+                              }
+                            | null
+                            | undefined
+                    )?.context?.adapter?.options?.adapterConfig?.adapterId
+                    // The in-memory adapter strips columns outside Better Auth's
+                    // declared schema; the real Postgres table carries them.
+                    if (adapterId === "memory") return
+
+                    const rows = await db
+                        .select({ username: authSchema.user.username })
+                        .from(authSchema.user)
+                    const existingUsernames = rows
+                        .map((row) => row.username)
+                        .filter((username): username is string => Boolean(username))
+
+                    await db
+                        .update(authSchema.user)
+                        .set(
+                            profileFieldsForNewUser(
+                                { id: user.id, email: user.email },
+                                existingUsernames
+                            )
+                        )
+                        .where(eq(authSchema.user.id, user.id))
                 },
             },
         },

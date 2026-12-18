@@ -16,6 +16,8 @@ export {
     type AuthRequirement,
     type AuthSession,
     type IdentityOptions,
+    type IdentitySessionInput,
+    type IdentitySessionResolver,
     type RegionResolver,
     type RegionScopeContext,
     type UserRole,

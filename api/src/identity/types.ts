@@ -5,7 +5,7 @@ export type UserRole = (typeof USER_ROLES)[number]
 export interface AuthSession {
     id: string
     userId: string
-    expiresAt: Date | string
+    expiresAt?: Date | string
     user: {
         id: string
         email?: string | null
@@ -13,6 +13,23 @@ export interface AuthSession {
         image?: string | null
     }
 }
+
+export interface IdentitySessionInput {
+    id: string
+    userId?: string
+    expiresAt?: Date | string
+    role?: string | null
+    user?: {
+        id?: string
+        email?: string | null
+        name?: string | null
+        image?: string | null
+    }
+}
+
+export type IdentitySessionResolver = (
+    request: Request,
+) => Promise<AuthSession | IdentitySessionInput | null>
 
 export interface ViewerProfile {
     id: string
@@ -50,7 +67,7 @@ export type AuthRequirement =
     | { role: UserRole; region?: RegionResolver }
 
 export interface IdentityOptions {
-    resolveSession?: (headers: Headers) => Promise<AuthSession | null>
+    resolveSession?: IdentitySessionResolver
     loadProfile?: (userId: string) => Promise<ViewerProfile | null>
 }
 
