@@ -31,6 +31,7 @@ import {
     readClientVersion,
     versioningPlugin,
 } from "./platform"
+import { rateLimitPlugin, type RateLimitPluginOptions } from "./rate-limit"
 
 export const READINESS_TIMEOUT_MS = 2000
 
@@ -131,6 +132,7 @@ export type CreateAppOptions = ContractOptions &
     PlatformOptions & {
         databaseUrl?: string
         platform?: PlatformConfig
+        rateLimit?: RateLimitPluginOptions
     }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -144,6 +146,7 @@ export function createApp(options: CreateAppOptions = {}) {
                 storage: options.storage,
             })
         )
+        .use(rateLimitPlugin(options.rateLimit))
 
     const health = () => ({ status: "ok" })
     const ready = async ({ set }: { set: { status?: number | string } }) => {

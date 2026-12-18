@@ -15,7 +15,7 @@ const ALLOWED_METHODS = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
 const ALLOWED_HEADERS =
     "content-type, authorization, x-request-id, idempotency-key, x-app-version, x-client-version, x-platform, x-device-id"
 const EXPOSED_HEADERS =
-    "X-Request-Id, X-Server-Time, Retry-After, RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset, Deprecation, Sunset"
+    "X-Request-Id, X-Server-Time, Retry-After, RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, Deprecation, Sunset"
 
 export interface ContractOptions {
     allowedOrigins?: readonly string[]
