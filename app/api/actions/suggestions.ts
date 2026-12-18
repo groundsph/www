@@ -1,7 +1,7 @@
 'use server'
 
 import { db } from "@/db"
-import { cafes, cafeEditSuggestions, profiles, user } from "@/db/schema"
+import { cafes, cafeEditSuggestions, user } from "@/db/schema"
 import { eq, desc, count as drizzleCount, inArray, and } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import { sendSuggestionApprovedEmail, sendSuggestionRejectedEmail } from "@/utils/email"
@@ -143,12 +143,12 @@ export async function submitEditSuggestion(
 
     // Notify Discord
     const profileResult = await db
-        .select({ displayName: profiles.displayName, username: profiles.username })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
+        .select({ displayName: user.name, username: user.username })
+        .from(user)
+        .where(eq(user.id, currentUser.id))
         .limit(1)
 
-    const submitterName = profileResult[0]?.displayName || profileResult[0]?.username
+    const submitterName = profileResult[0]?.displayName || profileResult[0]?.username || undefined
     const suggestedFields = Object.keys(changes)
 
     await notifyDiscordEditSuggestion(
@@ -224,9 +224,9 @@ async function isAdmin(): Promise<boolean> {
     if (!currentUser) return false
 
     const result = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
+        .select({ role: user.role })
+        .from(user)
+        .where(eq(user.id, currentUser.id))
         .limit(1)
 
     const role = result[0]?.role
@@ -264,13 +264,13 @@ export async function getPendingSuggestions(): Promise<EditSuggestion[]> {
             cafeName: cafes.name,
             cafeSlug: cafes.slug,
             cafeThumbnail: cafes.thumbnail,
-            authorDisplayName: profiles.displayName,
-            authorUsername: profiles.username,
-            authorAvatarUrl: profiles.avatarUrl,
+            authorDisplayName: user.name,
+            authorUsername: user.username,
+            authorAvatarUrl: user.image,
         })
         .from(cafeEditSuggestions)
         .leftJoin(cafes, eq(cafeEditSuggestions.cafeId, cafes.id))
-        .leftJoin(profiles, eq(cafeEditSuggestions.userId, profiles.id))
+        .leftJoin(user, eq(cafeEditSuggestions.userId, user.id))
         .where(and(...whereConditions))
         .orderBy(cafeEditSuggestions.createdAt)
 
@@ -320,12 +320,12 @@ export async function getCafeSuggestions(cafeId: string): Promise<EditSuggestion
             updatedAt: cafeEditSuggestions.updatedAt,
             reviewedAt: cafeEditSuggestions.reviewedAt,
             reviewedBy: cafeEditSuggestions.reviewedBy,
-            authorDisplayName: profiles.displayName,
-            authorUsername: profiles.username,
-            authorAvatarUrl: profiles.avatarUrl,
+            authorDisplayName: user.name,
+            authorUsername: user.username,
+            authorAvatarUrl: user.image,
         })
         .from(cafeEditSuggestions)
-        .leftJoin(profiles, eq(cafeEditSuggestions.userId, profiles.id))
+        .leftJoin(user, eq(cafeEditSuggestions.userId, user.id))
         .where(eq(cafeEditSuggestions.cafeId, cafeId))
         .orderBy(desc(cafeEditSuggestions.createdAt))
 
@@ -361,9 +361,9 @@ export async function approveSuggestion(
     if (!currentUser) return { success: false, error: "Not authenticated" }
 
     const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
+        .select({ role: user.role })
+        .from(user)
+        .where(eq(user.id, currentUser.id))
         .limit(1)
 
     const role = profileResult[0]?.role
@@ -460,7 +460,7 @@ export async function approveSuggestion(
     // Get cafe and author info for email
     const [cafeData, authorProfile, authorUser] = await Promise.all([
         db.select({ name: cafes.name, slug: cafes.slug }).from(cafes).where(eq(cafes.id, suggestion.cafeId!)).limit(1),
-        db.select({ displayName: profiles.displayName, username: profiles.username }).from(profiles).where(eq(profiles.id, suggestion.userId)).limit(1),
+        db.select({ displayName: user.name, username: user.username }).from(user).where(eq(user.id, suggestion.userId)).limit(1),
         db.select({ email: user.email }).from(user).where(eq(user.id, suggestion.userId)).limit(1),
     ])
 
@@ -473,7 +473,7 @@ export async function approveSuggestion(
             email,
             cafe.name,
             cafe.slug,
-            author.displayName || author.username
+            author.displayName || author.username || undefined
         )
 
         // Log contribution
@@ -503,9 +503,9 @@ export async function rejectSuggestion(
     if (!currentUser) return { success: false, error: "Not authenticated" }
 
     const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
+        .select({ role: user.role })
+        .from(user)
+        .where(eq(user.id, currentUser.id))
         .limit(1)
 
     const role = profileResult[0]?.role
@@ -552,7 +552,7 @@ export async function rejectSuggestion(
     // Send email to author
     const [cafeData, authorProfile, authorUser] = await Promise.all([
         db.select({ name: cafes.name }).from(cafes).where(eq(cafes.id, suggestion.cafeId!)).limit(1),
-        db.select({ displayName: profiles.displayName, username: profiles.username }).from(profiles).where(eq(profiles.id, suggestion.userId)).limit(1),
+        db.select({ displayName: user.name, username: user.username }).from(user).where(eq(user.id, suggestion.userId)).limit(1),
         db.select({ email: user.email }).from(user).where(eq(user.id, suggestion.userId)).limit(1),
     ])
 
@@ -564,7 +564,7 @@ export async function rejectSuggestion(
         await sendSuggestionRejectedEmail(
             email,
             cafe.name,
-            author.displayName || author.username,
+            author.displayName || author.username || undefined,
             adminNotes
         )
     }

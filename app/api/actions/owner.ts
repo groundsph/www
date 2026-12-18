@@ -9,7 +9,7 @@ import {
     cafeMenuItems,
     cafeRatingStats,
     reviews,
-    profiles,
+    user as userTable,
     ownerReviewResponses,
     ownerVerificationRequests,
 } from "@/db/schema"
@@ -691,13 +691,13 @@ export async function getCafeReviewsForOwner(cafeId: string): Promise<{
             createdAt: reviews.createdAt,
             isPinnedByOwner: reviews.isPinnedByOwner,
             pinnedAt: reviews.pinnedAt,
-            authorId: profiles.id,
-            authorUsername: profiles.username,
-            authorDisplayName: profiles.displayName,
-            authorAvatarUrl: profiles.avatarUrl,
+            authorId: userTable.id,
+            authorUsername: userTable.username,
+            authorDisplayName: userTable.name,
+            authorAvatarUrl: userTable.image,
         })
         .from(reviews)
-        .leftJoin(profiles, eq(reviews.userId, profiles.id))
+        .leftJoin(userTable, eq(reviews.userId, userTable.id))
         .where(and(
             eq(reviews.cafeId, cafeId),
             eq(reviews.status, 'published')
@@ -971,9 +971,9 @@ export async function addMenuItem(
 
     // Check if admin
     const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, user.id))
+        .select({ role: userTable.role })
+        .from(userTable)
+        .where(eq(userTable.id, user.id))
         .limit(1)
 
     const isAdmin = profileResult[0]?.role && ['admin', 'moderator'].includes(profileResult[0].role)
@@ -1078,9 +1078,9 @@ export async function updateMenuItem(
 
     // Check if admin
     const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, user.id))
+        .select({ role: userTable.role })
+        .from(userTable)
+        .where(eq(userTable.id, user.id))
         .limit(1)
 
     const isAdmin = profileResult[0]?.role && ['admin', 'moderator'].includes(profileResult[0].role)
@@ -1166,9 +1166,9 @@ export async function deleteMenuItem(itemId: string): Promise<OwnerActionResult>
 
     // Check if admin
     const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, user.id))
+        .select({ role: userTable.role })
+        .from(userTable)
+        .where(eq(userTable.id, user.id))
         .limit(1)
 
     const isAdmin = profileResult[0]?.role && ['admin', 'moderator'].includes(profileResult[0].role)
@@ -1228,12 +1228,12 @@ export async function getOwnerResponseForReview(
             response: ownerReviewResponses.response,
             createdAt: ownerReviewResponses.createdAt,
             updatedAt: ownerReviewResponses.updatedAt,
-            ownerUsername: profiles.username,
-            ownerDisplayName: profiles.displayName,
-            ownerAvatarUrl: profiles.avatarUrl,
+            ownerUsername: userTable.username,
+            ownerDisplayName: userTable.name,
+            ownerAvatarUrl: userTable.image,
         })
         .from(ownerReviewResponses)
-        .leftJoin(profiles, eq(ownerReviewResponses.ownerId, profiles.id))
+        .leftJoin(userTable, eq(ownerReviewResponses.ownerId, userTable.id))
         .where(eq(ownerReviewResponses.reviewId, reviewId))
         .limit(1)
 
@@ -1279,12 +1279,12 @@ export async function getOwnerResponsesForCafe(
             response: ownerReviewResponses.response,
             createdAt: ownerReviewResponses.createdAt,
             updatedAt: ownerReviewResponses.updatedAt,
-            ownerUsername: profiles.username,
-            ownerDisplayName: profiles.displayName,
-            ownerAvatarUrl: profiles.avatarUrl,
+            ownerUsername: userTable.username,
+            ownerDisplayName: userTable.name,
+            ownerAvatarUrl: userTable.image,
         })
         .from(ownerReviewResponses)
-        .leftJoin(profiles, eq(ownerReviewResponses.ownerId, profiles.id))
+        .leftJoin(userTable, eq(ownerReviewResponses.ownerId, userTable.id))
         .where(inArray(ownerReviewResponses.reviewId, reviewIds))
 
     return new Map(

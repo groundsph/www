@@ -4,7 +4,7 @@ import { toStoredThumbnail } from "@/utils/extras"
 import { db } from "@/db"
 import { PLACEHOLDER_THUMBNAIL } from "@/utils/extras"
 import { getCurrentUser } from "@/lib/auth"
-import { cafes, cafeRatingStats, cafeStories, profiles, reviews, reviewInteractions, ownerReviewResponses, featuredSchedules } from "@/db/schema"
+import { cafes, cafeRatingStats, cafeStories,  user as userTable, reviews, reviewInteractions, ownerReviewResponses, featuredSchedules } from "@/db/schema"
 import { eq, and, or, desc, gte, lte, ne, isNull, ilike, count, sql, inArray, SQL } from "drizzle-orm"
 import { getManilaDayOfYear, getManilaWeekdayKey } from "@/utils/date/leaderboard-months"
 import { CafeFilters, CafeWithRatings } from "@/utils/types/extra"
@@ -237,18 +237,19 @@ export async function getCafeBySlug(slug: string, options: { includeTest?: boole
             .limit(1),
         cafe.contributorId
             ? db.select({
-                id: profiles.id,
-                username: profiles.username,
-                displayName: profiles.displayName,
-                avatarUrl: profiles.avatarUrl,
+                id: userTable.id,
+                username: userTable.username,
+                displayName: userTable.name,
+                avatarUrl: userTable.image,
             })
-                .from(profiles)
-                .where(eq(profiles.id, cafe.contributorId))
+                .from(userTable)
+                .where(eq(userTable.id, cafe.contributorId))
                 .limit(1)
             : Promise.resolve([]),
     ])
 
-    const result = mapCafeToSnakeCase(cafe, storyResult[0], contributorResult[0])
+    const contributor = contributorResult[0]
+    const result = mapCafeToSnakeCase(cafe, storyResult[0], contributor ? { ...contributor, username: contributor.username ?? "" } : undefined)
         // Add gallery
         ; (result as CafeWithRatings & { gallery: string[] | null }).gallery = cafe.gallery
     return result
@@ -823,12 +824,12 @@ export async function getReviewsByCafeId(cafeId: string) {
             isEdited: reviews.isEdited,
             isPinnedByOwner: reviews.isPinnedByOwner,
             pinnedAt: reviews.pinnedAt,
-            authorDisplayName: profiles.displayName,
-            authorUsername: profiles.username,
-            authorAvatarUrl: profiles.avatarUrl,
+            authorDisplayName: userTable.name,
+            authorUsername: userTable.username,
+            authorAvatarUrl: userTable.image,
         })
         .from(reviews)
-        .leftJoin(profiles, eq(reviews.userId, profiles.id))
+        .leftJoin(userTable, eq(reviews.userId, userTable.id))
         .where(and(eq(reviews.cafeId, cafeId), eq(reviews.status, "published")))
         .orderBy(desc(reviews.isPinnedByOwner), desc(reviews.createdAt))
 
@@ -847,11 +848,11 @@ export async function getReviewsByCafeId(cafeId: string) {
             createdAt: ownerReviewResponses.createdAt,
             updatedAt: ownerReviewResponses.updatedAt,
             ownerId: ownerReviewResponses.ownerId,
-            ownerDisplayName: profiles.displayName,
-            ownerAvatarUrl: profiles.avatarUrl,
+            ownerDisplayName: userTable.name,
+            ownerAvatarUrl: userTable.image,
         })
             .from(ownerReviewResponses)
-            .leftJoin(profiles, eq(ownerReviewResponses.ownerId, profiles.id))
+            .leftJoin(userTable, eq(ownerReviewResponses.ownerId, userTable.id))
             .where(inArray(ownerReviewResponses.reviewId, reviewIds)),
     ])
 
@@ -918,12 +919,12 @@ export async function getReviewsByCafeIdPaginated(
             isEdited: reviews.isEdited,
             isPinnedByOwner: reviews.isPinnedByOwner,
             pinnedAt: reviews.pinnedAt,
-            authorDisplayName: profiles.displayName,
-            authorUsername: profiles.username,
-            authorAvatarUrl: profiles.avatarUrl,
+            authorDisplayName: userTable.name,
+            authorUsername: userTable.username,
+            authorAvatarUrl: userTable.image,
         })
         .from(reviews)
-        .leftJoin(profiles, eq(reviews.userId, profiles.id))
+        .leftJoin(userTable, eq(reviews.userId, userTable.id))
         .where(and(eq(reviews.cafeId, cafeId), eq(reviews.status, "published")))
         .orderBy(desc(reviews.isPinnedByOwner), desc(reviews.createdAt))
         .limit(limit)
@@ -950,11 +951,11 @@ export async function getReviewsByCafeIdPaginated(
             createdAt: ownerReviewResponses.createdAt,
             updatedAt: ownerReviewResponses.updatedAt,
             ownerId: ownerReviewResponses.ownerId,
-            ownerDisplayName: profiles.displayName,
-            ownerAvatarUrl: profiles.avatarUrl,
+            ownerDisplayName: userTable.name,
+            ownerAvatarUrl: userTable.image,
         })
             .from(ownerReviewResponses)
-            .leftJoin(profiles, eq(ownerReviewResponses.ownerId, profiles.id))
+            .leftJoin(userTable, eq(ownerReviewResponses.ownerId, userTable.id))
             .where(inArray(ownerReviewResponses.reviewId, reviewIds)),
     ])
 
