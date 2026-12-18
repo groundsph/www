@@ -40,6 +40,10 @@ function getRequestMeta(request: Request): RequestMeta {
     return meta
 }
 
+export function getRequestServerTime(request: Request): string {
+    return getRequestMeta(request).serverTime
+}
+
 type HeaderBag = Record<string, string | number | undefined>
 
 function readHeader(headers: HeaderBag, name: string): string | undefined {

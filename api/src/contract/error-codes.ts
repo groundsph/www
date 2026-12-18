@@ -45,6 +45,11 @@ export const ERROR_CODE_DEFINITIONS = {
         retryable: true,
         message: "Too many requests. Try again later.",
     },
+    app_version_unsupported: {
+        status: 426,
+        retryable: false,
+        message: "This app version is no longer supported. Please update to continue.",
+    },
     internal_error: {
         status: 500,
         retryable: true,
