@@ -127,10 +127,12 @@ following when it is built:
   by ticket **26** and the Storage section of `2026-12-11-api-platform.md`.
 - **Price level recompute**: every menu write path now recomputes `cafes.price_level` from the
   available items (average price, applied only once the cafe has at least five available items) —
-  owner add/update/delete, suggestion approve, batch approve, menu-scan save and cafe submission
-  (submission was the gap; fixed in the same pass). `scripts/recompute-price-levels.ts` (dry run by
-  default, `--apply` to write) backfilled existing cafes: 6 cafes with menu items, 2 below the
-  five-item threshold, 0 changes needed. Absorbed by tickets **32**, **46** and **49**.
+  owner add/update/delete, suggestion approve, batch approve and menu-scan save. A cafe submission
+  with menu items computes the level **before** inserting the cafe row (so the created row is
+  accurate; the submitter's pick is the fallback below five items) and refreshes it after the items
+  are written. `scripts/recompute-price-levels.ts` (dry run by default, `--apply` to write) backfilled
+  existing cafes: 6 cafes with menu items, 2 below the five-item threshold, 0 changes needed.
+  Absorbed by tickets **32**, **46** and **49**.
 - **Brand and type**: user-facing copy and metadata read **GroundsPH** everywhere (no dotted or spaced
   variants) and the site is DM Sans only. No API surface changes; API error copy and OpenAPI examples
   should follow the same naming rule.

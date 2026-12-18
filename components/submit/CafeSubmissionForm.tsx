@@ -2620,7 +2620,10 @@ export default function CafeSubmissionForm({
                                     </label>
                                     <p className='text-xs text-text/50 mb-3'>
                                         Based on average drink prices (coffee,
-                                        specialty drinks)
+                                        specialty drinks). Derived automatically
+                                        from your menu items when the menu has
+                                        five or more items — your pick is the
+                                        fallback.
                                     </p>
                                     <div className='flex gap-3'>
                                         {[

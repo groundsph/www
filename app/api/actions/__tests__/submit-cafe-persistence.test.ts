@@ -166,6 +166,31 @@ describe("submitCafe persistence", () => {
         expect(result.warnings).toBeUndefined()
     })
 
+    it("creates the cafe with a price level derived from submitted menu items", async () => {
+        const result = await submitCafe(submission({ price_level: "budget" }), null, [], [
+            menuItem({ name: "Latte", price: 300 }),
+            menuItem({ name: "Mocha", price: 320 }),
+            menuItem({ name: "Cappuccino", price: 310 }),
+            menuItem({ name: "Flat White", price: 330 }),
+            menuItem({ name: "Cold Brew", price: 290 }),
+        ])
+        expect(result.success).toBe(true)
+
+        const cafeInsert = inserts.find((call) => call.table === cafes)
+        expect(cafeInsert?.payload.priceLevel).toBe("premium")
+    })
+
+    it("keeps the submitter's price level when the submitted menu is too small to derive one", async () => {
+        const result = await submitCafe(submission({ price_level: "mid" }), null, [], [
+            menuItem({ name: "Latte", price: 120 }),
+            menuItem({ name: "Mocha", price: 130 }),
+        ])
+        expect(result.success).toBe(true)
+
+        const cafeInsert = inserts.find((call) => call.table === cafes)
+        expect(cafeInsert?.payload.priceLevel).toBe("mid")
+    })
+
     it("recomputes the price level after menu items are inserted", async () => {
         const result = await submitCafe(submission(), null, [], [menuItem()])
         expect(result.success).toBe(true)

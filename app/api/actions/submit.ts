@@ -13,6 +13,7 @@ import { generateSlug } from "@/utils/slug"
 import { serializePaymentMethods } from "@/utils/payment-methods"
 import { escapeLikePattern } from "@/utils/sql-like"
 import { normalizeAllergens } from "@/utils/allergens"
+import { calculatePriceLevel } from "@/utils/price-level"
 
 
 
@@ -282,6 +283,14 @@ export async function submitCafe(
             : null
         const socialsJson = validData.socials.length > 0 ? validData.socials : null
 
+        // Derive the price level from the submitted menu up front so the row is
+        // created accurate (same five-item rule as every menu write path). The
+        // submitter's own selection is the fallback when the menu is too small
+        // to average.
+        const derivedPriceLevel = calculatePriceLevel(
+            menuItems.map((item) => item.price)
+        )
+
         const [cafe] = await db.insert(cafes).values({
             name: validData.name.trim(),
             slug,
@@ -316,7 +325,7 @@ export async function submitCafe(
             isWorkFriendly: validData.is_work_friendly,
 
             // Details
-            priceLevel: validData.price_level,
+            priceLevel: derivedPriceLevel ?? validData.price_level,
             coffeeStyle: validData.coffee_style ?? null,
             paymentMethods: serializePaymentMethods(validData.payment_methods) || null,
             specialty: validData.specialty.length > 0 ? validData.specialty : null,

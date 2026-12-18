@@ -19,7 +19,8 @@ unbounded contact form. Misses the review queue.
 
 - [ ] [test] A signed-in person submits a cafe with photos and staged menu items, and duplicate detection
   by name and proximity still applies
-- [ ] [test] A submission whose menu reaches five available items recomputes the cafe's price level
+- [ ] [test] A submission whose menu reaches five available items creates the cafe with a price level
+  derived from its items (the submitter's selection is the fallback below five items)
 - [ ] [test] A submitted cafe is queued for review and does not appear publicly
 - [ ] [test] A retry with the same idempotency key does not create a second submission
 - [ ] [test] The contact form is rate limited and does not require a session
