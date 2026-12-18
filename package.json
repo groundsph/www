@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "bun test --isolate --path-ignore-patterns 'api/**'",
+    "differential": "bun run scripts/differential.ts",
     "merge": "git checkout prod && git merge dev && git push origin prod && git checkout dev",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
