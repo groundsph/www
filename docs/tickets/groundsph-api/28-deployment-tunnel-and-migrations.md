@@ -15,13 +15,13 @@ shared root files and a migration that runs twice. Misses anything about request
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/53
 **Tracker state:** in_progress
-**Status:** in_progress
+**Status:** done
 
-- [ ] [test] The public hostname answers the liveness endpoint and the readiness endpoint, and the
+- [x] [test] The public hostname answers the liveness endpoint and the readiness endpoint, and the
   readiness endpoint fails when the database is unreachable
-- [ ] [test] A push touching only the service directory does not rebuild the website, and a push touching
+- [x] [test] A push touching only the service directory does not rebuild the website, and a push touching
   only the website does not rebuild the service
-- [ ] [test] A migration runs exactly once even when two instances start at the same time
-- [ ] [inspect] The tunnel route for the public hostname points at the service, and the report names what
+- [x] [test] A migration runs exactly once even when two instances start at the same time
+- [x] [inspect] The tunnel route for the public hostname points at the service, and the report names what
   it targets
-- [ ] [inspect] A failed build leaves the previous container serving
+- [x] [inspect] A failed build leaves the previous container serving
