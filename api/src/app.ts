@@ -3,6 +3,7 @@ import { Client } from "pg"
 import {
     ApiError,
     contractPlugin,
+    getRequestServerTime,
     listErrorCodes,
     type ContractOptions,
 } from "./contract"
@@ -13,18 +14,23 @@ import {
 } from "./platform/client-errors"
 import {
     loadPlatformConfig,
-    staticMetaFlags,
     type PlatformConfig,
+    type PlatformOptions,
 } from "./platform/config"
-import { listDeprecations } from "./platform/deprecations"
+import {
+    collectDeprecations,
+    type RouteRecord,
+} from "./platform/deprecations"
 import { readFlagsForClient } from "./platform/flags"
 import { resolveSharedLink } from "./platform/links"
-import { platformPlugin } from "./platform/plugin"
 import { buildStatusReport } from "./platform/status"
 import {
-    isVersionBelow,
-    readRequestAppVersion,
-} from "./platform/version"
+    API_VERSION,
+    apiPath,
+    buildMetaResponse,
+    readClientVersion,
+    versioningPlugin,
+} from "./platform"
 
 export const READINESS_TIMEOUT_MS = 2000
 
@@ -75,77 +81,161 @@ const errorCodeListSchema = t.Object({
     ),
 })
 
+const metaSchema = t.Object({
+    server_time: t.String(),
+    api_version: t.String(),
+    min_app_version: t.String(),
+    latest_app_version: t.String(),
+    min_client_version: t.String(),
+    latest_client_version: t.String(),
+    update_required: t.Boolean(),
+    maintenance: t.Boolean(),
+    flags: t.Record(t.String(), t.Any()),
+    limits: t.Object({
+        upload_bytes: t.Number(),
+        page_size: t.Number(),
+        presence_per_day: t.Number(),
+    }),
+    timezone: t.String(),
+    tz: t.String(),
+    api_base: t.String(),
+    cdn_base: t.String(),
+    heartbeat_seconds: t.Number(),
+})
+
+const deprecationListSchema = t.Object({
+    deprecations: t.Array(
+        t.Object({
+            id: t.String(),
+            endpoint: t.String(),
+            path: t.String(),
+            method: t.String(),
+            deprecated_at: t.String(),
+            sunset_at: t.String(),
+            sunset: t.String(),
+            replacement: t.Union([t.String(), t.Null()]),
+            message: t.Optional(t.String()),
+            description: t.String(),
+        }),
+    ),
+})
+
+const versionSchema = t.Object({
+    api_version: t.String(),
+    min_app_version: t.String(),
+    latest_app_version: t.String(),
+})
+
 export type CreateAppOptions = ContractOptions &
-    MediaOptions & {
+    MediaOptions &
+    PlatformOptions & {
         databaseUrl?: string
         platform?: PlatformConfig
     }
 
 export function createApp(options: CreateAppOptions = {}) {
+    const platform = options.platform ?? loadPlatformConfig(process.env, options)
     const app = new Elysia({ systemRouter: false })
-    const platformConfig = options.platform ?? loadPlatformConfig()
+        .use(contractPlugin(options))
+        .use(versioningPlugin(platform))
+        .use(
+            mediaPlugin({
+                resolveSession: options.resolveSession,
+                storage: options.storage,
+            })
+        )
 
-    app.use(contractPlugin(options))
-    app.use(
-        mediaPlugin({
-            resolveSession: options.resolveSession,
-            storage: options.storage,
+    const health = () => ({ status: "ok" })
+    const ready = async ({ set }: { set: { status?: number | string } }) => {
+        if (!(await databaseIsReachable(options.databaseUrl))) {
+            set.status = 503
+            return { status: "unavailable" }
+        }
+        return { status: "ready" }
+    }
+    const meta = ({ request }: { request: Request }) =>
+        buildMetaResponse(platform, {
+            serverTime: getRequestServerTime(request),
+            clientVersion: readClientVersion(request.headers),
         })
+    const deprecations = () => ({
+        deprecations: collectDeprecations(
+            app.routes as unknown as RouteRecord[],
+            platform.deprecations,
+        ),
+    })
+    const version = () => ({
+        api_version: platform.apiVersion || API_VERSION,
+        min_app_version: platform.minAppVersion,
+        latest_app_version: platform.latestAppVersion,
+    })
+
+    app.get("/healthz", health)
+    app.get("/readyz", ready)
+    app.get(apiPath("/platform/health"), health, {
+        detail: {
+            tags: ["platform"],
+            summary: "Liveness check",
+        },
+    })
+    app.get(apiPath("/platform/readyz"), ready, {
+        detail: {
+            tags: ["platform"],
+            summary: "Readiness check",
+        },
+    })
+    app.get(apiPath("/health"), health, {
+        detail: {
+            tags: ["platform"],
+            summary: "Liveness check",
+        },
+    })
+    app.get(apiPath("/readyz"), ready, {
+        detail: {
+            tags: ["platform"],
+            summary: "Readiness check",
+        },
+    })
+    app.get(apiPath("/platform/meta"), meta, {
+        response: { 200: metaSchema },
+        detail: {
+            tags: ["platform"],
+            summary: "API metadata and connectivity probe",
+        },
+    })
+    app.get(apiPath("/meta"), meta, {
+        response: { 200: metaSchema },
+        detail: {
+            tags: ["platform"],
+            summary: "API metadata and connectivity probe",
+        },
+    })
+    app.get(apiPath("/platform/version"), version, {
+        response: { 200: versionSchema },
+        detail: {
+            tags: ["platform"],
+            summary: "Current API version and supported client versions",
+        },
+    })
+    app.get(apiPath("/version"), version, {
+        response: { 200: versionSchema },
+        detail: {
+            tags: ["platform"],
+            summary: "Current API version and supported client versions",
+        },
+    })
+    app.get(apiPath("/platform/status"), async () =>
+        buildStatusReport(options.databaseUrl, platform),
     )
-    app.use(platformPlugin(platformConfig))
-
-    app.get("/healthz", () => ({ status: "ok" }))
-    app.get("/readyz", async ({ set }) => {
-        if (!(await databaseIsReachable(options.databaseUrl))) {
-            set.status = 503
-            return { status: "unavailable" }
-        }
-        return { status: "ready" }
-    })
-
-    app.get("/v1/platform/health", () => ({ status: "ok" }))
-    app.get("/v1/platform/readyz", async ({ set }) => {
-        if (!(await databaseIsReachable(options.databaseUrl))) {
-            set.status = 503
-            return { status: "unavailable" }
-        }
-        return { status: "ready" }
-    })
-
-    app.get("/v1/platform/meta", ({ request }) => {
-        const requestedVersion = readRequestAppVersion(request.headers)
-        return {
-            server_time: new Date().toISOString(),
-            api_version: platformConfig.apiVersion,
-            min_app_version: platformConfig.minAppVersion,
-            latest_app_version: platformConfig.latestAppVersion,
-            update_required: isVersionBelow(
-                requestedVersion,
-                platformConfig.minAppVersion,
-            ),
-            maintenance: platformConfig.maintenance,
-            flags: staticMetaFlags(),
-            limits: platformConfig.limits,
-            tz: platformConfig.timezone,
-            api_base: platformConfig.apiBase,
-            cdn_base: platformConfig.cdnBase,
-            heartbeat_seconds: platformConfig.heartbeatSeconds,
-        }
-    })
-
-    app.get("/v1/platform/status", async () =>
-        buildStatusReport(options.databaseUrl, platformConfig),
-    )
-
-    app.get("/v1/platform/flags", async ({ request, set }) => {
-        const appVersion = readRequestAppVersion(request.headers)
-        const platform =
+    app.get(apiPath("/platform/flags"), async ({ request, set }) => {
+        const appVersion = readClientVersion(request.headers)
+        const platformHeader =
             request.headers.get("x-platform") ??
             request.headers.get("x-client-platform")
         const deviceId = request.headers.get("x-device-id")
         const flags = await readFlagsForClient(options.databaseUrl, {
             appVersion,
-            platform: platform?.trim().toLowerCase() || null,
+            platform: platformHeader?.trim().toLowerCase() || null,
             deviceId: deviceId?.trim() || null,
         })
         set.headers["cache-control"] = "public, max-age=60"
@@ -157,14 +247,13 @@ export function createApp(options: CreateAppOptions = {}) {
             flags,
             build: {
                 app_version: appVersion,
-                platform: platform?.trim().toLowerCase() || null,
+                platform: platformHeader?.trim().toLowerCase() || null,
             },
             server_time: new Date().toISOString(),
         }
     })
-
     app.post(
-        "/v1/platform/client-errors",
+        apiPath("/platform/client-errors"),
         async ({ request, body, set }) => {
             const input = body as ClientErrorInput
             if (
@@ -184,7 +273,7 @@ export function createApp(options: CreateAppOptions = {}) {
             }
             const { reportId, rate } = await recordClientError(
                 options.databaseUrl,
-                platformConfig,
+                platform,
                 input,
                 request,
             )
@@ -207,21 +296,29 @@ export function createApp(options: CreateAppOptions = {}) {
         },
         { body: clientErrorBodySchema },
     )
-
     app.get(
-        "/v1/platform/links/resolve",
+        apiPath("/platform/links/resolve"),
         ({ query, set }) => {
             set.headers["cache-control"] = "public, max-age=300"
             return resolveSharedLink(query.url)
         },
         { query: linkResolveQuerySchema },
     )
-
-    app.get("/v1/platform/deprecations", () => ({
-        deprecations: listDeprecations(),
-    }))
-
-    app.get("/v1/errors", () => ({ errors: listErrorCodes() }), {
+    app.get(apiPath("/platform/deprecations"), deprecations, {
+        response: { 200: deprecationListSchema },
+        detail: {
+            tags: ["platform"],
+            summary: "Machine-readable deprecation list",
+        },
+    })
+    app.get(apiPath("/meta/deprecations"), deprecations, {
+        response: { 200: deprecationListSchema },
+        detail: {
+            tags: ["platform"],
+            summary: "Machine-readable deprecation list",
+        },
+    })
+    app.get(apiPath("/errors"), () => ({ errors: listErrorCodes() }), {
         response: { 200: errorCodeListSchema },
         detail: {
             tags: ["platform"],
