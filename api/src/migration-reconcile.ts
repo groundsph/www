@@ -1045,6 +1045,13 @@ export function evaluateNetState(
     metadata: SchemaMetadata
 ): boolean {
     if (state.present.size === 0 && state.absent.size === 0) return false
+    if (state.present.size === 0 && metadata.relations.size === 0) {
+        // An absence-only migration (for example one that only drops old
+        // objects) would match a completely empty database vacuously. Require
+        // some application schema to exist before treating absent objects as
+        // proof that the drop happened.
+        return false
+    }
     for (const requirement of state.present.values()) {
         if (!requirementSatisfied(requirement, metadata)) return false
     }
@@ -1077,14 +1084,14 @@ export async function loadSchemaMetadata(
         `SELECT n.nspname AS schema, c.relname AS name
          FROM pg_class c
          JOIN pg_namespace n ON n.oid = c.relnamespace
-         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'drizzle')
            AND c.relkind IN ('r', 'p', 'v', 'm', 'f')`
     )
     const indexes = await client.query<{ schema: string; name: string }>(
         `SELECT n.nspname AS schema, c.relname AS name
          FROM pg_class c
          JOIN pg_namespace n ON n.oid = c.relnamespace
-         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'drizzle')
            AND c.relkind = 'i'`
     )
     const columns = await client.query<{
@@ -1109,7 +1116,7 @@ export async function loadSchemaMetadata(
            ON d.adrelid = a.attrelid AND d.adnum = a.attnum
          WHERE a.attnum > 0
            AND NOT a.attisdropped
-           AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+           AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'drizzle')
            AND c.relkind IN ('r', 'p', 'v', 'm', 'f')`
     )
     const enums = await client.query<{
@@ -1121,7 +1128,7 @@ export async function loadSchemaMetadata(
          FROM pg_type t
          JOIN pg_namespace n ON n.oid = t.typnamespace
          LEFT JOIN pg_enum e ON e.enumtypid = t.oid
-         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'drizzle')
            AND t.typtype = 'e'`
     )
     const constraints = await client.query<{
@@ -1133,13 +1140,13 @@ export async function loadSchemaMetadata(
          FROM pg_constraint con
          JOIN pg_class c ON c.oid = con.conrelid
          JOIN pg_namespace n ON n.oid = c.relnamespace
-         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')`
+         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'drizzle')`
     )
     const functions = await client.query<{ schema: string; name: string }>(
         `SELECT n.nspname AS schema, p.proname AS name
          FROM pg_proc p
          JOIN pg_namespace n ON n.oid = p.pronamespace
-         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')`
+         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'drizzle')`
     )
     const extensions = await client.query<{ name: string }>(
         `SELECT extname AS name FROM pg_extension`

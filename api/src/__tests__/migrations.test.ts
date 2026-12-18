@@ -436,4 +436,53 @@ describe("scheduled migration runner", () => {
         },
         20_000
     )
+
+    test.skipIf(adminUrl === null)(
+        "does not baseline a drop-only migration against an empty database",
+        async () => {
+            const database = await createTemporaryDatabase(adminUrl!)
+            const fixture = writeFixture([
+                {
+                    tag: "0000_create_objects",
+                    sql: [
+                        `CREATE TABLE "kept_table" ("id" serial PRIMARY KEY);`,
+                        "--> statement-breakpoint",
+                        `CREATE TABLE "retired_table" ("id" serial PRIMARY KEY);`,
+                        "",
+                    ].join("\n"),
+                },
+                {
+                    tag: "0001_drop_retired",
+                    sql: `DROP TABLE "retired_table";`,
+                },
+            ])
+            try {
+                const result = await runMigrationProcess(database.url, fixture.dir)
+                expect(result.code, result.stderr).toBe(0)
+                expect(result.stdout).toContain("2 applied, 0 already present")
+                expect(
+                    await countRows(
+                        database.url,
+                        "SELECT count(*)::text AS count FROM information_schema.tables WHERE table_name = 'kept_table'"
+                    )
+                ).toBe(1)
+                expect(
+                    await countRows(
+                        database.url,
+                        "SELECT count(*)::text AS count FROM information_schema.tables WHERE table_name = 'retired_table'"
+                    )
+                ).toBe(0)
+                expect(
+                    await countRows(
+                        database.url,
+                        "SELECT count(*)::text AS count FROM drizzle.__drizzle_migrations"
+                    )
+                ).toBe(2)
+            } finally {
+                fs.rmSync(fixture.dir, { recursive: true, force: true })
+                await dropTemporaryDatabase(adminUrl!, database.name)
+            }
+        },
+        15_000
+    )
 })
