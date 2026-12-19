@@ -9,6 +9,10 @@ import {
 } from "./contract"
 import { mediaPlugin, type MediaOptions } from "./media"
 import {
+    ownerVerificationPlugin,
+    type ProofStorage,
+} from "./owner-verification"
+import {
     recordClientError,
     type ClientErrorInput,
 } from "./platform/client-errors"
@@ -140,6 +144,7 @@ export type CreateAppOptions = ContractOptions &
         identity?: IdentityOptions
         platform?: PlatformConfig
         rateLimit?: RateLimitPluginOptions
+        proofStorage?: ProofStorage
     }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -163,6 +168,13 @@ export function createApp(options: CreateAppOptions = {}) {
                 resolveSession: options.resolveSession,
                 storage: options.storage,
             })
+        )
+        .use(
+            ownerVerificationPlugin({
+                storage:
+                    options.proofStorage ??
+                    (options.storage as unknown as ProofStorage | undefined),
+            }),
         )
         .use(rateLimitPlugin(options.rateLimit))
 
