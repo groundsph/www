@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test"
-import { cafes, profiles } from "@/db/schema"
+import { cafes, profiles, user } from "@/db/schema"
 
 /**
  * Seam S5, the permission half: who may edit a Cafe, and through which surface.
@@ -36,7 +36,7 @@ mock.module("@/db", () => ({
             from: (table: unknown) => ({
                 where: () => ({
                     limit: () => {
-                        if (table === profiles) {
+                        if (table === user || table === profiles) {
                             return Promise.resolve([
                                 { role: mockProfile.role, regions: mockProfile.regions },
                             ])

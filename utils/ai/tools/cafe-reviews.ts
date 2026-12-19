@@ -1,5 +1,5 @@
 import { db } from "@/db"
-import { reviews, profiles } from "@/db/schema"
+import { reviews, user as authUser } from "@/db/schema"
 import { eq, and, desc } from "drizzle-orm"
 import { publicCafeConditions } from "@/utils/filters"
 
@@ -52,12 +52,12 @@ export async function getCafeReviews(
                     isVerifiedVisit: reviews.isVerifiedVisit,
                     likesCount: reviews.likesCount,
                     createdAt: reviews.createdAt,
-                    username: profiles.username,
-                    displayName: profiles.displayName,
-                    avatarUrl: profiles.avatarUrl,
+                    username: authUser.username,
+                    displayName: authUser.name,
+                    avatarUrl: authUser.image,
                 })
                 .from(reviews)
-                .innerJoin(profiles, eq(reviews.userId, profiles.id))
+                .innerJoin(authUser, eq(reviews.userId, authUser.id))
                 .where(
                     and(
                         eq(reviews.cafeId, cafe[0].id),
@@ -87,7 +87,7 @@ export async function getCafeReviews(
                 likesCount: r.likesCount ?? 0,
                 createdAt: r.createdAt?.toISOString() ?? "",
                 author: {
-                    username: r.username,
+                    username: r.username ?? "",
                     displayName: r.displayName,
                     avatarUrl: r.avatarUrl,
                 },

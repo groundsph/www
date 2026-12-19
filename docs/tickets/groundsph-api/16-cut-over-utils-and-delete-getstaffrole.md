@@ -15,9 +15,9 @@ a role read that still goes through a reconciler. Misses the badge rules themsel
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/62
 **Tracker state:** blocked
-**Status:** ready
+**Status:** done
 
-- [ ] [test] No file in this batch references the profile table
-- [ ] [test] The reconciler and its test no longer exist, and nothing calls them
-- [ ] [test] Region access, badge awarding, avatar upload and the AI tools behave as before
-- [ ] [inspect] The report names every role read it changed and confirms each now reads one column
+- [x] [test] No file in this batch references the profile table
+- [x] [test] The reconciler and its test no longer exist, and nothing calls them
+- [x] [test] Region access, badge awarding, avatar upload and the AI tools behave as before
+- [x] [inspect] The report names every role read it changed and confirms each now reads one column

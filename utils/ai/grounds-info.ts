@@ -1,5 +1,5 @@
 import { db } from "@/db"
-import { cafes, blogPosts, cafeCrawls, profiles } from "@/db/schema"
+import { cafes, blogPosts, cafeCrawls, user as authUser } from "@/db/schema"
 import { and, eq, count } from "drizzle-orm"
 import { publicCafeConditions } from "@/utils/filters"
 
@@ -37,7 +37,7 @@ export async function getGroundsInfo(): Promise<GroundsInfo> {
             db.select({ count: count() }).from(cafes).where(and(...publicCafeConditions())),
             db.select({ count: count() }).from(blogPosts).where(eq(blogPosts.status, "published")),
             db.select({ count: count() }).from(cafeCrawls).where(eq(cafeCrawls.status, "published")),
-            db.select({ count: count() }).from(profiles),
+            db.select({ count: count() }).from(authUser),
         ])
 
         stats = {
