@@ -111,7 +111,7 @@ export const DATA_SWEEP_RULES: DataSweepRuleDefinition[] = [
     {
         id: "profile_dietary_allergen_invalid",
         description:
-            "profiles.dietary_allergens contains a token outside the closed Big 9 vocabulary",
+            "user.dietary_allergens contains a token outside the closed Big 9 vocabulary",
         sql: `
             SELECT p.id::text AS row_key,
                    jsonb_build_object(
@@ -122,7 +122,7 @@ export const DATA_SWEEP_RULES: DataSweepRuleDefinition[] = [
                             WHERE a NOT IN (${ALLERGEN_SQL})
                        )
                    ) AS details
-              FROM profiles p
+              FROM "user" p
              WHERE p.dietary_allergens IS NOT NULL
                AND EXISTS (
                    SELECT 1
@@ -187,7 +187,7 @@ export const DATA_SWEEP_RULES: DataSweepRuleDefinition[] = [
     },
     {
         id: "cafe_owner_orphan",
-        description: "cafes.owner_ids names a profile that does not exist",
+        description: "cafes.owner_ids names a user that does not exist",
         sql: `
             SELECT c.id::text AS row_key,
                    jsonb_build_object(
@@ -196,7 +196,7 @@ export const DATA_SWEEP_RULES: DataSweepRuleDefinition[] = [
                            SELECT jsonb_agg(DISTINCT oid)
                              FROM unnest(c.owner_ids) oid
                             WHERE NOT EXISTS (
-                                SELECT 1 FROM profiles p WHERE p.id = oid
+                                SELECT 1 FROM "user" p WHERE p.id = oid
                             )
                        )
                    ) AS details
@@ -206,7 +206,7 @@ export const DATA_SWEEP_RULES: DataSweepRuleDefinition[] = [
                    SELECT 1
                      FROM unnest(c.owner_ids) oid
                     WHERE NOT EXISTS (
-                        SELECT 1 FROM profiles p WHERE p.id = oid
+                        SELECT 1 FROM "user" p WHERE p.id = oid
                     )
                )
              ORDER BY 1
@@ -293,7 +293,7 @@ export const DATA_SWEEP_RULES: DataSweepRuleDefinition[] = [
     },
     {
         id: "visit_companion_unknown",
-        description: "cafe_visits.companions names a profile that does not exist",
+        description: "cafe_visits.companions names a user that does not exist",
         sql: `
             SELECT v.id::text AS row_key,
                    jsonb_build_object(
@@ -302,7 +302,7 @@ export const DATA_SWEEP_RULES: DataSweepRuleDefinition[] = [
                            SELECT jsonb_agg(DISTINCT cid)
                              FROM unnest(v.companions) cid
                             WHERE NOT EXISTS (
-                                SELECT 1 FROM profiles p WHERE p.id = cid
+                                SELECT 1 FROM "user" p WHERE p.id = cid
                             )
                        )
                    ) AS details
@@ -312,7 +312,7 @@ export const DATA_SWEEP_RULES: DataSweepRuleDefinition[] = [
                    SELECT 1
                      FROM unnest(v.companions) cid
                     WHERE NOT EXISTS (
-                        SELECT 1 FROM profiles p WHERE p.id = cid
+                        SELECT 1 FROM "user" p WHERE p.id = cid
                     )
                )
              ORDER BY 1
