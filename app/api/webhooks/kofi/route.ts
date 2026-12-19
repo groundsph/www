@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
-import { user, profiles, supporterSubscriptions } from '@/db/schema';
+import { user, supporterSubscriptions } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import {
     parseKofiPayload,
@@ -19,7 +19,7 @@ import { checkAndAwardBadges } from '@/utils/badges/badge-logic';
  * Receives webhook events from Ko-fi when supporters make payments.
  * For subscription payments, it:
  * 1. Records the payment in supporter_subscriptions
- * 2. Updates the user's profile with is_supporter = true
+ * 2. Updates the user record with is_supporter = true
  * 3. Awards the "Grounds Supporter" badge
  * 4. Sends a Discord notification
  */
@@ -143,28 +143,28 @@ async function processKofiPayment(payload: KofiWebhookPayload): Promise<{
         // Calculate expiry date
         const expiryDate = calculateSupporterExpiry(payload);
 
-        // Get current profile
-        const currentProfiles = await db
+        // Get current user
+        const currentUsers = await db
             .select({
-                isSupporter: profiles.isSupporter,
-                supportSince: profiles.supportSince,
-                supporterExpiresAt: profiles.supporterExpiresAt
+                isSupporter: user.isSupporter,
+                supportSince: user.supportSince,
+                supporterExpiresAt: user.supporterExpiresAt
             })
-            .from(profiles)
-            .where(eq(profiles.id, userId))
+            .from(user)
+            .where(eq(user.id, userId))
             .limit(1);
 
-        const currentProfile = currentProfiles[0];
+        const currentUser = currentUsers[0];
 
-        if (currentProfile) {
+        if (currentUser) {
             // Determine if we should update expiry
-            const currentExpiry = currentProfile.supporterExpiresAt;
+            const currentExpiry = currentUser.supporterExpiresAt;
 
             // If new expiry is null (lifetime), always use it
             // If current is null (lifetime), keep it
             // Otherwise, use the later date
             let newExpiry: Date | null = expiryDate;
-            if (currentExpiry === null && currentProfile.isSupporter) {
+            if (currentExpiry === null && currentUser.isSupporter) {
                 // Already lifetime, keep it
                 newExpiry = null;
             } else if (expiryDate && currentExpiry && expiryDate > currentExpiry) {
@@ -185,15 +185,15 @@ async function processKofiPayment(payload: KofiWebhookPayload): Promise<{
             };
 
             // Only set support_since if they weren't already a supporter
-            if (!currentProfile.isSupporter) {
+            if (!currentUser.isSupporter) {
                 updateData.supportSince = new Date();
             }
 
             try {
                 await db
-                    .update(profiles)
+                    .update(user)
                     .set(updateData)
-                    .where(eq(profiles.id, userId));
+                    .where(eq(user.id, userId));
 
                 result.supporterUpdated = true;
                 console.log('[Ko-fi Webhook] Updated supporter status for user:', userId,

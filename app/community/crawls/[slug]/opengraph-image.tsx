@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og"
 import { db } from "@/db"
-import { cafeCrawls, profiles } from "@/db/schema"
+import { cafeCrawls, user } from "@/db/schema"
 import { eq } from "drizzle-orm"
 
 export const alt = "Cafe Crawl"
@@ -28,12 +28,12 @@ async function getCrawl(slug: string) {
             viewsCount: cafeCrawls.viewsCount,
             savesCount: cafeCrawls.savesCount,
             createdAt: cafeCrawls.createdAt,
-            authorDisplayName: profiles.displayName,
-            authorUsername: profiles.username,
-            authorAvatarUrl: profiles.avatarUrl,
+            authorDisplayName: user.name,
+            authorUsername: user.username,
+            authorAvatarUrl: user.image,
         })
         .from(cafeCrawls)
-        .leftJoin(profiles, eq(cafeCrawls.userId, profiles.id))
+        .leftJoin(user, eq(cafeCrawls.userId, user.id))
         .where(eq(cafeCrawls.slug, slug))
         .limit(1)
 
