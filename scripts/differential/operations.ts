@@ -1,5 +1,6 @@
 import type { DifferentialContext, DifferentialOperation } from "@/utils/differential"
 import { blogOperations } from "./blog"
+import { cafeOperations } from "./cafes"
 import { communityOperations } from "./community-operations"
 import { exploreOperations } from "./explore"
 import { savedListOperations } from "./saved-lists"
@@ -66,6 +67,7 @@ function normalizeProfile(value: unknown): unknown {
  */
 export const operations: DifferentialOperation[] = [
     ...blogOperations,
+    ...cafeOperations,
     ...communityOperations,
     ...exploreOperations,
     ...savedListOperations,
