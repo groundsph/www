@@ -4,6 +4,7 @@ import { cafeOperations } from "./cafes"
 import { communityOperations } from "./community-operations"
 import { exploreOperations } from "./explore"
 import { savedListOperations } from "./saved-lists"
+import { reviewOperations } from "./reviews"
 import { submissionOperations } from "./submissions"
 
 function limitFromInput(input: unknown): number {
@@ -71,6 +72,7 @@ export const operations: DifferentialOperation[] = [
     ...communityOperations,
     ...exploreOperations,
     ...savedListOperations,
+    ...reviewOperations,
     ...submissionOperations,
     {
         name: "community:events:list",
