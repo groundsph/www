@@ -7,6 +7,7 @@ import {
     listErrorCodes,
     type ContractOptions,
 } from "./contract"
+import { blogPlugin } from "./blog"
 import { inboundRoutes } from "./inbound/kofi"
 import { mediaPlugin, type MediaOptions } from "./media"
 import { buildOpenApiDocument } from "./openapi"
@@ -215,6 +216,7 @@ export function createApp(options: CreateAppOptions = {}) {
         )
         .use(rateLimitPlugin(options.rateLimit))
         .use(inboundRoutes)
+        .use(blogPlugin())
 
     app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
 
