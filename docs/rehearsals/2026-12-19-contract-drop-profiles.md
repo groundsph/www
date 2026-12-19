@@ -143,7 +143,14 @@ Applied contract drop SQL to dev; after-state verified.
 - **Full API suite against dev after drop**: 297 pass, 0 fail (7279 expect calls, 50 files);
   `cd api && bun run typecheck` pass; `bun run openapi:check` pass
   (`OpenAPI document is current.`).
-- **Differential harness against post-drop dev**: 7/7 pass —
+  After merging the advanced `feat/api` tip (`d6a97098`, search + saved-lists/visits), the suite
+  grew to 310 tests: 309 pass, 1 transient timeout in
+  `entitlements > a revoked or expired entitlement is reflected in the read` on the remote dev DB;
+  rerunning that file isolated passed 6/6. `typecheck` and `openapi:check` still pass.
+  Root suite after merge: 1848 pass, 0 fail; `bun lint` 0 errors; `tsc --noEmit` and
+  `bun run build` pass.
+- **Differential harness against post-drop dev**: 7/7 pass before the merge, 8/8 pass after
+  merging `feat/api` (adds the saved-lists operation) —
   `docs/rehearsals/2026-12-19-contract-drop-profiles-dev-differential.md`. The differential CLI
   target guard intentionally refuses a database named `dev` (ticket 27); the post-drop dev smoke
   invokes the same `runDifferential`/`operations` harness against `DATABASE_URL` = dev.
