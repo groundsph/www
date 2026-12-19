@@ -36,6 +36,7 @@ import {
     versioningPlugin,
 } from "./platform"
 import { rateLimitPlugin, type RateLimitPluginOptions } from "./rate-limit"
+import { registerCommunityEvents } from "./community"
 import { registerExploreRoutes, type ExploreOptions } from "./explore"
 import {
     AUTH_MOUNT_PATH,
@@ -478,6 +479,8 @@ export function createApp(options: CreateAppOptions = {}) {
     )
 
     registerMeRoutes(app)
+
+    registerCommunityEvents(app)
 
     return app
 }
