@@ -16,12 +16,12 @@ the iOS ticket owns.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/98
 **Tracker state:** blocked
-**Status:** ready
+**Status:** done
 
-- [ ] [test] Only an admin reaches every endpoint in this ticket
-- [ ] [test] A role assignment outside the four allowed values is refused
-- [ ] [test] A moderator cannot change their own role or their own regions
-- [ ] [test] Assigning regions changes what a moderator can reach immediately
-- [ ] [test] Deleting an account requires a confirmation and writes an audit entry
-- [ ] [test] The people list and the staff list page with a stable cursor
-- [ ] [inspect] The report names the audit entry written for a role change
+- [x] [test] Only an admin reaches every endpoint in this ticket
+- [x] [test] A role assignment outside the four allowed values is refused
+- [x] [test] A moderator cannot change their own role or their own regions
+- [x] [test] Assigning regions changes what a moderator can reach immediately
+- [x] [test] Deleting an account requires a confirmation and writes an audit entry
+- [x] [test] The people list and the staff list page with a stable cursor
+- [x] [inspect] The report names the audit entry written for a role change

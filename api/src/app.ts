@@ -8,6 +8,7 @@ import {
     type ContractOptions,
 } from "./contract"
 import { mediaPlugin, type MediaOptions } from "./media"
+import { manageUsersPlugin } from "./manage"
 import {
     recordClientError,
     type ClientErrorInput,
@@ -165,6 +166,7 @@ export function createApp(options: CreateAppOptions = {}) {
             })
         )
         .use(rateLimitPlugin(options.rateLimit))
+        .use(manageUsersPlugin())
 
     app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
 
