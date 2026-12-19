@@ -32,6 +32,8 @@ import {
     versioningPlugin,
 } from "./platform"
 import { rateLimitPlugin, type RateLimitPluginOptions } from "./rate-limit"
+import { manageBlogPlugin } from "./manage/blog"
+import { manageEventsPlugin } from "./manage/events"
 import {
     AUTH_MOUNT_PATH,
     authGuardPlugin,
@@ -165,6 +167,8 @@ export function createApp(options: CreateAppOptions = {}) {
             })
         )
         .use(rateLimitPlugin(options.rateLimit))
+        .use(manageEventsPlugin())
+        .use(manageBlogPlugin())
 
     app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
 
