@@ -14,7 +14,7 @@ and has not been seen before, and it updates supporter status and awards badges.
 own delivery behaviour.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/71
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] A notification with a wrong verification token is refused
