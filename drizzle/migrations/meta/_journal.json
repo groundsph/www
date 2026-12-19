@@ -232,6 +232,13 @@
       "when": 1797671000000,
       "tag": "0035_entitlements",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797673000000,
+      "tag": "0036_visits_and_presence",
+      "breakpoints": true
     }
   ]
 }

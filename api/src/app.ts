@@ -75,6 +75,7 @@ import {
     type IdentityOptions,
 } from "./identity"
 import { registerMeRoutes } from "./me"
+import { visitsPlugin, type VisitsOptions } from "./visits"
 
 export const READINESS_TIMEOUT_MS = 2000
 
@@ -292,6 +293,7 @@ export type CreateAppOptions = ContractOptions &
         sync?: SyncPluginOptions
         proofStorage?: ProofStorage
         entitlements?: EntitlementPluginOptions
+        visits?: VisitsOptions
     }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -350,6 +352,7 @@ export function createApp(options: CreateAppOptions = {}) {
             }),
         )
         .use(blogPlugin())
+        .use(visitsPlugin(options.visits))
         .use(manageBadgesPlugin())
         .use(manageFeaturedPlugin())
         .use(manageModerationPlugin())
