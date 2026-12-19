@@ -68,6 +68,7 @@ import { registerCommunityCuration } from "./community/curation"
 import { registerExploreRoutes, type ExploreOptions } from "./explore"
 import { createToolsHandlers } from "./tools"
 import { syncPlugin, type SyncPluginOptions } from "./sync"
+import { widgetsPlugin, type WidgetOptions } from "./widgets"
 import {
     AUTH_MOUNT_PATH,
     authGuardPlugin,
@@ -290,6 +291,7 @@ export type CreateAppOptions = ContractOptions &
         discounts?: DiscountsOptions
         explore?: ExploreOptions
         sync?: SyncPluginOptions
+        widgets?: WidgetOptions
         proofStorage?: ProofStorage
         entitlements?: EntitlementPluginOptions
     }
@@ -339,6 +341,12 @@ export function createApp(options: CreateAppOptions = {}) {
                 resolveSession:
                     options.identity?.resolveSession ?? options.resolveSession,
                 ...options.sync,
+            }),
+        )
+        .use(
+            widgetsPlugin({
+                databaseUrl: options.databaseUrl,
+                ...options.widgets,
             }),
         )
         .use(manageUsersPlugin())

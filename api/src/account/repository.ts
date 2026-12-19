@@ -201,6 +201,12 @@ export async function deleteUserAccount(
             }
 
             await deleteDeviceData(client, userId)
+            if (await tableExists(client, "widget_snapshots")) {
+                await client.query(
+                    "DELETE FROM widget_snapshots WHERE user_id = $1",
+                    [userId],
+                )
+            }
 
             let sessionsRevoked = 0
             for (const statement of PRIVATE_DATA_DELETES) {
