@@ -19,6 +19,11 @@ export const inventoryItemStatusEnum = pgEnum("inventory_item_status", [
     "inactive",
 ])
 
+export const inventoryHistoryEntryTypeEnum = pgEnum("inventory_history_entry_type", [
+    "restock",
+    "adjustment",
+])
+
 // ============================================================================
 // INVENTORY TABLES
 // ============================================================================
@@ -48,6 +53,7 @@ export const inventoryRestockHistory = pgTable("inventory_restock_history", {
     itemId: uuid("item_id")
         .notNull()
         .references(() => inventoryItems.id, { onDelete: "cascade" }),
+    entryType: inventoryHistoryEntryTypeEnum("entry_type").notNull().default("restock"),
     date: timestamp("date", { withTimezone: true }).notNull(),
     quantity: integer("quantity").notNull(),
     unitCost: real("unit_cost"),
