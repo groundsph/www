@@ -3,6 +3,8 @@ import type { PlatformConfig } from "./config"
 
 export const STATUS_DATABASE_TIMEOUT_MS = 2000
 
+export type PlatformStatus = "operational" | "degraded" | "maintenance"
+
 export interface DatabaseProbe {
     status: "ok" | "unavailable"
     latency_ms: number | null
@@ -39,7 +41,7 @@ export async function buildStatusReport(
 ) {
     const database = await probeDatabase(databaseUrl)
     const degraded = database.status !== "ok"
-    const status = config.maintenance.active
+    const status: PlatformStatus = config.maintenance.active
         ? "maintenance"
         : degraded
           ? "degraded"

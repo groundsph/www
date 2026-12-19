@@ -7,9 +7,12 @@ import {
     listErrorCodes,
     type ContractOptions,
 } from "./contract"
+import { blogPlugin } from "./blog"
+import { discountsPlugin, type DiscountsOptions } from "./discounts"
 import { inboundRoutes } from "./inbound/kofi"
 import { mediaPlugin, type MediaOptions } from "./media"
 import { manageModerationPlugin } from "./manage/moderation"
+import { buildOpenApiDocument } from "./openapi"
 import {
     recordClientError,
     type ClientErrorInput,
@@ -34,12 +37,15 @@ import {
     versioningPlugin,
 } from "./platform"
 import { rateLimitPlugin, type RateLimitPluginOptions } from "./rate-limit"
+import { registerCommunityEvents } from "./community"
+import { registerExploreRoutes, type ExploreOptions } from "./explore"
 import {
     AUTH_MOUNT_PATH,
     authGuardPlugin,
     handleAuthRequest,
     type IdentityOptions,
 } from "./identity"
+import { registerMeRoutes } from "./me"
 
 export const READINESS_TIMEOUT_MS = 2000
 
@@ -135,6 +141,53 @@ const versionSchema = t.Object({
     latest_app_version: t.String(),
 })
 
+const healthSchema = t.Object({
+    status: t.String(),
+})
+
+const statusSchema = t.Object({
+    status: t.Union([
+        t.Literal("operational"),
+        t.Literal("degraded"),
+        t.Literal("maintenance"),
+    ]),
+    degraded: t.Boolean(),
+    components: t.Object({
+        database: t.Object({
+            status: t.Union([t.Literal("ok"), t.Literal("unavailable")]),
+            latency_ms: t.Union([t.Number(), t.Null()]),
+        }),
+    }),
+    maintenance: t.Object({
+        active: t.Boolean(),
+        message: t.Union([t.String(), t.Null()]),
+    }),
+    server_time: t.String(),
+})
+
+const flagsSchema = t.Object({
+    flags: t.Record(t.String(), t.Boolean()),
+    build: t.Object({
+        app_version: t.Union([t.String(), t.Null()]),
+        platform: t.Union([t.String(), t.Null()]),
+    }),
+    server_time: t.String(),
+})
+
+const clientErrorAcceptedSchema = t.Object({
+    accepted: t.Boolean(),
+    report_id: t.String(),
+})
+
+const linkResolveResponseSchema = t.Object({
+    type: t.String(),
+    slug: t.Optional(t.String()),
+    id: t.Optional(t.String()),
+    params: t.Record(t.String(), t.String()),
+})
+
+const openApiDocumentSchema = t.Any()
+
 export type CreateAppOptions = ContractOptions &
     MediaOptions &
     PlatformOptions & {
@@ -142,6 +195,8 @@ export type CreateAppOptions = ContractOptions &
         identity?: IdentityOptions
         platform?: PlatformConfig
         rateLimit?: RateLimitPluginOptions
+        discounts?: DiscountsOptions
+        explore?: ExploreOptions
     }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -167,8 +222,12 @@ export function createApp(options: CreateAppOptions = {}) {
             })
         )
         .use(rateLimitPlugin(options.rateLimit))
+        .use(discountsPlugin(options.discounts))
         .use(inboundRoutes)
+        .use(blogPlugin())
         .use(manageModerationPlugin())
+
+    registerExploreRoutes(app, options.explore)
 
     app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
 
@@ -197,9 +256,16 @@ export function createApp(options: CreateAppOptions = {}) {
         latest_app_version: platform.latestAppVersion,
     })
 
-    app.get("/healthz", health, { auth: "public" })
-    app.get("/readyz", ready, { auth: "public" })
+    app.get("/healthz", health, {
+        response: { 200: healthSchema },
+        auth: "public",
+    })
+    app.get("/readyz", ready, {
+        response: { 200: healthSchema, 503: healthSchema },
+        auth: "public",
+    })
     app.get(apiPath("/platform/health"), health, {
+        response: { 200: healthSchema },
         auth: "public",
         detail: {
             tags: ["platform"],
@@ -207,6 +273,7 @@ export function createApp(options: CreateAppOptions = {}) {
         },
     })
     app.get(apiPath("/platform/readyz"), ready, {
+        response: { 200: healthSchema, 503: healthSchema },
         auth: "public",
         detail: {
             tags: ["platform"],
@@ -214,6 +281,7 @@ export function createApp(options: CreateAppOptions = {}) {
         },
     })
     app.get(apiPath("/health"), health, {
+        response: { 200: healthSchema },
         auth: "public",
         detail: {
             tags: ["platform"],
@@ -221,6 +289,7 @@ export function createApp(options: CreateAppOptions = {}) {
         },
     })
     app.get(apiPath("/readyz"), ready, {
+        response: { 200: healthSchema, 503: healthSchema },
         auth: "public",
         detail: {
             tags: ["platform"],
@@ -262,7 +331,14 @@ export function createApp(options: CreateAppOptions = {}) {
     app.get(
         apiPath("/platform/status"),
         async () => buildStatusReport(options.databaseUrl, platform),
-        { auth: "public" },
+        {
+            response: { 200: statusSchema },
+            auth: "public",
+            detail: {
+                tags: ["platform"],
+                summary: "Platform status report",
+            },
+        },
     )
     app.get(apiPath("/platform/flags"), async ({ request, set }) => {
         const appVersion = readClientVersion(request.headers)
@@ -288,7 +364,14 @@ export function createApp(options: CreateAppOptions = {}) {
             },
             server_time: new Date().toISOString(),
         }
-    }, { auth: "public" })
+    }, {
+        response: { 200: flagsSchema },
+        auth: "public",
+        detail: {
+            tags: ["platform"],
+            summary: "Feature flags for the calling client build",
+        },
+    })
     app.post(
         apiPath("/platform/client-errors"),
         async ({ request, body, set }) => {
@@ -331,7 +414,15 @@ export function createApp(options: CreateAppOptions = {}) {
             set.status = 202
             return { accepted: true, report_id: reportId }
         },
-        { body: clientErrorBodySchema, auth: "public" },
+        {
+            body: clientErrorBodySchema,
+            response: { 202: clientErrorAcceptedSchema },
+            auth: "public",
+            detail: {
+                tags: ["platform"],
+                summary: "Report a client crash or non-fatal error",
+            },
+        },
     )
     app.get(
         apiPath("/platform/links/resolve"),
@@ -339,7 +430,15 @@ export function createApp(options: CreateAppOptions = {}) {
             set.headers["cache-control"] = "public, max-age=300"
             return resolveSharedLink(query.url)
         },
-        { query: linkResolveQuerySchema, auth: "public" },
+        {
+            query: linkResolveQuerySchema,
+            response: { 200: linkResolveResponseSchema },
+            auth: "public",
+            detail: {
+                tags: ["platform"],
+                summary: "Resolve a shared grounds.ph link to a structured target",
+            },
+        },
     )
     app.get(apiPath("/platform/deprecations"), deprecations, {
         response: { 200: deprecationListSchema },
@@ -365,6 +464,25 @@ export function createApp(options: CreateAppOptions = {}) {
             summary: "Published error codes",
         },
     })
+    app.get(
+        apiPath("/platform/openapi.json"),
+        ({ set }) => {
+            set.headers["cache-control"] = "private, no-store"
+            return buildOpenApiDocument(app)
+        },
+        {
+            response: { 200: openApiDocumentSchema },
+            auth: { role: "admin" },
+            detail: {
+                tags: ["platform"],
+                summary: "OpenAPI 3.1 document (admin only)",
+            },
+        },
+    )
+
+    registerMeRoutes(app)
+
+    registerCommunityEvents(app)
 
     return app
 }

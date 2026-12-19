@@ -67,6 +67,147 @@ const resolveBody = t.Object({
     admin_notes: t.Optional(t.Union([t.String({ maxLength: 4000 }), t.Null()])),
 })
 
+const nullableString = t.Union([t.String(), t.Null()])
+const nullableStringArray = t.Union([t.Array(t.String()), t.Null()])
+const reviewStatusSchema = t.Union([
+    t.Literal("published"),
+    t.Literal("hidden"),
+    t.Literal("flagged"),
+    t.Null(),
+])
+const pageSchema = t.Object({
+    next_cursor: nullableString,
+    has_more: t.Boolean(),
+    limit: t.Number(),
+})
+const reviewForModerationSchema = t.Object({
+    id: t.String(),
+    rating: t.Number(),
+    comment: t.String(),
+    images: nullableStringArray,
+    status: reviewStatusSchema,
+    created_at: nullableString,
+    updated_at: nullableString,
+    report_count: t.Number(),
+    author: t.Union([
+        t.Object({
+            id: t.String(),
+            username: t.String(),
+            display_name: t.String(),
+            avatar_url: nullableString,
+        }),
+        t.Null(),
+    ]),
+    cafe: t.Union([
+        t.Object({
+            id: t.String(),
+            name: t.String(),
+            slug: t.String(),
+            thumbnail: t.String(),
+        }),
+        t.Null(),
+    ]),
+})
+const reviewListResponseSchema = t.Object({
+    data: t.Array(reviewForModerationSchema),
+    reviews: t.Array(reviewForModerationSchema),
+    page: pageSchema,
+})
+const moderateReviewResponseSchema = t.Object({
+    success: t.Boolean(),
+    id: t.String(),
+    status: t.Union([t.Literal("published"), t.Literal("hidden"), t.Literal("flagged")]),
+    previous_status: nullableString,
+})
+const deleteReviewResponseSchema = t.Object({
+    success: t.Boolean(),
+    id: t.String(),
+    deleted: t.Boolean(),
+})
+const moderationPostSchema = t.Object({
+    id: t.String(),
+    title: t.String(),
+    excerpt: nullableString,
+    content: t.String(),
+    cover_image: nullableString,
+    category: t.String(),
+    status: t.String(),
+    created_at: nullableString,
+    author: t.Object({
+        id: t.String(),
+        display_name: t.String(),
+        username: t.String(),
+        avatar_url: nullableString,
+    }),
+    llm_review: t.Union([t.Record(t.String(), t.Any()), t.Null()]),
+})
+const moderationPostsResponseSchema = t.Object({
+    data: t.Array(moderationPostSchema),
+    posts: t.Array(moderationPostSchema),
+    page: pageSchema,
+})
+const rejectPostResponseSchema = t.Object({
+    success: t.Boolean(),
+    id: t.String(),
+    status: t.Literal("rejected"),
+    rejection_reason: t.String(),
+})
+const moderationStatsResponseSchema = t.Object({
+    pending: t.Number(),
+    approved: t.Number(),
+    rejected: t.Number(),
+})
+const blogReportStatusSchema = t.Union([
+    t.Literal("pending"),
+    t.Literal("reviewed"),
+    t.Literal("dismissed"),
+])
+const blogReportSchema = t.Object({
+    id: t.String(),
+    blog_post_id: t.String(),
+    reporter_id: t.String(),
+    reason: t.String(),
+    details: nullableString,
+    status: blogReportStatusSchema,
+    reviewed_by: nullableString,
+    reviewed_at: nullableString,
+    admin_notes: nullableString,
+    created_at: nullableString,
+    blog_post: t.Optional(
+        t.Object({
+            id: t.String(),
+            title: t.String(),
+            slug: t.String(),
+            author_id: t.String(),
+            status: t.String(),
+        }),
+    ),
+    reporter: t.Optional(
+        t.Object({
+            id: t.String(),
+            display_name: t.String(),
+            username: t.String(),
+        }),
+    ),
+})
+const blogReportsResponseSchema = t.Object({
+    data: t.Array(blogReportSchema),
+    reports: t.Array(blogReportSchema),
+    page: pageSchema,
+})
+const resolveBlogReportResponseSchema = t.Object({
+    success: t.Boolean(),
+    id: t.String(),
+    status: t.Union([t.Literal("reviewed"), t.Literal("dismissed")]),
+    archived_post_id: nullableString,
+})
+const archiveBlogPostResponseSchema = t.Object({
+    success: t.Boolean(),
+    id: t.String(),
+    status: t.Literal("archived"),
+})
+const idParamsSchema = t.Object({ id: t.String() })
+
 export function manageModerationPlugin() {
     return new Elysia({ name: "grounds-manage-moderation" })
         .get(
@@ -83,6 +224,7 @@ export function manageModerationPlugin() {
             },
             {
                 query: reportedQuery,
+                response: { 200: reviewListResponseSchema },
                 auth: { staff: true },
                 detail: {
                     tags: ["manage"],
@@ -104,6 +246,7 @@ export function manageModerationPlugin() {
             },
             {
                 query: flaggedQuery,
+                response: { 200: reviewListResponseSchema },
                 auth: { staff: true },
                 detail: {
                     tags: ["manage"],
@@ -149,6 +292,7 @@ export function manageModerationPlugin() {
             },
             {
                 query: moderationReviewsQuery,
+                response: { 200: reviewListResponseSchema },
                 auth: { staff: true },
                 detail: {
                     tags: ["manage"],
@@ -184,7 +328,9 @@ export function manageModerationPlugin() {
                 })
             },
             {
+                params: idParamsSchema,
                 body: moderateBody,
+                response: { 200: moderateReviewResponseSchema },
                 auth: {
                     staff: true,
                     region: ({ params }: { params: { id?: string } }) =>
@@ -207,6 +353,8 @@ export function manageModerationPlugin() {
                 })
             },
             {
+                params: idParamsSchema,
+                response: { 200: deleteReviewResponseSchema },
                 auth: {
                     staff: true,
                     region: ({ params }: { params: { id?: string } }) =>
@@ -232,6 +380,7 @@ export function manageModerationPlugin() {
             },
             {
                 query: moderationPostsQuery,
+                response: { 200: moderationPostsResponseSchema },
                 auth: { staff: true },
                 detail: {
                     tags: ["manage"],
@@ -252,7 +401,9 @@ export function manageModerationPlugin() {
                 })
             },
             {
+                params: idParamsSchema,
                 body: rejectBody,
+                response: { 200: rejectPostResponseSchema },
                 auth: { staff: true },
                 detail: {
                     tags: ["manage"],
@@ -267,6 +418,7 @@ export function manageModerationPlugin() {
                 return getModerationStats(viewer)
             },
             {
+                response: { 200: moderationStatsResponseSchema },
                 auth: { staff: true },
                 detail: {
                     tags: ["manage"],
@@ -312,6 +464,7 @@ export function manageModerationPlugin() {
             },
             {
                 query: blogReportsQuery,
+                response: { 200: blogReportsResponseSchema },
                 auth: { staff: true },
                 detail: {
                     tags: ["manage"],
@@ -347,7 +500,9 @@ export function manageModerationPlugin() {
                 })
             },
             {
+                params: idParamsSchema,
                 body: resolveBody,
+                response: { 200: resolveBlogReportResponseSchema },
                 auth: { staff: true },
                 detail: {
                     tags: ["manage"],
@@ -366,6 +521,8 @@ export function manageModerationPlugin() {
                 })
             },
             {
+                params: idParamsSchema,
+                response: { 200: archiveBlogPostResponseSchema },
                 auth: { staff: true },
                 detail: {
                     tags: ["manage"],

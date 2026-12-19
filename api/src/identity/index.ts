@@ -4,7 +4,11 @@ export {
     handleAuthRequest,
     rewriteAuthRequestForBetterAuth,
 } from "./handler"
-export { authGuardPlugin, DEFAULT_AUTH_REQUIREMENT } from "./guard"
+export {
+    AUTH_REQUIREMENT_DETAIL_KEY,
+    authGuardPlugin,
+    DEFAULT_AUTH_REQUIREMENT,
+} from "./guard"
 export { loadProfileFromDatabase } from "./profile"
 export { resolveBetterAuthSession } from "./session"
 export {

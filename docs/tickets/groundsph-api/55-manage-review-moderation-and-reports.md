@@ -14,7 +14,7 @@ resolve blog reports and read moderation statistics.
 non-staff caller reaching a queue. Misses the notification a decision sends.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/95
-**Tracker state:** done
+**Tracker state:** in_progress
 **Status:** done
 
 - [x] [test] A non-staff caller is refused every endpoint in this ticket
