@@ -66,6 +66,7 @@ import { manageEventsPlugin } from "./manage/events"
 import { registerCommunityEvents } from "./community"
 import { registerCommunityCuration } from "./community/curation"
 import { registerExploreRoutes, type ExploreOptions } from "./explore"
+import { cafesPlugin } from "./cafes"
 import { createToolsHandlers } from "./tools"
 import { syncPlugin, type SyncPluginOptions } from "./sync"
 import {
@@ -372,6 +373,8 @@ export function createApp(options: CreateAppOptions = {}) {
                 extractMenuItems: options.menu?.extractMenuItems ?? options.extractMenuItems,
             }),
         )
+
+    app.use(cafesPlugin())
 
     registerExploreRoutes(app, options.explore)
 

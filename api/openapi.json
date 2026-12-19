@@ -2787,6 +2787,2284 @@
         }
       }
     },
+    "/v1/cafes": {
+      "get": {
+        "operationId": "getV1Cafes",
+        "tags": [
+          "cafes"
+        ],
+        "summary": "Browse published cafes with the catalogue's filters and cursor pagination",
+        "x-auth-requirement": "public",
+        "security": [],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "has_wifi",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_smoking",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_sockets",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_parking",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_aircon",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "is_pet_friendly",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_outdoor_seating",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_indoor_seating",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_restroom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_bidet",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_non_dairy",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_decaf",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "is_work_friendly",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "is_24_7",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "is_halal_certified",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "isHalalCertified",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "price_level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "priceLevel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "coffee_style",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "coffeeStyle",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "near_me_city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "nearMeCity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "near_me_province",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "nearMeProvince",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "province",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "near_me_region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "nearMeRegion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "tags",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "payment_methods",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "paymentMethods",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "exclude_hidden_gems",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "excludeHiddenGems",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "include_chains",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "includeChains",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "recommended",
+              "description": "Sort order from the endpoint's closed set: recommended, newest, rating, reviews, name.",
+              "type": "string",
+              "enum": [
+                "recommended",
+                "newest",
+                "rating",
+                "reviews",
+                "name"
+              ]
+            },
+            "description": "Sort order from the endpoint's closed set: recommended, newest, rating, reviews, name."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Page size, 1-100. Defaults to 12.",
+              "anyOf": [
+                {
+                  "format": "numeric",
+                  "default": 0,
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "maximum": 100,
+                  "description": "Page size, 1-100. Defaults to 12.",
+                  "type": "number"
+                }
+              ]
+            },
+            "description": "Page size, 1-100. Defaults to 12."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Opaque keyset cursor from the previous page's next_cursor.",
+              "type": "string"
+            },
+            "description": "Opaque keyset cursor from the previous page's next_cursor."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name",
+                          "slug",
+                          "thumbnail",
+                          "description",
+                          "address_display",
+                          "area",
+                          "city_municipality",
+                          "province",
+                          "region",
+                          "lat",
+                          "lng",
+                          "price_level",
+                          "coffee_style",
+                          "roaster",
+                          "brew_methods",
+                          "specialty",
+                          "milk_options",
+                          "tags",
+                          "operating_hours",
+                          "socials",
+                          "phone",
+                          "email",
+                          "website_url",
+                          "payment_methods",
+                          "has_wifi",
+                          "has_smoking",
+                          "has_sockets",
+                          "has_aircon",
+                          "has_parking",
+                          "has_outdoor_seating",
+                          "has_indoor_seating",
+                          "has_restroom",
+                          "has_bidet",
+                          "has_non_dairy",
+                          "has_decaf",
+                          "is_pet_friendly",
+                          "is_work_friendly",
+                          "serves_food",
+                          "is_active",
+                          "is_published",
+                          "is_verified",
+                          "is_claimed",
+                          "owner_ids",
+                          "contributor_id",
+                          "featured_until",
+                          "is_hidden_gem",
+                          "finding_hint",
+                          "is_chain",
+                          "is_halal_certified",
+                          "straw_type",
+                          "straw_type_other",
+                          "created_at",
+                          "updated_at",
+                          "average_rating",
+                          "total_reviews"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "thumbnail": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "address_display": {
+                            "type": "string"
+                          },
+                          "area": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "city_municipality": {
+                            "type": "string"
+                          },
+                          "province": {
+                            "type": "string"
+                          },
+                          "region": {
+                            "type": "string"
+                          },
+                          "lat": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lng": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "price_level": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "coffee_style": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "roaster": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "brew_methods": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "specialty": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "milk_options": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tags": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "operating_hours": {},
+                          "socials": {},
+                          "phone": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "email": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "website_url": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "payment_methods": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_wifi": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_smoking": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_sockets": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_aircon": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_parking": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_outdoor_seating": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_indoor_seating": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_restroom": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_bidet": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_non_dairy": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_decaf": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "is_pet_friendly": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "is_work_friendly": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "serves_food": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "is_active": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "is_published": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "is_verified": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "is_claimed": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "owner_ids": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "contributor_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "featured_until": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "is_hidden_gem": {
+                            "type": "boolean"
+                          },
+                          "finding_hint": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "is_chain": {
+                            "type": "boolean"
+                          },
+                          "is_halal_certified": {
+                            "type": "boolean"
+                          },
+                          "straw_type": {
+                            "type": "string"
+                          },
+                          "straw_type_other": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "updated_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "average_rating": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "total_reviews": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "page": {
+                      "type": "object",
+                      "required": [
+                        "next_cursor",
+                        "has_more",
+                        "limit"
+                      ],
+                      "properties": {
+                        "next_cursor": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "has_more": {
+                          "type": "boolean"
+                        },
+                        "limit": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/cafes/bulk": {
+      "get": {
+        "operationId": "getV1CafesBulk",
+        "tags": [
+          "cafes"
+        ],
+        "summary": "Resolve up to 100 cafes by identifier or slug in one request",
+        "x-auth-requirement": "public",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "slugs",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "slug",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name",
+                          "slug",
+                          "thumbnail",
+                          "description",
+                          "address_display",
+                          "area",
+                          "city_municipality",
+                          "province",
+                          "region",
+                          "lat",
+                          "lng",
+                          "price_level",
+                          "coffee_style",
+                          "roaster",
+                          "brew_methods",
+                          "specialty",
+                          "milk_options",
+                          "tags",
+                          "operating_hours",
+                          "socials",
+                          "phone",
+                          "email",
+                          "website_url",
+                          "payment_methods",
+                          "has_wifi",
+                          "has_smoking",
+                          "has_sockets",
+                          "has_aircon",
+                          "has_parking",
+                          "has_outdoor_seating",
+                          "has_indoor_seating",
+                          "has_restroom",
+                          "has_bidet",
+                          "has_non_dairy",
+                          "has_decaf",
+                          "is_pet_friendly",
+                          "is_work_friendly",
+                          "serves_food",
+                          "is_active",
+                          "is_published",
+                          "is_verified",
+                          "is_claimed",
+                          "owner_ids",
+                          "contributor_id",
+                          "featured_until",
+                          "is_hidden_gem",
+                          "finding_hint",
+                          "is_chain",
+                          "is_halal_certified",
+                          "straw_type",
+                          "straw_type_other",
+                          "created_at",
+                          "updated_at",
+                          "average_rating",
+                          "total_reviews"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "thumbnail": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "address_display": {
+                            "type": "string"
+                          },
+                          "area": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "city_municipality": {
+                            "type": "string"
+                          },
+                          "province": {
+                            "type": "string"
+                          },
+                          "region": {
+                            "type": "string"
+                          },
+                          "lat": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lng": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "price_level": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "coffee_style": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "roaster": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "brew_methods": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "specialty": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "milk_options": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tags": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "operating_hours": {},
+                          "socials": {},
+                          "phone": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "email": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "website_url": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "payment_methods": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_wifi": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_smoking": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_sockets": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_aircon": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_parking": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_outdoor_seating": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_indoor_seating": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_restroom": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_bidet": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_non_dairy": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "has_decaf": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "is_pet_friendly": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "is_work_friendly": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "serves_food": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "is_active": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "is_published": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "is_verified": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "is_claimed": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "owner_ids": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "contributor_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "featured_until": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "is_hidden_gem": {
+                            "type": "boolean"
+                          },
+                          "finding_hint": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "is_chain": {
+                            "type": "boolean"
+                          },
+                          "is_halal_certified": {
+                            "type": "boolean"
+                          },
+                          "straw_type": {
+                            "type": "string"
+                          },
+                          "straw_type_other": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "updated_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "average_rating": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "total_reviews": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/cafes/count": {
+      "get": {
+        "operationId": "getV1CafesCount",
+        "tags": [
+          "cafes"
+        ],
+        "summary": "Count of published cafes a visitor can see",
+        "x-auth-requirement": "public",
+        "security": [],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "has_wifi",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_smoking",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_sockets",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_parking",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_aircon",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "is_pet_friendly",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_outdoor_seating",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_indoor_seating",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_restroom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_bidet",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_non_dairy",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "has_decaf",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "is_work_friendly",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "is_24_7",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "is_halal_certified",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "isHalalCertified",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "price_level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "priceLevel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "coffee_style",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "coffeeStyle",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "near_me_city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "nearMeCity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "near_me_province",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "nearMeProvince",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "province",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "near_me_region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "nearMeRegion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "tags",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "payment_methods",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "paymentMethods",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "exclude_hidden_gems",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "excludeHiddenGems",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "include_chains",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          },
+          {
+            "name": "includeChains",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "description": "true or false.",
+              "type": "string"
+            },
+            "description": "true or false."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "count"
+                  ],
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/cafes/locations/{province}/{city}": {
       "get": {
         "operationId": "getV1CafesLocationsBy_provinceBy_city",
@@ -3360,6 +5638,722 @@
                             "type": "null"
                           }
                         ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/cafes/{slug}": {
+      "get": {
+        "operationId": "getV1CafesBy_slug",
+        "tags": [
+          "cafes"
+        ],
+        "summary": "Read a published cafe by slug, with an include parameter for related data",
+        "x-auth-requirement": "public",
+        "security": [],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Comma-separated related data to include: menu, reviews, story, contributions, visits.",
+              "type": "string"
+            },
+            "description": "Comma-separated related data to include: menu, reviews, story, contributions, visits."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "name",
+                        "slug",
+                        "thumbnail",
+                        "description",
+                        "address_display",
+                        "area",
+                        "city_municipality",
+                        "province",
+                        "region",
+                        "lat",
+                        "lng",
+                        "price_level",
+                        "coffee_style",
+                        "roaster",
+                        "brew_methods",
+                        "specialty",
+                        "milk_options",
+                        "tags",
+                        "operating_hours",
+                        "socials",
+                        "phone",
+                        "email",
+                        "website_url",
+                        "payment_methods",
+                        "has_wifi",
+                        "has_smoking",
+                        "has_sockets",
+                        "has_aircon",
+                        "has_parking",
+                        "has_outdoor_seating",
+                        "has_indoor_seating",
+                        "has_restroom",
+                        "has_bidet",
+                        "has_non_dairy",
+                        "has_decaf",
+                        "is_pet_friendly",
+                        "is_work_friendly",
+                        "serves_food",
+                        "is_active",
+                        "is_published",
+                        "is_verified",
+                        "is_claimed",
+                        "owner_ids",
+                        "contributor_id",
+                        "featured_until",
+                        "is_hidden_gem",
+                        "finding_hint",
+                        "is_chain",
+                        "is_halal_certified",
+                        "straw_type",
+                        "straw_type_other",
+                        "created_at",
+                        "updated_at",
+                        "average_rating",
+                        "total_reviews",
+                        "gallery",
+                        "story",
+                        "contributor"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "thumbnail": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "address_display": {
+                          "type": "string"
+                        },
+                        "area": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "city_municipality": {
+                          "type": "string"
+                        },
+                        "province": {
+                          "type": "string"
+                        },
+                        "region": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "lng": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "price_level": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "coffee_style": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "roaster": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "brew_methods": {
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "specialty": {
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "milk_options": {
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "tags": {
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "operating_hours": {},
+                        "socials": {},
+                        "phone": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "email": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "website_url": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "payment_methods": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "has_wifi": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "has_smoking": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "has_sockets": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "has_aircon": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "has_parking": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "has_outdoor_seating": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "has_indoor_seating": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "has_restroom": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "has_bidet": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "has_non_dairy": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "has_decaf": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "is_pet_friendly": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "is_work_friendly": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "serves_food": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "is_active": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "is_published": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "is_verified": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "is_claimed": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "owner_ids": {
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "contributor_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "featured_until": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "is_hidden_gem": {
+                          "type": "boolean"
+                        },
+                        "finding_hint": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "is_chain": {
+                          "type": "boolean"
+                        },
+                        "is_halal_certified": {
+                          "type": "boolean"
+                        },
+                        "straw_type": {
+                          "type": "string"
+                        },
+                        "straw_type_other": {
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "updated_at": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "average_rating": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "total_reviews": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "gallery": {
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "story": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "required": [
+                                "content"
+                              ],
+                              "properties": {
+                                "content": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "contributor": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "username",
+                                "display_name",
+                                "avatar_url"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "username": {
+                                  "type": "string"
+                                },
+                                "display_name": {
+                                  "type": "string"
+                                },
+                                "avatar_url": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "included": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^(.*)$": {}
                       }
                     }
                   }
