@@ -38,6 +38,7 @@ import {
     handleAuthRequest,
     type IdentityOptions,
 } from "./identity"
+import { registerMeRoutes } from "./me"
 
 export const READINESS_TIMEOUT_MS = 2000
 
@@ -361,6 +362,8 @@ export function createApp(options: CreateAppOptions = {}) {
             summary: "Published error codes",
         },
     })
+
+    registerMeRoutes(app)
 
     return app
 }
