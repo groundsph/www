@@ -6,6 +6,7 @@ export interface AuthSession {
     id: string
     userId: string
     expiresAt?: Date | string
+    createdAt?: Date | string
     user: {
         id: string
         email?: string | null
@@ -18,6 +19,7 @@ export interface IdentitySessionInput {
     id: string
     userId?: string
     expiresAt?: Date | string
+    createdAt?: Date | string
     role?: string | null
     user?: {
         id?: string

@@ -1,6 +1,10 @@
 import { Elysia, t } from "elysia"
 import { Client } from "pg"
 import {
+    registerAccountRoutes,
+    type AccountOptions,
+} from "./account"
+import {
     ApiError,
     contractPlugin,
     getRequestServerTime,
@@ -138,6 +142,7 @@ export type CreateAppOptions = ContractOptions &
     PlatformOptions & {
         databaseUrl?: string
         identity?: IdentityOptions
+        account?: AccountOptions
         platform?: PlatformConfig
         rateLimit?: RateLimitPluginOptions
     }
@@ -360,6 +365,11 @@ export function createApp(options: CreateAppOptions = {}) {
             tags: ["platform"],
             summary: "Published error codes",
         },
+    })
+
+    registerAccountRoutes(app, {
+        ...options.account,
+        databaseUrl: options.account?.databaseUrl ?? options.databaseUrl,
     })
 
     return app

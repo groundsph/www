@@ -204,6 +204,13 @@
       "when": 1797608848273,
       "tag": "0031_shared_invariants",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797650548000,
+      "tag": "0032_account_deletion",
+      "breakpoints": true
     }
   ]
 }

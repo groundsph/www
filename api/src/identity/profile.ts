@@ -11,12 +11,13 @@ export async function loadProfileFromDatabase(userId: string): Promise<ViewerPro
             isPrivate: user.isPrivate,
             profileCompleted: user.profileCompleted,
             moderatorRegions: user.moderatorRegions,
+            deletedAt: user.deletedAt,
         })
         .from(user)
         .where(eq(user.id, userId))
         .limit(1)
 
-    if (!row) return null
+    if (!row || row.deletedAt !== null) return null
 
     return {
         id: row.id,
