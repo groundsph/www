@@ -55,6 +55,8 @@ import {
     type EntitlementPluginOptions,
 } from "./entitlements"
 import { rateLimitPlugin, type RateLimitPluginOptions } from "./rate-limit"
+import { manageBlogPlugin } from "./manage/blog"
+import { manageEventsPlugin } from "./manage/events"
 import { registerCommunityEvents } from "./community"
 import { registerCommunityCuration } from "./community/curation"
 import { registerExploreRoutes, type ExploreOptions } from "./explore"
@@ -337,6 +339,8 @@ export function createApp(options: CreateAppOptions = {}) {
         .use(manageBadgesPlugin())
         .use(manageFeaturedPlugin())
         .use(manageModerationPlugin())
+        .use(manageEventsPlugin())
+        .use(manageBlogPlugin())
         .use(
             menuPlugin({
                 ...options.menu,

@@ -39,6 +39,7 @@ export {
     inArray,
     lt,
     lte,
+    ne,
     or,
     sql,
     type SQL,
