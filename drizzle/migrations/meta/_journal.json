@@ -274,6 +274,13 @@
       "when": 1797701000000,
       "tag": "0041_submission_idempotency",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797703000000,
+      "tag": "0042_cafe_report_uniqueness",
+      "breakpoints": true
     }
   ]
 }

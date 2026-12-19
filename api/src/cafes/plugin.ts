@@ -19,6 +19,18 @@ import {
     getCafesBulk,
     listCafes,
 } from "./repository"
+import {
+    CAFE_REPORT_RATE_LIMIT,
+    CAFE_REVIEW_LIST,
+    getCafeCollectionsForViewer,
+    getCafeContributionsBySlug,
+    getCafeMenuBySlug,
+    getCafeStoryBySlug,
+    getCafeVisitsBySlug,
+    listCafeReviewsBySlug,
+    parseContributionsLimit,
+    submitCafeReport,
+} from "./subresources"
 import { listQuerySchema } from "../query"
 
 const nullableString = t.Union([t.String(), t.Null()])
@@ -222,9 +234,216 @@ function unique(values: readonly string[]): string[] {
     return [...new Set(values)]
 }
 
+const sizeOptionSchema = t.Object({
+    label: t.String(),
+    price: t.Number(),
+})
+
+const nullableSizeOptions = t.Union([
+    t.Array(sizeOptionSchema),
+    t.Null(),
+])
+
+const menuItemSchema = t.Object({
+    id: t.String(),
+    cafe_id: t.String(),
+    name: t.String(),
+    description: nullableString,
+    category: t.String(),
+    price: t.Number(),
+    image_url: nullableString,
+    is_available: t.Boolean(),
+    isAvailable: t.Boolean(),
+    is_signature: t.Boolean(),
+    isSignature: t.Boolean(),
+    is_showcased: t.Boolean(),
+    isShowcased: t.Boolean(),
+    is_food: t.Boolean(),
+    isFood: t.Boolean(),
+    is_hot: t.Boolean(),
+    isHot: t.Boolean(),
+    is_cold: t.Boolean(),
+    isCold: t.Boolean(),
+    calories: nullableNumber,
+    is_vegan: t.Boolean(),
+    is_vegetarian: t.Boolean(),
+    allergens: nullableStringArray,
+    size_options: nullableSizeOptions,
+    last_updated_by: nullableString,
+    community_submitted: t.Boolean(),
+    sort_order: t.Number(),
+    sortOrder: t.Number(),
+    created_at: nullableString,
+    updated_at: nullableString,
+})
+
+const cafeMenuResponseSchema = t.Object({
+    data: t.Array(menuItemSchema),
+    menu: t.Array(menuItemSchema),
+})
+
+const authorSchema = t.Object({
+    display_name: t.String(),
+    username: t.String(),
+    avatar_url: nullableString,
+})
+
+const ownerResponseSchema = t.Object({
+    id: t.String(),
+    response_text: t.String(),
+    created_at: nullableString,
+    updated_at: nullableString,
+    owner: t.Object({
+        display_name: t.String(),
+        avatar_url: nullableString,
+    }),
+})
+
+const reviewInteractionSchema = t.Object({
+    user_id: t.String(),
+    interaction_type: t.String(),
+})
+
+const cafeReviewSchema = t.Object({
+    id: t.String(),
+    rating: t.Number(),
+    comment: t.String(),
+    created_at: nullableString,
+    user_id: t.String(),
+    images: nullableStringArray,
+    likes_count: t.Number(),
+    is_edited: t.Boolean(),
+    is_pinned_by_owner: t.Boolean(),
+    pinned_at: nullableString,
+    review_interactions: t.Array(reviewInteractionSchema),
+    author: authorSchema,
+    owner_response: t.Union([ownerResponseSchema, t.Null()]),
+})
+
+const cafeReviewsResponseSchema = t.Object({
+    data: t.Array(cafeReviewSchema),
+    reviews: t.Array(cafeReviewSchema),
+    total: t.Number(),
+    page: pageSchema,
+    has_more: t.Boolean(),
+    hasMore: t.Boolean(),
+})
+
+const storyContentSchema = t.Object({ content: t.String() })
+
+const cafeStoryResponseSchema = t.Object({
+    id: nullableString,
+    content: nullableString,
+    story: t.Union([storyContentSchema, t.Null()]),
+    data: t.Union([
+        t.Object({ id: t.String(), content: t.String() }),
+        t.Null(),
+    ]),
+})
+
+const contributionSchema = t.Object({
+    id: t.String(),
+    user_id: t.String(),
+    cafe_id: t.String(),
+    action_type: t.String(),
+    details: t.Any(),
+    created_at: nullableString,
+    author: t.Object({
+        id: t.String(),
+        username: t.String(),
+        display_name: t.String(),
+        avatar_url: nullableString,
+    }),
+})
+
+const cafeContributionsResponseSchema = t.Object({
+    data: t.Array(contributionSchema),
+    contributions: t.Array(contributionSchema),
+})
+
+const visitorSchema = t.Object({
+    userId: t.String(),
+    username: t.String(),
+    displayName: t.String(),
+    avatarUrl: nullableString,
+    visitedAt: t.String(),
+    user_id: t.String(),
+    display_name: t.String(),
+    avatar_url: nullableString,
+    visited_at: nullableString,
+})
+
+const cafeVisitsResponseSchema = t.Object({
+    total_visits: t.Number(),
+    unique_visitors: t.Number(),
+    totalVisits: t.Number(),
+    uniqueVisitors: t.Number(),
+    today: t.Object({
+        day: t.String(),
+        visitors: t.Array(visitorSchema),
+    }),
+    visitors: t.Array(visitorSchema),
+})
+
+const cafeCollectionSchema = t.Object({
+    id: t.String(),
+    title: t.String(),
+    slug: t.String(),
+    cover_image: nullableString,
+    coverImage: nullableString,
+    item_count: t.Number(),
+    itemCount: t.Number(),
+    is_public: t.Boolean(),
+    isPublic: t.Boolean(),
+    has_cafe: t.Boolean(),
+    hasCafe: t.Boolean(),
+})
+
+const cafeCollectionsResponseSchema = t.Object({
+    data: t.Array(cafeCollectionSchema),
+    collections: t.Array(cafeCollectionSchema),
+})
+
+const cafeReportBodySchema = t.Object({
+    reason: t.Union([
+        t.Literal("permanently_closed"),
+        t.Literal("does_not_exist"),
+        t.Literal("other"),
+    ]),
+    details: t.Optional(
+        t.Union([t.String({ maxLength: 4000 }), t.Null()]),
+    ),
+})
+
+const cafeReportResponseSchema = t.Object({
+    success: t.Boolean(),
+    report_id: t.String(),
+    cafe_id: t.String(),
+    status: t.String(),
+    hidden: t.Boolean(),
+    message: t.String(),
+})
+
+const cafeReviewQuery = listQuerySchema({ list: CAFE_REVIEW_LIST })
+
+const contributionsQuery = t.Object({
+    limit: t.Optional(
+        t.Numeric({
+            minimum: 1,
+            maximum: 100,
+            description: "Maximum contributions to return, 1-100. Defaults to 20.",
+        }),
+    ),
+})
+
 export function registerCafeRoutes(app: unknown): void {
     const host = app as {
         get(
+            path: string,
+            handler: (context: any) => unknown | Promise<unknown>,
+            options?: Record<string, unknown>,
+        ): unknown
+        post(
             path: string,
             handler: (context: any) => unknown | Promise<unknown>,
             options?: Record<string, unknown>,
@@ -331,6 +550,166 @@ export function registerCafeRoutes(app: unknown): void {
                 tags: ["cafes"],
                 summary:
                     "Read a published cafe by slug, with an include parameter for related data",
+            },
+        },
+    )
+    host.get(
+        "/v1/cafes/:slug/menu",
+        async ({ params }: { params: { slug: string } }) => {
+            const items = await getCafeMenuBySlug(params.slug)
+            return { data: items, menu: items }
+        },
+        {
+            params: detailParams,
+            response: { 200: cafeMenuResponseSchema },
+            auth: "public",
+            detail: {
+                tags: ["cafes"],
+                summary:
+                    "Read a cafe's menu with showcase, signature, availability, temperature, allergen and size option fields",
+            },
+        },
+    )
+
+    host.get(
+        "/v1/cafes/:slug/reviews",
+        async ({
+            params,
+            query,
+        }: {
+            params: { slug: string }
+            query: Record<string, unknown>
+        }) => listCafeReviewsBySlug(params.slug, query),
+        {
+            params: detailParams,
+            query: cafeReviewQuery,
+            response: { 200: cafeReviewsResponseSchema },
+            auth: "public",
+            detail: {
+                tags: ["cafes"],
+                summary:
+                    "Read a cafe's published reviews with cursor pagination",
+            },
+        },
+    )
+
+    host.get(
+        "/v1/cafes/:slug/story",
+        async ({ params }: { params: { slug: string } }) => {
+            const story = await getCafeStoryBySlug(params.slug)
+            return {
+                id: story?.id ?? null,
+                content: story?.content ?? null,
+                story: story ? { content: story.content } : null,
+                data: story,
+            }
+        },
+        {
+            params: detailParams,
+            response: { 200: cafeStoryResponseSchema },
+            auth: "public",
+            detail: {
+                tags: ["cafes"],
+                summary: "Read a cafe's public story",
+            },
+        },
+    )
+
+    host.get(
+        "/v1/cafes/:slug/contributions",
+        async ({
+            params,
+            query,
+        }: {
+            params: { slug: string }
+            query: Record<string, unknown>
+        }) => {
+            const limit = parseContributionsLimit(query.limit)
+            const contributions = await getCafeContributionsBySlug(
+                params.slug,
+                limit,
+            )
+            return { data: contributions, contributions }
+        },
+        {
+            params: detailParams,
+            query: contributionsQuery,
+            response: { 200: cafeContributionsResponseSchema },
+            auth: "public",
+            detail: {
+                tags: ["cafes"],
+                summary: "Read a cafe's contribution history",
+            },
+        },
+    )
+
+    host.get(
+        "/v1/cafes/:slug/visits",
+        async ({ params }: { params: { slug: string } }) =>
+            getCafeVisitsBySlug(params.slug),
+        {
+            params: detailParams,
+            response: { 200: cafeVisitsResponseSchema },
+            auth: "public",
+            detail: {
+                tags: ["cafes"],
+                summary:
+                    "Read a cafe's visit totals and today's public visitors",
+            },
+        },
+    )
+
+    host.get(
+        "/v1/cafes/:slug/collections",
+        async (context: any) => {
+            const viewer = context.viewer as { id: string } | null | undefined
+            if (!viewer) throw new ApiError("unauthenticated")
+            const collections = await getCafeCollectionsForViewer(
+                context.params.slug,
+                viewer.id,
+            )
+            return { data: collections, collections }
+        },
+        {
+            params: detailParams,
+            response: { 200: cafeCollectionsResponseSchema },
+            auth: "session",
+            detail: {
+                tags: ["cafes"],
+                summary:
+                    "List the caller's collections and whether each contains this cafe",
+            },
+        },
+    )
+
+    host.post(
+        "/v1/cafes/:slug/reports",
+        async (context: any) => {
+            const viewer = context.viewer as { id: string } | null | undefined
+            if (!viewer) throw new ApiError("unauthenticated")
+            const body = (context.body ?? {}) as {
+                reason?: string
+                details?: string | null
+            }
+            const result = await submitCafeReport({
+                slug: String(context.params?.slug ?? ""),
+                userId: viewer.id,
+                reason: String(body.reason ?? ""),
+                details: body.details ?? null,
+            })
+            context.set.status = 201
+            return result
+        },
+        {
+            params: detailParams,
+            body: cafeReportBodySchema,
+            response: { 201: cafeReportResponseSchema },
+            auth: "session",
+            rateLimit: { ...CAFE_REPORT_RATE_LIMIT },
+            detail: {
+                tags: ["cafes"],
+                summary:
+                    "Report a cafe; the fifth unique closed or missing report auto-hides it",
             },
         },
     )

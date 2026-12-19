@@ -1,4 +1,4 @@
-import { Pool, type QueryResultRow } from "pg"
+import { Pool, type PoolClient, type QueryResultRow } from "pg"
 
 let pool: Pool | null = null
 
@@ -22,4 +22,21 @@ export async function queryRows<T extends QueryResultRow = QueryResultRow>(
 ): Promise<T[]> {
     const result = await getPool().query<T>(text, params)
     return result.rows
+}
+
+export async function withTransaction<T>(
+    run: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+    const client = await getPool().connect()
+    try {
+        await client.query("BEGIN")
+        const result = await run(client)
+        await client.query("COMMIT")
+        return result
+    } catch (error) {
+        await client.query("ROLLBACK").catch(() => {})
+        throw error
+    } finally {
+        client.release()
+    }
 }
