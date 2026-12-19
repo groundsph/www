@@ -1,4 +1,4 @@
-import { Elysia } from "elysia"
+import { Elysia, t } from "elysia"
 import { ApiError } from "../contract/errors"
 import type { Viewer } from "../identity"
 import type { MediaObjectStorage } from "../media/storage"
@@ -95,6 +95,8 @@ export function menuPlugin(options: MenuOptions = {}) {
                 }
             },
             {
+                body: t.Any(),
+                response: { 201: t.Any() },
                 auth: "session",
                 detail: { tags: ["menu"], summary: "Submit a menu item suggestion" },
             } as any,
@@ -111,6 +113,14 @@ export function menuPlugin(options: MenuOptions = {}) {
                 return { count, pending_count: count }
             },
             {
+                query: t.Object({
+                    cafe_id: t.Optional(t.String()),
+                    cafeId: t.Optional(t.String()),
+                    cafe_slug: t.Optional(t.String()),
+                    cafeSlug: t.Optional(t.String()),
+                    slug: t.Optional(t.String()),
+                }),
+                response: { 200: t.Any() },
                 auth: "session",
                 detail: { tags: ["menu"], summary: "Count pending menu suggestions" },
             } as any,
@@ -128,6 +138,8 @@ export function menuPlugin(options: MenuOptions = {}) {
                 }
             },
             {
+                params: t.Object({ slug: t.String() }),
+                response: { 200: t.Any() },
                 auth: "session",
                 detail: { tags: ["menu"], summary: "Menu suggestions for a cafe" },
             } as any,
@@ -157,6 +169,8 @@ export function menuPlugin(options: MenuOptions = {}) {
                 }
             },
             {
+                body: t.Any(),
+                response: { 202: t.Any() },
                 auth: "session",
                 detail: { tags: ["menu"], summary: "Start a menu scan job" },
             } as any,
@@ -169,6 +183,8 @@ export function menuPlugin(options: MenuOptions = {}) {
                 return scanJobView(job)
             },
             {
+                params: t.Object({ id: t.String() }),
+                response: { 200: t.Any() },
                 auth: "session",
                 detail: { tags: ["menu"], summary: "Read a menu scan job" },
             } as any,
@@ -186,6 +202,9 @@ export function menuPlugin(options: MenuOptions = {}) {
                 return result
             },
             {
+                params: t.Object({ id: t.String() }),
+                body: t.Optional(t.Any()),
+                response: { 200: t.Any() },
                 auth: "session",
                 detail: { tags: ["menu"], summary: "Accept a menu scan as items or a batch" },
             } as any,
@@ -201,6 +220,12 @@ export function menuPlugin(options: MenuOptions = {}) {
                 return searchMenuItemsForComparison(q, limit)
             },
             {
+                query: t.Object({
+                    q: t.Optional(t.String()),
+                    query: t.Optional(t.String()),
+                    limit: t.Optional(t.String()),
+                }),
+                response: { 200: t.Any() },
                 auth: "public",
                 detail: { tags: ["menu"], summary: "Compare menu item prices across cafes" },
             } as any,
@@ -213,6 +238,7 @@ export function menuPlugin(options: MenuOptions = {}) {
                 return { suggestions, data: suggestions, count: suggestions.length }
             },
             {
+                response: { 200: t.Any() },
                 auth: { staff: true },
                 detail: { tags: ["manage"], summary: "Pending menu suggestions" },
             } as any,
@@ -228,6 +254,8 @@ export function menuPlugin(options: MenuOptions = {}) {
                 return decisionResponse(result)
             },
             {
+                params: t.Object({ id: t.String() }),
+                response: { 200: t.Any() },
                 auth: { staff: true },
                 detail: { tags: ["manage"], summary: "Approve a menu suggestion batch" },
             } as any,
@@ -246,6 +274,9 @@ export function menuPlugin(options: MenuOptions = {}) {
                 return decisionResponse(result)
             },
             {
+                params: t.Object({ id: t.String() }),
+                body: t.Optional(t.Any()),
+                response: { 200: t.Any() },
                 auth: { staff: true },
                 detail: { tags: ["manage"], summary: "Reject a menu suggestion batch" },
             } as any,
@@ -261,6 +292,8 @@ export function menuPlugin(options: MenuOptions = {}) {
                 return decisionResponse(result)
             },
             {
+                params: t.Object({ id: t.String() }),
+                response: { 200: t.Any() },
                 auth: { staff: true },
                 detail: { tags: ["manage"], summary: "Approve a menu suggestion" },
             } as any,
@@ -279,6 +312,9 @@ export function menuPlugin(options: MenuOptions = {}) {
                 return decisionResponse(result)
             },
             {
+                params: t.Object({ id: t.String() }),
+                body: t.Optional(t.Any()),
+                response: { 200: t.Any() },
                 auth: { staff: true },
                 detail: { tags: ["manage"], summary: "Reject a menu suggestion" },
             } as any,
