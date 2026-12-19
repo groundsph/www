@@ -1,9 +1,9 @@
-# Differential harness run — 2026-12-19T02:34:03.003Z
+# Differential harness run — 2026-12-19T02:37:55.791Z
 
 - Result: **PASS**
 - Invocation: `bun run differential --report docs/rehearsals/2026-12-19-blog-published-list.md`
 - Target: `localhost:5432/groundsph_rehearsal` (PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin25.6.0, compiled by Apple clang version 21.0.0 (clang-2100.1.1.101), 64-bit)
-- Operations: 1 (403.8 ms)
+- Operations: 1 (689.4 ms)
 - Restored copy manifest: `/Users/adrianbonpin/groundsph-backups/groundsph-prod-20261218T150628Z.manifest.json`
 - Logical backup of production: `groundsph-prod-20261218T150628Z.sql`
 - Backup SHA-256: `59a4aa4923ce3764d9a08af2f1a1cf6ee26eda9e1d27d811bbb30c6e199a2ed2`
