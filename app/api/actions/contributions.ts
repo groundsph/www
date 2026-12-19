@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/db"
-import { contributionLogs, profiles, cafes } from "@/db/schema"
+import { contributionLogs, user, cafes } from "@/db/schema"
 import { eq, desc } from "drizzle-orm"
 import { Database } from "@/utils/types/database.types"
 
@@ -42,13 +42,13 @@ export async function getCafeContributions(
             details: contributionLogs.details,
             createdAt: contributionLogs.createdAt,
             // Author fields
-            authorId: profiles.id,
-            authorUsername: profiles.username,
-            authorDisplayName: profiles.displayName,
-            authorAvatarUrl: profiles.avatarUrl,
+            authorId: user.id,
+            authorUsername: user.username,
+            authorDisplayName: user.name,
+            authorAvatarUrl: user.image,
         })
         .from(contributionLogs)
-        .leftJoin(profiles, eq(contributionLogs.userId, profiles.id))
+        .leftJoin(user, eq(contributionLogs.userId, user.id))
         .where(eq(contributionLogs.cafeId, cafeId))
         .orderBy(desc(contributionLogs.createdAt))
         .limit(limit)
