@@ -32,6 +32,7 @@ import {
     versioningPlugin,
 } from "./platform"
 import { rateLimitPlugin, type RateLimitPluginOptions } from "./rate-limit"
+import { registerCommunityCuration } from "./community/curation"
 import {
     AUTH_MOUNT_PATH,
     authGuardPlugin,
@@ -360,6 +361,10 @@ export function createApp(options: CreateAppOptions = {}) {
             tags: ["platform"],
             summary: "Published error codes",
         },
+    })
+
+    registerCommunityCuration(app, {
+        resolveSession: options.identity?.resolveSession ?? options.resolveSession,
     })
 
     return app

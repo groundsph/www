@@ -122,7 +122,14 @@ async function main(): Promise<void> {
     const selfCheck = args.includes("--self-check")
     const listOnly = args.includes("--list")
 
-    const operations = await loadOperations(operationsPath)
+    // `--self-check` is the harness's own smoke test and runs without the
+    // endpoint operations, which need the API service running. Passing
+    // `--operations <path>` explicitly still combines both.
+    const operations = operationsPath
+        ? await loadOperations(operationsPath)
+        : selfCheck
+          ? []
+          : await loadOperations(undefined)
     if (selfCheck) operations.push(...selfCheckOperations())
 
     if (listOnly) {

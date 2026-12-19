@@ -1,4 +1,5 @@
 import type { DifferentialOperation } from "@/utils/differential"
+import { communityOperations } from "./community-operations"
 
 /**
  * Operations compared by the differential harness.
@@ -8,4 +9,4 @@ import type { DifferentialOperation } from "@/utils/differential"
  * demand. Keep this list out of the default test suite and CI: the harness is
  * run at parity acceptance and on demand with `bun run differential`.
  */
-export const operations: DifferentialOperation[] = []
+export const operations: DifferentialOperation[] = [...communityOperations]

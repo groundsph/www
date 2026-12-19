@@ -26,4 +26,19 @@ export const db = new Proxy({} as NodePgDatabase<typeof schema>, {
 export type Database = typeof db
 
 // Query helper re-exported for consumers of the shared database instance.
-export { eq } from "drizzle-orm"
+export {
+    and,
+    asc,
+    count,
+    desc,
+    eq,
+    gte,
+    ilike,
+    inArray,
+    lt,
+    lte,
+    or,
+    sql,
+    type SQL,
+    type SQLWrapper,
+} from "drizzle-orm"
