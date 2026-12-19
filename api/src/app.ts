@@ -8,6 +8,7 @@ import {
     type ContractOptions,
 } from "./contract"
 import { mediaPlugin, type MediaOptions } from "./media"
+import { menuPlugin, type MenuOptions } from "./menu"
 import {
     recordClientError,
     type ClientErrorInput,
@@ -135,11 +136,13 @@ const versionSchema = t.Object({
 
 export type CreateAppOptions = ContractOptions &
     MediaOptions &
+    MenuOptions &
     PlatformOptions & {
         databaseUrl?: string
         identity?: IdentityOptions
         platform?: PlatformConfig
         rateLimit?: RateLimitPluginOptions
+        menu?: MenuOptions
     }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -165,6 +168,14 @@ export function createApp(options: CreateAppOptions = {}) {
             })
         )
         .use(rateLimitPlugin(options.rateLimit))
+        .use(
+            menuPlugin({
+                ...options.menu,
+                storage: options.menu?.storage ?? options.storage,
+                extractMenuItems:
+                    options.menu?.extractMenuItems ?? options.extractMenuItems,
+            }),
+        )
 
     app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
 
