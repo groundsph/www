@@ -70,11 +70,6 @@ const followResponseSchema = t.Object({
 
 const unfollowResponseSchema = t.Object({ following: t.Boolean() })
 
-const followCountsResponseSchema = t.Object({
-    followers: t.Number(),
-    following: t.Number(),
-})
-
 const followRelationshipResponseSchema = t.Object({
     is_following: t.Boolean(),
     is_follower: t.Boolean(),
@@ -383,25 +378,6 @@ export async function declineFollowRequest(
     return { id: requestId, status: "declined" }
 }
 
-export async function followCountsForUsername(username: string) {
-    const db = getDatabase()
-    const target = await resolveTargetUser(username)
-    const [[followersRow], [followingRow]] = await Promise.all([
-        db
-            .select({ count: count() })
-            .from(userFollows)
-            .where(eq(userFollows.followingId, target.id)),
-        db
-            .select({ count: count() })
-            .from(userFollows)
-            .where(eq(userFollows.followerId, target.id)),
-    ])
-    return {
-        followers: Number(followersRow?.count ?? 0),
-        following: Number(followingRow?.count ?? 0),
-    }
-}
-
 export async function followRelationshipForUsername(
     viewer: Viewer,
     username: string,
@@ -499,20 +475,6 @@ export function registerFollowRoutes(app: RouteRegistrar) {
             detail: {
                 tags: ["users"],
                 summary: "Unfollow a person",
-            },
-        },
-    )
-
-    app.get(
-        apiPath("/users/:username/follow-counts"),
-        async ({ params }: { params: { username: string } }) =>
-            followCountsForUsername(params.username),
-        {
-            response: { 200: followCountsResponseSchema },
-            auth: "public",
-            detail: {
-                tags: ["users"],
-                summary: "Follower and following counts for a person",
             },
         },
     )

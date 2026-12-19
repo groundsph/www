@@ -598,9 +598,23 @@ describe("follows and follow requests", () => {
             )
             expect(await afterAcceptCount.json()).toEqual({ count: 1 })
 
+            // A private profile's follow counts are indistinguishable from a
+            // missing profile for anyone the owner has not approved.
+            const anonymousPrivateCounts = await maker.request(
+                "GET",
+                `/v1/users/${target.username}/follow-counts`,
+            )
+            expect(anonymousPrivateCounts.status).toBe(404)
+            const missingProfileCounts = await maker.request(
+                "GET",
+                "/v1/users/no_such_user_ticket_37/follow-counts",
+            )
+            expect(missingProfileCounts.status).toBe(404)
+
             const targetCounts = await maker.request(
                 "GET",
                 `/v1/users/${target.username}/follow-counts`,
+                requesterA,
             )
             expect(targetCounts.status).toBe(200)
             expect(await targetCounts.json()).toEqual({ followers: 1, following: 0 })
@@ -609,6 +623,7 @@ describe("follows and follow requests", () => {
                 "GET",
                 `/v1/users/${requesterA.username}/follow-counts`,
             )
+            expect(requesterACounts.status).toBe(200)
             expect(await requesterACounts.json()).toEqual({ followers: 0, following: 1 })
 
             const relationship = await maker.request(
@@ -639,16 +654,24 @@ describe("follows and follow requests", () => {
             )
             expect(await afterDeclineCount.json()).toEqual({ count: 0 })
 
-            const targetCountsAfter = await maker.request(
+            const targetCountsAfterAnonymous = await maker.request(
                 "GET",
                 `/v1/users/${target.username}/follow-counts`,
             )
+            expect(targetCountsAfterAnonymous.status).toBe(404)
+            const targetCountsAfter = await maker.request(
+                "GET",
+                `/v1/users/${target.username}/follow-counts`,
+                requesterA,
+            )
+            expect(targetCountsAfter.status).toBe(200)
             expect(await targetCountsAfter.json()).toEqual({ followers: 1, following: 0 })
 
             const requesterBCounts = await maker.request(
                 "GET",
                 `/v1/users/${requesterB.username}/follow-counts`,
             )
+            expect(requesterBCounts.status).toBe(200)
             expect(await requesterBCounts.json()).toEqual({ followers: 0, following: 0 })
 
             const requesterBRelationship = await maker.request(

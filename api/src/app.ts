@@ -23,6 +23,7 @@ import {
 import { manageModerationPlugin } from "./manage/moderation"
 import { menuPlugin, type MenuOptions } from "./menu"
 import { buildOpenApiDocument } from "./openapi"
+import { registerPublicProfiles, type PublicProfileRouteRegistrar } from "./profiles"
 import {
     ownerVerificationPlugin,
     type ProofStorage,
@@ -374,6 +375,7 @@ export function createApp(options: CreateAppOptions = {}) {
 
     registerExploreRoutes(app, options.explore)
 
+    registerPublicProfiles(app as unknown as PublicProfileRouteRegistrar)
     app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
 
     const tools = createToolsHandlers({

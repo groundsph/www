@@ -141,7 +141,7 @@ function normalizedAuthRequirement(detail: Record<string, unknown>): string {
 }
 
 function isPublicAuthRequirement(requirement: string): boolean {
-    return requirement === "public"
+    return requirement === "public" || requirement === "public_session"
 }
 
 function errorResponse(description: string) {
