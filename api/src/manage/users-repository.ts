@@ -1,9 +1,6 @@
 import {
     and,
-    asc,
     count as drizzleCount,
-    db,
-    desc,
     eq,
     ilike,
     inArray,
@@ -11,7 +8,8 @@ import {
     sql,
     type SQL,
     type SQLWrapper,
-} from "@/db"
+} from "drizzle-orm"
+import { db } from "@/db"
 import {
     cafeEditSuggestions,
     cafes,
@@ -25,6 +23,8 @@ import {
     buildPage,
     defineList,
     defineSorts,
+    keysetAfter,
+    keysetOrderBy,
     type CursorValue,
     type DecodedCursor,
     type PageResult,
@@ -96,23 +96,6 @@ interface SortableUserRow {
 }
 
 const idText = sql<string>`${user.id}::text`
-
-function keysetOrderBy(
-    sort: SQLWrapper,
-    id: SQLWrapper,
-    direction: "asc" | "desc",
-): SQL[] {
-    return direction === "asc" ? [asc(sort), asc(id)] : [desc(sort), desc(id)]
-}
-
-function keysetAfter(
-    sort: SQLWrapper,
-    id: SQLWrapper,
-    cursor: DecodedCursor,
-): SQL {
-    const operator = sql.raw(cursor.direction === "asc" ? ">" : "<")
-    return sql`(${sort}, ${id}) ${operator} (${cursor.value}, ${cursor.id})`
-}
 
 function usernameSortExpression(): SQL<string> {
     return sql<string>`coalesce(${user.username}, '')`
