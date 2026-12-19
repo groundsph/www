@@ -1,0 +1,658 @@
+import { afterEach, describe, expect, test } from "bun:test"
+import { randomUUID } from "node:crypto"
+import { Client } from "pg"
+import bcrypt from "bcrypt"
+import { reachableDatabaseUrl } from "../../__tests__/support"
+
+const databaseUrl = await reachableDatabaseUrl()
+
+const { createApp } = await import("../../app")
+const { loadProfileFromDatabase } = await import("../../identity/profile")
+const { hardDeleteExpiredAccounts } = await import("../repository")
+
+interface ErrorEnvelope {
+    error: { code: string; message: string; details: Record<string, unknown> }
+}
+
+interface SessionInput {
+    id: string
+    userId: string
+    expiresAt: Date
+    user: { id: string; email?: string | null; name?: string | null; image?: string | null }
+}
+
+interface Fixture {
+    userId: string
+    cafeId: string
+    session: SessionInput
+    password: string
+    passwordHash: string
+    schemaName: string
+    dbUrl: string
+}
+
+const createdFixtures: Fixture[] = []
+
+function withSearchPath(baseUrl: string, schemaName: string): string {
+    const url = new URL(baseUrl)
+    url.searchParams.set("options", `-c search_path=${schemaName},public`)
+    return url.toString()
+}
+
+async function withClient<T>(url: string, fn: (client: Client) => Promise<T>): Promise<T> {
+    const client = new Client({ connectionString: url })
+    await client.connect()
+    try {
+        return await fn(client)
+    } finally {
+        await client.end().catch(() => {})
+    }
+}
+
+async function seedFixture(options: { withDevices?: boolean } = {}): Promise<Fixture> {
+    const userId = randomUUID()
+    const cafeId = randomUUID()
+    const schemaName = `acct_test_${userId.replace(/-/g, "").slice(0, 16)}`
+    const password = "GroundsPH-Delete-1!"
+    const passwordHash = await bcrypt.hash(password, 4)
+    const dbUrl = withSearchPath(databaseUrl!, schemaName)
+    const session: SessionInput = {
+        id: `session-${userId}`,
+        userId,
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        user: {
+            id: userId,
+            email: `person-${userId}@example.test`,
+            name: "Delete Me",
+            image: null,
+        },
+    }
+
+    const fixture: Fixture = {
+        userId,
+        cafeId,
+        session,
+        password,
+        passwordHash,
+        schemaName,
+        dbUrl,
+    }
+    createdFixtures.push(fixture)
+
+    await withClient(databaseUrl!, async (client) => {
+        await client.query(
+            `INSERT INTO cafes
+                (id, name, slug, address_display, city_municipality, province, region, price_level, is_test)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true)`,
+            [
+                cafeId,
+                "Account Deletion Fixture Cafe",
+                `account-deletion-${userId}`,
+                "123 Test Street",
+                "Cebu City",
+                "Cebu",
+                "Central Visayas",
+                "budget",
+            ],
+        )
+        await client.query(
+            `INSERT INTO "user" (
+                id, name, email, username, image, bio, phone_number, phone_number_verified,
+                role, is_supporter, support_since, supporter_expires_at, total_contribution,
+                profile_completed, is_private, passport, stats, moderator_regions, dietary_allergens,
+                user_metadata, app_metadata, invited_at, last_sign_in_at, email_verified
+             ) VALUES (
+                $1, $2, $3, $4, $5, $6, $7, true,
+                'user', true, now(), now(), 42,
+                true, true, $8, $9, $10, $11,
+                $12, $13, now(), now(), true
+             )`,
+            [
+                userId,
+                "Delete Me",
+                `person-${userId}@example.test`,
+                `del_${userId.replace(/-/g, "").slice(0, 16)}`,
+                "https://cdn.grounds.ph/avatar.png",
+                "Personal bio that must be gone",
+                "+639171234567",
+                { country: "PH" },
+                { visits: 2 },
+                ["Metro Manila"],
+                ["milk"],
+                { signup: "campaign" },
+                { app: "web" },
+            ],
+        )
+        await client.query(
+            `INSERT INTO account
+                (id, account_id, provider_id, user_id, password, created_at, updated_at)
+             VALUES (gen_random_uuid(), $1, 'credential', $2, $3, now(), now())`,
+            [userId, userId, passwordHash],
+        )
+        for (const index of [1, 2]) {
+            await client.query(
+                `INSERT INTO session
+                    (id, expires_at, token, user_id, created_at, updated_at)
+                 VALUES (gen_random_uuid(), now() + interval '7 days', $1, $2, now(), now())`,
+                [`token-${userId}-${index}`, userId],
+            )
+        }
+        await client.query(
+            `INSERT INTO notifications (id, user_id, type, title, message)
+             VALUES (gen_random_uuid(), $1, 'system', 'Hello', 'Welcome')`,
+            [userId],
+        )
+        await client.query(
+            `INSERT INTO reviews (id, cafe_id, user_id, rating, comment)
+             VALUES (gen_random_uuid(), $1, $2, 5, $3)`,
+            [cafeId, userId, `Review by ${userId}`],
+        )
+        await client.query(
+            `INSERT INTO cafe_visits (id, user_id, cafe_id, visited_at)
+             VALUES (gen_random_uuid(), $1, $2, now())`,
+            [userId, cafeId],
+        )
+        if (options.withDevices) {
+            await client.query(`CREATE SCHEMA ${schemaName}`)
+            await client.query(
+                `CREATE TABLE ${schemaName}.devices (
+                    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                    user_id uuid NOT NULL
+                )`,
+            )
+            await client.query(
+                `CREATE TABLE ${schemaName}.widget_push_tokens (
+                    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                    device_id uuid NOT NULL REFERENCES ${schemaName}.devices(id) ON DELETE CASCADE,
+                    token text NOT NULL
+                )`,
+            )
+            await client.query(
+                `CREATE TABLE ${schemaName}.device_topics (
+                    device_id uuid NOT NULL REFERENCES ${schemaName}.devices(id) ON DELETE CASCADE,
+                    topic text NOT NULL
+                )`,
+            )
+            await client.query(
+                `CREATE TABLE ${schemaName}.notification_preferences (
+                    user_id uuid NOT NULL,
+                    type text NOT NULL,
+                    channel text NOT NULL,
+                    enabled boolean NOT NULL DEFAULT true
+                )`,
+            )
+            await client.query(
+                `INSERT INTO ${schemaName}.devices (id, user_id)
+                 VALUES (gen_random_uuid(), $1), (gen_random_uuid(), $1)`,
+                [userId],
+            )
+            await client.query(
+                `INSERT INTO ${schemaName}.widget_push_tokens (device_id, token)
+                 SELECT id, 'widget-token-' || id::text FROM ${schemaName}.devices`,
+            )
+            await client.query(
+                `INSERT INTO ${schemaName}.device_topics (device_id, topic)
+                 SELECT id, 'review_reply' FROM ${schemaName}.devices`,
+            )
+            await client.query(
+                `INSERT INTO ${schemaName}.notification_preferences (user_id, type, channel, enabled)
+                 VALUES ($1, 'review_reply', 'push', true)`,
+                [userId],
+            )
+        }
+    })
+    return fixture
+}
+
+async function cleanupFixture(fixture: Fixture): Promise<void> {
+    await withClient(databaseUrl!, async (client) => {
+        await client.query(`DROP SCHEMA IF EXISTS ${fixture.schemaName} CASCADE`)
+        await client.query('DELETE FROM "user" WHERE id = $1', [fixture.userId])
+        await client.query("DELETE FROM cafes WHERE id = $1", [fixture.cafeId])
+    })
+}
+
+function appFor(fixture: Fixture, options: { session?: SessionInput | null } = {}) {
+    return createApp({
+        databaseUrl: fixture.dbUrl,
+        allowedOrigins: ["https://grounds.ph"],
+        identity: {
+            resolveSession: async () => (options.session === undefined ? fixture.session : options.session),
+        },
+    })
+}
+
+function deleteRequest(body: unknown): Request {
+    return new Request("http://localhost/v1/me", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+    })
+}
+
+function readStoredZipFile(zip: Uint8Array, expectedName: string): string {
+    const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength)
+    for (let offset = 0; offset + 30 <= zip.length; offset += 1) {
+        if (view.getUint32(offset, true) !== 0x04034b50) continue
+        const method = view.getUint16(offset + 8, true)
+        const compressedSize = view.getUint32(offset + 18, true)
+        const nameLength = view.getUint16(offset + 26, true)
+        const extraLength = view.getUint16(offset + 28, true)
+        const nameBytes = zip.slice(offset + 30, offset + 30 + nameLength)
+        const name = new TextDecoder().decode(nameBytes)
+        if (name !== expectedName) continue
+        if (method !== 0) throw new Error(`Unsupported compression method ${method}`)
+        const start = offset + 30 + nameLength + extraLength
+        return new TextDecoder().decode(zip.slice(start, start + compressedSize))
+    }
+    throw new Error(`Archive did not contain ${expectedName}`)
+}
+
+afterEach(async () => {
+    for (const fixture of createdFixtures.splice(0)) {
+        await cleanupFixture(fixture)
+    }
+})
+
+describe("account deletion", () => {
+    test.skipIf(databaseUrl === null)(
+        "deleting an account requires re-authentication",
+        async () => {
+            const fixture = await seedFixture()
+            const app = appFor(fixture)
+
+            const noProof = await app.handle(deleteRequest({ confirm: "DELETE" }))
+            expect(noProof.status).toBe(403)
+            expect(((await noProof.json()) as ErrorEnvelope).error.code).toBe(
+                "reauthentication_required",
+            )
+
+            const wrongPassword = await app.handle(
+                deleteRequest({ confirm: "DELETE", password: "not-the-password" }),
+            )
+            expect(wrongPassword.status).toBe(403)
+            expect(((await wrongPassword.json()) as ErrorEnvelope).error.code).toBe(
+                "reauthentication_required",
+            )
+
+            const missingConfirmation = await app.handle(
+                deleteRequest({ password: fixture.password }),
+            )
+            expect(missingConfirmation.status).toBe(422)
+            expect(((await missingConfirmation.json()) as ErrorEnvelope).error.code).toBe(
+                "validation_failed",
+            )
+
+            const row = await withClient(databaseUrl!, (client) =>
+                client.query<{ deleted_at: Date | null }>(
+                    'SELECT deleted_at FROM "user" WHERE id = $1',
+                    [fixture.userId],
+                ),
+            )
+            expect(row.rows[0]?.deleted_at).toBeNull()
+
+            const sessions = await withClient(databaseUrl!, (client) =>
+                client.query<{ count: string }>(
+                    "SELECT count(*)::text AS count FROM session WHERE user_id = $1",
+                    [fixture.userId],
+                ),
+            )
+            expect(Number(sessions.rows[0]?.count)).toBe(2)
+        },
+        15_000,
+    )
+
+    test.skipIf(databaseUrl === null)(
+        "after deletion every session is invalid, push tokens are gone and personal data is nulled",
+        async () => {
+            const fixture = await seedFixture({ withDevices: true })
+            const app = appFor(fixture)
+
+            const response = await app.handle(
+                deleteRequest({ confirm: "DELETE", password: fixture.password, reason: "done" }),
+            )
+            expect(response.status).toBe(200)
+            const body = (await response.json()) as {
+                deleted: boolean
+                deleted_at: string
+                hard_delete_at: string
+                hard_delete_within_days: number
+                sessions_revoked: number
+                push_tokens_deleted: boolean
+            }
+            expect(body.deleted).toBe(true)
+            expect(body.hard_delete_within_days).toBe(30)
+            expect(Number.isNaN(Date.parse(body.deleted_at))).toBe(false)
+            expect(Number.isNaN(Date.parse(body.hard_delete_at))).toBe(false)
+            expect(body.sessions_revoked).toBe(2)
+            expect(body.push_tokens_deleted).toBe(true)
+
+            const expectedWindowMs =
+                Date.parse(body.hard_delete_at) - Date.parse(body.deleted_at)
+            expect(Math.round(expectedWindowMs / (24 * 60 * 60 * 1000))).toBe(30)
+
+            await withClient(databaseUrl!, async (client) => {
+                const userRow = await client.query<Record<string, unknown>>(
+                    'SELECT * FROM "user" WHERE id = $1',
+                    [fixture.userId],
+                )
+                expect(userRow.rowCount).toBe(1)
+                const row = userRow.rows[0]!
+                expect(row.deleted_at).not.toBeNull()
+                expect(new Date(row.deleted_at as string).toISOString()).toBe(body.deleted_at)
+                expect(new Date(row.hard_delete_at as string).toISOString()).toBe(
+                    body.hard_delete_at,
+                )
+                expect(row.name).toBe("Deleted user")
+                expect(String(row.email)).not.toContain(fixture.userId)
+                expect(String(row.email)).not.toContain("person-")
+                expect(String(row.email)).toMatch(/@deleted\.invalid$/)
+                expect(row.username).toBeNull()
+                expect(row.image).toBeNull()
+                expect(row.bio).toBeNull()
+                expect(row.phone_number).toBeNull()
+                expect(row.passport).toBeNull()
+                expect(row.stats).toBeNull()
+                expect(row.moderator_regions).toBeNull()
+                expect(row.dietary_allergens).toBeNull()
+                expect(row.user_metadata).toBeNull()
+                expect(row.app_metadata).toBeNull()
+                expect(row.invited_at).toBeNull()
+                expect(row.last_sign_in_at).toBeNull()
+                expect(row.is_supporter).toBe(false)
+                expect(row.support_since).toBeNull()
+                expect(row.supporter_expires_at).toBeNull()
+                expect(Number(row.total_contribution)).toBe(0)
+                expect(row.profile_completed).toBe(false)
+                expect(row.is_private).toBe(false)
+                expect(row.role).toBe("user")
+                expect(row.email_verified).toBe(false)
+
+                const sessions = await client.query<{ count: string }>(
+                    "SELECT count(*)::text AS count FROM session WHERE user_id = $1",
+                    [fixture.userId],
+                )
+                expect(Number(sessions.rows[0]?.count)).toBe(0)
+
+                const accounts = await client.query<{ count: string }>(
+                    "SELECT count(*)::text AS count FROM account WHERE user_id = $1",
+                    [fixture.userId],
+                )
+                expect(Number(accounts.rows[0]?.count)).toBe(0)
+
+                const notifications = await client.query<{ count: string }>(
+                    "SELECT count(*)::text AS count FROM notifications WHERE user_id = $1",
+                    [fixture.userId],
+                )
+                expect(Number(notifications.rows[0]?.count)).toBe(0)
+
+                const devices = await client.query<{ count: string }>(
+                    `SELECT count(*)::text AS count FROM ${fixture.schemaName}.devices WHERE user_id = $1`,
+                    [fixture.userId],
+                )
+                expect(Number(devices.rows[0]?.count)).toBe(0)
+
+                const tokens = await client.query<{ count: string }>(
+                    `SELECT count(*)::text AS count FROM ${fixture.schemaName}.widget_push_tokens`,
+                )
+                expect(Number(tokens.rows[0]?.count)).toBe(0)
+
+                const topics = await client.query<{ count: string }>(
+                    `SELECT count(*)::text AS count FROM ${fixture.schemaName}.device_topics`,
+                )
+                expect(Number(topics.rows[0]?.count)).toBe(0)
+
+                const preferences = await client.query<{ count: string }>(
+                    `SELECT count(*)::text AS count FROM ${fixture.schemaName}.notification_preferences WHERE user_id = $1`,
+                    [fixture.userId],
+                )
+                expect(Number(preferences.rows[0]?.count)).toBe(0)
+            })
+
+            // The guard still rejects a resolver that returns the stale session.
+            const afterDelete = await app.handle(
+                new Request("http://localhost/v1/me/export"),
+            )
+            expect(afterDelete.status).toBe(401)
+            expect(((await afterDelete.json()) as ErrorEnvelope).error.code).toBe(
+                "unauthenticated",
+            )
+
+            const profile = await loadProfileFromDatabase(fixture.userId)
+            expect(profile).toBeNull()
+        },
+        15_000,
+    )
+
+    test.skipIf(databaseUrl === null)(
+        "the account's reviews and visits survive under a tombstoned account",
+        async () => {
+            const fixture = await seedFixture()
+            const app = appFor(fixture)
+
+            const response = await app.handle(
+                deleteRequest({ confirm: "DELETE", password: fixture.password }),
+            )
+            expect(response.status).toBe(200)
+
+            await withClient(databaseUrl!, async (client) => {
+                const reviews = await client.query<{
+                    user_id: string
+                    comment: string
+                }>("SELECT user_id, comment FROM reviews WHERE cafe_id = $1", [
+                    fixture.cafeId,
+                ])
+                expect(reviews.rowCount).toBe(1)
+                expect(reviews.rows[0]!.user_id).toBe(fixture.userId)
+                expect(reviews.rows[0]!.comment).toBe(`Review by ${fixture.userId}`)
+
+                const visits = await client.query<{ user_id: string }>(
+                    "SELECT user_id FROM cafe_visits WHERE cafe_id = $1",
+                    [fixture.cafeId],
+                )
+                expect(visits.rowCount).toBe(1)
+                expect(visits.rows[0]!.user_id).toBe(fixture.userId)
+
+                const tombstone = await client.query<{ deleted_at: Date | null }>(
+                    'SELECT deleted_at FROM "user" WHERE id = $1',
+                    [fixture.userId],
+                )
+                expect(tombstone.rows[0]?.deleted_at).not.toBeNull()
+            })
+        },
+        15_000,
+    )
+
+    test.skipIf(databaseUrl === null)(
+        "a deleted account cannot be read through an endpoint",
+        async () => {
+            const fixture = await seedFixture()
+            const app = appFor(fixture)
+
+            const before = await app.handle(new Request("http://localhost/v1/me/export"))
+            expect(before.status).toBe(200)
+
+            const deleted = await app.handle(
+                deleteRequest({ confirm: "DELETE", password: fixture.password }),
+            )
+            expect(deleted.status).toBe(200)
+
+            const exportAfter = await app.handle(
+                new Request("http://localhost/v1/me/export"),
+            )
+            expect(exportAfter.status).toBe(401)
+            expect(((await exportAfter.json()) as ErrorEnvelope).error.code).toBe(
+                "unauthenticated",
+            )
+
+            const deleteAgain = await app.handle(
+                deleteRequest({ confirm: "DELETE", password: fixture.password }),
+            )
+            expect(deleteAgain.status).toBe(401)
+        },
+        15_000,
+    )
+
+    test.skipIf(databaseUrl === null)(
+        "hard delete removes accounts after the stated window",
+        async () => {
+            const fixture = await seedFixture()
+            const app = appFor(fixture)
+            const deleted = await app.handle(
+                deleteRequest({ confirm: "DELETE", password: fixture.password }),
+            )
+            expect(deleted.status).toBe(200)
+
+            const future = new Date(Date.now() + 31 * 24 * 60 * 60 * 1000)
+            const removed = await hardDeleteExpiredAccounts(databaseUrl!, future)
+            expect(removed).toBeGreaterThanOrEqual(1)
+
+            await withClient(databaseUrl!, async (client) => {
+                const row = await client.query<{ count: string }>(
+                    'SELECT count(*)::text AS count FROM "user" WHERE id = $1',
+                    [fixture.userId],
+                )
+                expect(Number(row.rows[0]?.count)).toBe(0)
+            })
+        },
+        15_000,
+    )
+})
+
+describe("account export", () => {
+    test.skipIf(databaseUrl === null)(
+        "the export returns the caller's data as a downloadable archive",
+        async () => {
+            const fixture = await seedFixture()
+            const app = appFor(fixture)
+            const response = await app.handle(
+                new Request("http://localhost/v1/me/export"),
+            )
+            expect(response.status).toBe(200)
+            expect(response.headers.get("content-type")).toBe("application/zip")
+            const disposition = response.headers.get("content-disposition") ?? ""
+            expect(disposition).toContain("attachment")
+            expect(disposition).toContain(".zip")
+            expect(response.headers.get("cache-control")).toBe("private, no-store")
+            expect(response.headers.get("vary")).toContain("Authorization")
+            expect(response.headers.get("x-request-id")).toBeTruthy()
+            expect(
+                Number.isNaN(Date.parse(response.headers.get("x-server-time") ?? "")),
+            ).toBe(false)
+
+            const zip = new Uint8Array(await response.arrayBuffer())
+            expect(zip.slice(0, 4)).toEqual(new Uint8Array([0x50, 0x4b, 0x03, 0x04]))
+            const json = JSON.parse(readStoredZipFile(zip, "groundsph-data.json")) as {
+                format: string
+                account: {
+                    id: string
+                    email: string
+                    username: string
+                    bio: string
+                    password?: unknown
+                }
+                authentication: { providers: Array<{ provider_id: string }> }
+                reviews: Array<{ comment: string }>
+                visits: Array<{ cafe_id: string }>
+            }
+
+            expect(json.format).toBe("groundsph.account.export")
+            expect(json.account.id).toBe(fixture.userId)
+            expect(json.account.email).toBe(`person-${fixture.userId}@example.test`)
+            expect(json.account.bio).toBe("Personal bio that must be gone")
+            expect(json.account.password).toBeUndefined()
+            expect(json.authentication.providers.some((p) => p.provider_id === "credential")).toBe(
+                true,
+            )
+            expect(json.reviews).toHaveLength(1)
+            expect(json.reviews[0]!.comment).toBe(`Review by ${fixture.userId}`)
+            expect(json.visits).toHaveLength(1)
+            expect(json.visits[0]!.cafe_id).toBe(fixture.cafeId)
+            expect(JSON.stringify(json)).not.toContain(fixture.passwordHash)
+        },
+        15_000,
+    )
+
+    test.skipIf(databaseUrl === null)(
+        "the export requires a session",
+        async () => {
+            const fixture = await seedFixture()
+            const app = appFor(fixture, { session: null })
+            const response = await app.handle(new Request("http://localhost/v1/me/export"))
+            expect(response.status).toBe(401)
+        },
+        15_000,
+    )
+})
+
+describe("privacy inventory", () => {
+    test("the privacy inventory names what is collected, retention windows and deletion behaviour", async () => {
+        const app = createApp({
+            databaseUrl: "postgres://nobody:nobody@127.0.0.1:1/unreachable",
+        })
+
+        for (const path of ["/v1/platform/meta/privacy", "/v1/meta/privacy"]) {
+            const response = await app.handle(new Request(`http://localhost${path}`))
+            expect(response.status).toBe(200)
+            const body = (await response.json()) as {
+                version: string
+                data_collected: Array<{
+                    category: string
+                    fields: string[]
+                    purpose: string
+                }>
+                retention: Record<string, { days: number | null; description: string }>
+                deletion: {
+                    endpoint: string
+                    reauthentication_required: boolean
+                    hard_delete_within_days: number
+                    hard_delete_description: string
+                    sessions_revoked_immediately: boolean
+                    push_tokens_deleted_immediately: boolean
+                    personal_data_anonymised_immediately: boolean
+                    reviews_and_visits_retained_under_tombstone: boolean
+                    export_endpoint: string
+                }
+            }
+
+            expect(body.version).toBe("1")
+            const categories = body.data_collected.map((entry) => entry.category)
+            expect(categories).toEqual(
+                expect.arrayContaining([
+                    "contact_info",
+                    "profile",
+                    "user_content",
+                    "location",
+                    "identifiers",
+                    "usage_data",
+                    "diagnostics",
+                    "payment_records",
+                    "moderation_records",
+                    "push_tokens",
+                ]),
+            )
+            const contact = body.data_collected.find(
+                (entry) => entry.category === "contact_info",
+            )!
+            expect(contact.fields).toEqual(expect.arrayContaining(["email", "name"]))
+            expect(contact.purpose.length).toBeGreaterThan(0)
+
+            expect(body.retention.sessions?.days).toBe(7)
+            expect(body.retention.system_logs?.days).toBe(180)
+            expect(body.retention.deleted_accounts?.days).toBe(30)
+            expect(body.retention.reviews?.days).toBeNull()
+            expect(body.retention.visits?.days).toBeNull()
+            expect(body.retention.sessions?.description.length).toBeGreaterThan(0)
+
+            expect(body.deletion.endpoint).toBe("DELETE /v1/me")
+            expect(body.deletion.export_endpoint).toBe("GET /v1/me/export")
+            expect(body.deletion.reauthentication_required).toBe(true)
+            expect(body.deletion.hard_delete_within_days).toBe(30)
+            expect(body.deletion.hard_delete_description).toContain("30 days")
+            expect(body.deletion.sessions_revoked_immediately).toBe(true)
+            expect(body.deletion.push_tokens_deleted_immediately).toBe(true)
+            expect(body.deletion.personal_data_anonymised_immediately).toBe(true)
+            expect(body.deletion.reviews_and_visits_retained_under_tombstone).toBe(true)
+        }
+    })
+})

@@ -14744,6 +14744,181 @@
       }
     },
     "/v1/me": {
+      "delete": {
+        "operationId": "deleteV1Me",
+        "tags": [
+          "me"
+        ],
+        "summary": "Delete and anonymise the caller's account",
+        "x-auth-requirement": "session",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirm": {
+                    "maxLength": 32,
+                    "type": "string"
+                  },
+                  "password": {
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "type": "string"
+                  },
+                  "reason": {
+                    "maxLength": 500,
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "deleted",
+                    "account_id",
+                    "deleted_at",
+                    "hard_delete_at",
+                    "hard_delete_within_days",
+                    "sessions_revoked",
+                    "push_tokens_deleted"
+                  ],
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean"
+                    },
+                    "account_id": {
+                      "type": "string"
+                    },
+                    "deleted_at": {
+                      "type": "string"
+                    },
+                    "hard_delete_at": {
+                      "type": "string"
+                    },
+                    "hard_delete_within_days": {
+                      "type": "number"
+                    },
+                    "sessions_revoked": {
+                      "type": "number"
+                    },
+                    "push_tokens_deleted": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "malformed_request — The request could not be parsed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "payload_too_large — The request payload is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "operationId": "getV1Me",
         "tags": [
@@ -16426,6 +16601,94 @@
           },
           "422": {
             "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/export": {
+      "get": {
+        "operationId": "getV1MeExport",
+        "tags": [
+          "me"
+        ],
+        "summary": "Download the caller's data as a ZIP archive",
+        "x-auth-requirement": "session",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19886,6 +20149,201 @@
         }
       }
     },
+    "/v1/meta/privacy": {
+      "get": {
+        "operationId": "getV1MetaPrivacy",
+        "tags": [
+          "platform"
+        ],
+        "summary": "What data is collected, how long it is kept and how account deletion works",
+        "x-auth-requirement": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "version",
+                    "updated_at",
+                    "data_collected",
+                    "retention",
+                    "deletion"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "data_collected": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "category",
+                          "fields",
+                          "purpose",
+                          "shared_with"
+                        ],
+                        "properties": {
+                          "category": {
+                            "type": "string"
+                          },
+                          "fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "purpose": {
+                            "type": "string"
+                          },
+                          "shared_with": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "retention": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^(.*)$": {
+                          "type": "object",
+                          "required": [
+                            "days",
+                            "description"
+                          ],
+                          "properties": {
+                            "days": {
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "description": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "deletion": {
+                      "type": "object",
+                      "required": [
+                        "endpoint",
+                        "reauthentication_required",
+                        "reauthentication_methods",
+                        "confirmation_required",
+                        "hard_delete_within_days",
+                        "hard_delete_description",
+                        "sessions_revoked_immediately",
+                        "push_tokens_deleted_immediately",
+                        "personal_data_anonymised_immediately",
+                        "reviews_and_visits_retained_under_tombstone",
+                        "export_endpoint",
+                        "export_format"
+                      ],
+                      "properties": {
+                        "endpoint": {
+                          "type": "string"
+                        },
+                        "reauthentication_required": {
+                          "type": "boolean"
+                        },
+                        "reauthentication_methods": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "confirmation_required": {
+                          "type": "string"
+                        },
+                        "hard_delete_within_days": {
+                          "type": "number"
+                        },
+                        "hard_delete_description": {
+                          "type": "string"
+                        },
+                        "sessions_revoked_immediately": {
+                          "type": "boolean"
+                        },
+                        "push_tokens_deleted_immediately": {
+                          "type": "boolean"
+                        },
+                        "personal_data_anonymised_immediately": {
+                          "type": "boolean"
+                        },
+                        "reviews_and_visits_retained_under_tombstone": {
+                          "type": "boolean"
+                        },
+                        "export_endpoint": {
+                          "type": "string"
+                        },
+                        "export_format": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/platform/client-errors": {
       "post": {
         "operationId": "postV1PlatformClient_errors",
@@ -20563,6 +21021,201 @@
                     },
                     "heartbeat_seconds": {
                       "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/platform/meta/privacy": {
+      "get": {
+        "operationId": "getV1PlatformMetaPrivacy",
+        "tags": [
+          "platform"
+        ],
+        "summary": "What data is collected, how long it is kept and how account deletion works",
+        "x-auth-requirement": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "version",
+                    "updated_at",
+                    "data_collected",
+                    "retention",
+                    "deletion"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "data_collected": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "category",
+                          "fields",
+                          "purpose",
+                          "shared_with"
+                        ],
+                        "properties": {
+                          "category": {
+                            "type": "string"
+                          },
+                          "fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "purpose": {
+                            "type": "string"
+                          },
+                          "shared_with": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "retention": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^(.*)$": {
+                          "type": "object",
+                          "required": [
+                            "days",
+                            "description"
+                          ],
+                          "properties": {
+                            "days": {
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "description": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "deletion": {
+                      "type": "object",
+                      "required": [
+                        "endpoint",
+                        "reauthentication_required",
+                        "reauthentication_methods",
+                        "confirmation_required",
+                        "hard_delete_within_days",
+                        "hard_delete_description",
+                        "sessions_revoked_immediately",
+                        "push_tokens_deleted_immediately",
+                        "personal_data_anonymised_immediately",
+                        "reviews_and_visits_retained_under_tombstone",
+                        "export_endpoint",
+                        "export_format"
+                      ],
+                      "properties": {
+                        "endpoint": {
+                          "type": "string"
+                        },
+                        "reauthentication_required": {
+                          "type": "boolean"
+                        },
+                        "reauthentication_methods": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "confirmation_required": {
+                          "type": "string"
+                        },
+                        "hard_delete_within_days": {
+                          "type": "number"
+                        },
+                        "hard_delete_description": {
+                          "type": "string"
+                        },
+                        "sessions_revoked_immediately": {
+                          "type": "boolean"
+                        },
+                        "push_tokens_deleted_immediately": {
+                          "type": "boolean"
+                        },
+                        "personal_data_anonymised_immediately": {
+                          "type": "boolean"
+                        },
+                        "reviews_and_visits_retained_under_tombstone": {
+                          "type": "boolean"
+                        },
+                        "export_endpoint": {
+                          "type": "string"
+                        },
+                        "export_format": {
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -23220,6 +23873,7 @@
                   "invalid_cookie",
                   "unauthenticated",
                   "forbidden",
+                  "reauthentication_required",
                   "not_found",
                   "conflict",
                   "payload_too_large",

@@ -218,6 +218,13 @@
       "when": 1797660000000,
       "tag": "0033_offline_catalogue",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797670000000,
+      "tag": "0034_account_deletion",
+      "breakpoints": true
     }
   ]
 }

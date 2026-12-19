@@ -8,6 +8,7 @@ export async function resolveBetterAuthSession(request: Request): Promise<AuthSe
         id: result.session.id,
         userId: result.session.userId,
         expiresAt: result.session.expiresAt,
+        createdAt: result.session.createdAt,
         user: {
             id: result.user.id,
             email: result.user.email ?? null,

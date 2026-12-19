@@ -74,10 +74,17 @@ function normalizeSession(value: unknown): AuthSession | null {
         typeof record.expiresAt === "string" || record.expiresAt instanceof Date
             ? record.expiresAt
             : undefined
+    const createdAt =
+        typeof record.createdAt === "string" || record.createdAt instanceof Date
+            ? record.createdAt
+            : typeof rawUser?.createdAt === "string" || rawUser?.createdAt instanceof Date
+              ? rawUser.createdAt
+              : undefined
     return {
         id: typeof record.id === "string" ? record.id : `session-${userId}`,
         userId,
         expiresAt,
+        createdAt,
         user: {
             id: userId,
             email: typeof rawUser?.email === "string" ? rawUser.email : null,
@@ -87,23 +94,14 @@ function normalizeSession(value: unknown): AuthSession | null {
     }
 }
 
-function buildViewer(session: AuthSession, profile: ViewerProfile | null): Viewer {
-    const resolved: ViewerProfile =
-        profile ?? {
-            id: session.user.id,
-            username: null,
-            role: "user",
-            isPrivate: false,
-            profileCompleted: false,
-            moderatorRegions: [],
-        }
+function buildViewer(session: AuthSession, profile: ViewerProfile): Viewer {
     return {
-        ...resolved,
+        ...profile,
         email: session.user.email ?? null,
         name: session.user.name ?? null,
         image: session.user.image ?? null,
         sessionId: session.id,
-        profile: resolved,
+        profile,
     }
 }
 
@@ -159,6 +157,15 @@ export function authGuardPlugin(options: GuardPluginOptions = {}) {
             }
 
             const profile = await loadProfile(session.user.id)
+            // A tombstoned or missing account is not an authenticated viewer,
+            // even if the session row or a cached cookie still exists.
+            if (!profile) {
+                return {
+                    authRequirement: requirement,
+                    authSession: null,
+                    viewer: null,
+                }
+            }
             return {
                 authRequirement: requirement,
                 authSession: session,

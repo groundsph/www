@@ -48,6 +48,8 @@ export const user = pgTable(
     stats: jsonb("stats"),
     moderatorRegions: text("moderator_regions").array(),
     dietaryAllergens: text("dietary_allergens").array(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    hardDeleteAt: timestamp("hard_delete_at", { withTimezone: true }),
   },
   (table) => [
     check(

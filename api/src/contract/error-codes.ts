@@ -25,6 +25,11 @@ export const ERROR_CODE_DEFINITIONS = {
         retryable: false,
         message: "You do not have permission to perform this action.",
     },
+    reauthentication_required: {
+        status: 403,
+        retryable: false,
+        message: "Re-authenticate before performing this action.",
+    },
     not_found: {
         status: 404,
         retryable: false,

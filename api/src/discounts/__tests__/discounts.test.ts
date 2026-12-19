@@ -65,7 +65,14 @@ function buildApp() {
                     },
                 }
             },
-            loadProfile: async () => null,
+            loadProfile: async (userId) => ({
+                id: userId,
+                username: null,
+                role: "user",
+                isPrivate: false,
+                profileCompleted: false,
+                moderatorRegions: [],
+            }),
         },
     })
 }
