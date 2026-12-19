@@ -1,4 +1,4 @@
-import { Elysia } from "elysia"
+import { Elysia, t } from "elysia"
 import { ApiError } from "../../contract/errors"
 import type { Viewer } from "../../identity/types"
 import { apiPath } from "../../platform"
@@ -45,6 +45,127 @@ interface ManageRouteHost {
     ): unknown
 }
 
+const blogStatusSchema = t.Union([
+    t.Literal("pending"),
+    t.Literal("draft"),
+    t.Literal("published"),
+    t.Literal("rejected"),
+    t.Literal("archived"),
+])
+
+const blogCategorySchema = t.Union([
+    t.Literal("news"),
+    t.Literal("guides"),
+    t.Literal("events"),
+    t.Literal("promotions"),
+    t.Literal("community"),
+    t.Literal("cafe_update"),
+])
+
+const nullableString = t.Union([t.String(), t.Null()])
+const nullableStringArray = t.Union([t.Array(t.String()), t.Null()])
+
+const blogPostSchema = t.Object({
+    id: t.String(),
+    title: t.String(),
+    slug: t.String(),
+    excerpt: nullableString,
+    content: t.String(),
+    blocks: t.Any(),
+    rejection_reason: nullableString,
+    rejected_by: nullableString,
+    rejected_at: nullableString,
+    cover_image: nullableString,
+    author_id: t.String(),
+    cafe_id: nullableString,
+    category: blogCategorySchema,
+    status: blogStatusSchema,
+    tags: nullableStringArray,
+    images: nullableStringArray,
+    tagged_cafe_ids: nullableStringArray,
+    crawl_id: nullableString,
+    featured: t.Boolean(),
+    views_count: t.Number(),
+    published_at: nullableString,
+    created_at: nullableString,
+    updated_at: nullableString,
+})
+
+const blogListResponseSchema = t.Object({
+    data: t.Array(blogPostSchema),
+    posts: t.Array(blogPostSchema),
+    total: t.Number(),
+    page: t.Number(),
+    page_size: t.Number(),
+    has_more: t.Boolean(),
+})
+
+const blogPostMutationResponseSchema = t.Object({
+    success: t.Boolean(),
+    post: blogPostSchema,
+})
+
+const blogPostResponseSchema = t.Object({
+    post: blogPostSchema,
+})
+
+const blogDeleteResponseSchema = t.Object({
+    success: t.Boolean(),
+    id: t.String(),
+})
+
+const listBlogQuerySchema = t.Object({
+    page: t.Optional(t.Numeric({ minimum: 1 })),
+    page_size: t.Optional(t.Numeric({ minimum: 1, maximum: 100 })),
+    limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100 })),
+    pageSize: t.Optional(t.Numeric({ minimum: 1, maximum: 100 })),
+    status: t.Optional(t.String()),
+    category: t.Optional(t.String()),
+    search: t.Optional(t.String()),
+})
+
+const idParamsSchema = t.Object({ id: t.String() })
+
+const createBlogPostBodySchema = t.Object({
+    title: t.String({ minLength: 1 }),
+    slug: t.Optional(t.String()),
+    excerpt: t.Optional(nullableString),
+    content: t.Optional(t.String()),
+    blocks: t.Optional(t.Union([t.Array(t.Any()), t.Null()])),
+    cover_image: t.Optional(nullableString),
+    cafe_id: t.Optional(nullableString),
+    category: t.Optional(blogCategorySchema),
+    status: t.Optional(blogStatusSchema),
+    tags: t.Optional(nullableStringArray),
+    images: t.Optional(nullableStringArray),
+    tagged_cafe_ids: t.Optional(nullableStringArray),
+    crawl_id: t.Optional(nullableString),
+    featured: t.Optional(t.Boolean()),
+})
+
+const updateBlogPostBodySchema = t.Object({
+    title: t.Optional(t.String({ minLength: 1 })),
+    slug: t.Optional(t.String()),
+    excerpt: t.Optional(nullableString),
+    content: t.Optional(t.String()),
+    blocks: t.Optional(t.Union([t.Array(t.Any()), t.Null()])),
+    cover_image: t.Optional(nullableString),
+    cafe_id: t.Optional(nullableString),
+    category: t.Optional(blogCategorySchema),
+    status: t.Optional(blogStatusSchema),
+    tags: t.Optional(nullableStringArray),
+    images: t.Optional(nullableStringArray),
+    tagged_cafe_ids: t.Optional(nullableStringArray),
+    crawl_id: t.Optional(nullableString),
+    featured: t.Optional(t.Boolean()),
+})
+
+const featuredBlogPostBodySchema = t.Optional(
+    t.Object({
+        featured: t.Optional(t.Boolean()),
+    }),
+)
+
 function requireViewer(viewer: Viewer | null | undefined): Viewer {
     if (!viewer) throw new ApiError("unauthenticated")
     return viewer
@@ -77,6 +198,8 @@ function registerManageBlogRoutes(host: ManageRouteHost) {
             })
         },
         {
+            query: listBlogQuerySchema,
+            response: { 200: blogListResponseSchema },
             auth: "session",
             detail: {
                 tags: ["manage"],
@@ -92,6 +215,8 @@ function registerManageBlogRoutes(host: ManageRouteHost) {
             return { post }
         },
         {
+            params: idParamsSchema,
+            response: { 200: blogPostResponseSchema },
             auth: "session",
             detail: {
                 tags: ["manage"],
@@ -111,6 +236,8 @@ function registerManageBlogRoutes(host: ManageRouteHost) {
             })
         },
         {
+            query: listBlogQuerySchema,
+            response: { 200: blogListResponseSchema },
             auth: { staff: true },
             detail: {
                 tags: ["manage"],
@@ -127,6 +254,8 @@ function registerManageBlogRoutes(host: ManageRouteHost) {
             return { success: true, post }
         },
         {
+            body: createBlogPostBodySchema,
+            response: { 201: blogPostMutationResponseSchema },
             auth: { staff: true },
             detail: {
                 tags: ["manage"],
@@ -142,6 +271,9 @@ function registerManageBlogRoutes(host: ManageRouteHost) {
             return { success: true, post }
         },
         {
+            params: idParamsSchema,
+            body: updateBlogPostBodySchema,
+            response: { 200: blogPostMutationResponseSchema },
             auth: { staff: true },
             detail: {
                 tags: ["manage"],
@@ -156,6 +288,8 @@ function registerManageBlogRoutes(host: ManageRouteHost) {
             return deleteBlogPost(context.params.id ?? "", viewer.id)
         },
         {
+            params: idParamsSchema,
+            response: { 200: blogDeleteResponseSchema },
             auth: { staff: true },
             detail: {
                 tags: ["manage"],
@@ -171,6 +305,8 @@ function registerManageBlogRoutes(host: ManageRouteHost) {
             return { success: true, post }
         },
         {
+            params: idParamsSchema,
+            response: { 200: blogPostMutationResponseSchema },
             auth: { staff: true },
             detail: {
                 tags: ["manage"],
@@ -186,6 +322,9 @@ function registerManageBlogRoutes(host: ManageRouteHost) {
             return { success: true, post }
         },
         {
+            params: idParamsSchema,
+            body: featuredBlogPostBodySchema,
+            response: { 200: blogPostMutationResponseSchema },
             auth: { role: "admin" },
             detail: {
                 tags: ["manage"],
