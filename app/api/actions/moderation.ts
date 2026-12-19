@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/db"
-import { blogPosts, profiles } from "@/db/schema"
+import { blogPosts, user as userTable } from "@/db/schema"
 import { eq, and, or, desc, count, sql } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import { revalidatePath } from "next/cache"
@@ -35,9 +35,9 @@ async function isModerator(): Promise<boolean> {
     const user = await getCurrentUser()
     if (!user) return false
     const result = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, user.id))
+        .select({ role: userTable.role })
+        .from(userTable)
+        .where(eq(userTable.id, user.id))
         .limit(1)
     const role = result[0]?.role
     return role === "admin" || role === "moderator"
@@ -59,7 +59,7 @@ export async function getPendingCommunityPosts(
         const countResult = await db
             .select({ count: count() })
             .from(blogPosts)
-            .innerJoin(profiles, eq(blogPosts.authorId, profiles.id))
+            .innerJoin(userTable, eq(blogPosts.authorId, userTable.id))
             .where(eq(blogPosts.status, "pending"))
 
         const total = countResult[0]?.count ?? 0
@@ -76,13 +76,13 @@ export async function getPendingCommunityPosts(
                 status: blogPosts.status,
                 createdAt: blogPosts.createdAt,
                 llmReview: blogPosts.llmReview,
-                authorId: profiles.id,
-                authorDisplayName: profiles.displayName,
-                authorUsername: profiles.username,
-                authorAvatarUrl: profiles.avatarUrl,
+                authorId: userTable.id,
+                authorDisplayName: userTable.name,
+                authorUsername: userTable.username,
+                authorAvatarUrl: userTable.image,
             })
             .from(blogPosts)
-            .innerJoin(profiles, eq(blogPosts.authorId, profiles.id))
+            .innerJoin(userTable, eq(blogPosts.authorId, userTable.id))
             .where(eq(blogPosts.status, "pending"))
             .orderBy(desc(blogPosts.createdAt))
             .limit(pageSize)
@@ -100,7 +100,7 @@ export async function getPendingCommunityPosts(
             author: {
                 id: post.authorId,
                 displayName: post.authorDisplayName,
-                username: post.authorUsername,
+                username: post.authorUsername ?? "",
                 avatarUrl: post.authorAvatarUrl,
             },
             llmReview: post.llmReview as Record<string, unknown> | null,
@@ -204,14 +204,14 @@ export async function getModerationStats(): Promise<{
         const pendingResult = await db
             .select({ count: count() })
             .from(blogPosts)
-            .innerJoin(profiles, eq(blogPosts.authorId, profiles.id))
+            .innerJoin(userTable, eq(blogPosts.authorId, userTable.id))
             .where(eq(blogPosts.status, "pending"))
 
         // Approved: posts that are live
         const approvedResult = await db
             .select({ count: count() })
             .from(blogPosts)
-            .innerJoin(profiles, eq(blogPosts.authorId, profiles.id))
+            .innerJoin(userTable, eq(blogPosts.authorId, userTable.id))
             .where(eq(blogPosts.status, "published"))
 
         // Rejected: status 'rejected', including legacy rejections that were
@@ -219,7 +219,7 @@ export async function getModerationStats(): Promise<{
         const rejectedResult = await db
             .select({ count: count() })
             .from(blogPosts)
-            .innerJoin(profiles, eq(blogPosts.authorId, profiles.id))
+            .innerJoin(userTable, eq(blogPosts.authorId, userTable.id))
             .where(
                 or(
                     eq(blogPosts.status, "rejected"),

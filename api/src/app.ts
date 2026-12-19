@@ -8,6 +8,7 @@ import {
     type ContractOptions,
 } from "./contract"
 import { discountsPlugin, type DiscountsOptions } from "./discounts"
+import { inboundRoutes } from "./inbound/kofi"
 import { mediaPlugin, type MediaOptions } from "./media"
 import {
     recordClientError,
@@ -168,6 +169,7 @@ export function createApp(options: CreateAppOptions = {}) {
         )
         .use(rateLimitPlugin(options.rateLimit))
         .use(discountsPlugin(options.discounts))
+        .use(inboundRoutes)
 
     app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
 
