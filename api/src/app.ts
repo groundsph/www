@@ -15,7 +15,11 @@ import { blogPlugin } from "./blog"
 import { discountsPlugin, type DiscountsOptions } from "./discounts"
 import { inboundRoutes } from "./inbound/kofi"
 import { mediaPlugin, type MediaOptions } from "./media"
-import { manageBadgesPlugin, manageFeaturedPlugin } from "./manage"
+import {
+    manageBadgesPlugin,
+    manageFeaturedPlugin,
+    manageUsersPlugin,
+} from "./manage"
 import { buildOpenApiDocument } from "./openapi"
 import {
     ownerVerificationPlugin,
@@ -311,6 +315,7 @@ export function createApp(options: CreateAppOptions = {}) {
                 ...options.sync,
             }),
         )
+        .use(manageUsersPlugin())
         .use(inboundRoutes)
         .use(blogPlugin())
         .use(manageBadgesPlugin())

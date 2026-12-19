@@ -1,3 +1,6 @@
+import { db } from "@/db"
+import { systemLogs } from "@/db/schema"
+
 export interface AuditEntryInput {
     actorId: string
     action: string
@@ -11,7 +14,7 @@ export interface AuditEntryInput {
 
 /**
  * The audit log is written by the API as a side effect of a privileged
- * action, never through an endpoint.
+ * action, never through an endpoint. See owner/admin surface constraints.
  */
 export function auditValues(entry: AuditEntryInput) {
     return {
@@ -25,3 +28,11 @@ export function auditValues(entry: AuditEntryInput) {
         metadata: entry.metadata ?? null,
     }
 }
+
+export async function writeAuditEntry(entry: AuditEntryInput): Promise<void> {
+    await db.insert(systemLogs).values(auditValues(entry))
+}
+
+export const ACCOUNT_DELETION_RETENTION_POLICY =
+    "The account row is deleted immediately and its authentication sessions and credentials cascaded; " +
+    "server-written audit entries naming the deletion are retained for accountability."
