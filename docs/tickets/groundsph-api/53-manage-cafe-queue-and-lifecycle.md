@@ -15,14 +15,14 @@ caller reaching a queue. Misses the notifications a decision sends.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/111
 **Tracker state:** blocked
-**Status:** ready
+**Status:** done
 
-- [ ] [test] A non-staff caller is refused every endpoint in this ticket
-- [ ] [test] A moderator sees only cafes in their assigned regions, and a cross-region action returns the
+- [x] [test] A non-staff caller is refused every endpoint in this ticket
+- [x] [test] A moderator sees only cafes in their assigned regions, and a cross-region action returns the
   same response as a missing cafe
-- [ ] [test] Approving and rejecting a cafe records the decision and notifies the submitter
-- [ ] [test] Unpublishing and deleting are restricted to an admin
-- [ ] [test] The administrative list pages with a stable cursor and returns the filter options
-- [ ] [test] A **Test cafe** is invisible to staff through the queue and the list, and only settable
+- [x] [test] Approving and rejecting a cafe records the decision and notifies the submitter
+- [x] [test] Unpublishing and deleting are restricted to an admin
+- [x] [test] The administrative list pages with a stable cursor and returns the filter options
+- [x] [test] A **Test cafe** is invisible to staff through the queue and the list, and only settable
   through the explicit flag endpoint
-- [ ] [inspect] The report names which actions are region-scoped and which are admin-only
+- [x] [inspect] The report names which actions are region-scoped and which are admin-only

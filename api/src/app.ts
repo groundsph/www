@@ -26,6 +26,7 @@ import {
     manageFeaturedPlugin,
     manageUsersPlugin,
 } from "./manage"
+import { manageCafesPlugin } from "./manage/cafes"
 import { manageModerationPlugin } from "./manage/moderation"
 import { manageReviewPlugin } from "./manage/review"
 import { menuPlugin, type MenuOptions } from "./menu"
@@ -366,6 +367,7 @@ export function createApp(options: CreateAppOptions = {}) {
             }),
         )
         .use(manageUsersPlugin())
+        .use(manageCafesPlugin())
         .use(inboundRoutes)
         .use(
             entitlementRoutes({
