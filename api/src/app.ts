@@ -36,6 +36,7 @@ import {
     versioningPlugin,
 } from "./platform"
 import { rateLimitPlugin, type RateLimitPluginOptions } from "./rate-limit"
+import { registerExploreRoutes, type ExploreOptions } from "./explore"
 import {
     AUTH_MOUNT_PATH,
     authGuardPlugin,
@@ -193,6 +194,7 @@ export type CreateAppOptions = ContractOptions &
         platform?: PlatformConfig
         rateLimit?: RateLimitPluginOptions
         discounts?: DiscountsOptions
+        explore?: ExploreOptions
     }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -221,6 +223,8 @@ export function createApp(options: CreateAppOptions = {}) {
         .use(discountsPlugin(options.discounts))
         .use(inboundRoutes)
         .use(blogPlugin())
+
+    registerExploreRoutes(app, options.explore)
 
     app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
 
