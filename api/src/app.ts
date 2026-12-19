@@ -38,6 +38,7 @@ import {
 import { rateLimitPlugin, type RateLimitPluginOptions } from "./rate-limit"
 import { registerCommunityEvents } from "./community"
 import { registerExploreRoutes, type ExploreOptions } from "./explore"
+import { createToolsHandlers } from "./tools"
 import {
     AUTH_MOUNT_PATH,
     authGuardPlugin,
@@ -164,6 +165,65 @@ const statusSchema = t.Object({
     server_time: t.String(),
 })
 
+const toolCafeSearchItemSchema = t.Object({
+    slug: t.String(),
+    name: t.String(),
+    city: t.String(),
+    rating: t.Union([t.Number(), t.Null()]),
+    price: t.String(),
+    open_now: t.Boolean(),
+    tags: t.Array(t.String()),
+    url: t.String(),
+})
+
+const toolCafeSearchSchema = t.Array(toolCafeSearchItemSchema)
+
+const toolCafeSummarySchema = t.Object({
+    slug: t.String(),
+    name: t.String(),
+    city: t.String(),
+    prov: t.String(),
+    addr: t.String(),
+    desc: t.Optional(t.String()),
+    lat: t.Optional(t.Union([t.Number(), t.Null()])),
+    lng: t.Optional(t.Union([t.Number(), t.Null()])),
+    price: t.String(),
+    rating: t.Union([t.Number(), t.Null()]),
+    reviews: t.Number(),
+    open_now: t.Boolean(),
+    tags: t.Optional(t.Array(t.String())),
+    brew: t.Optional(t.Array(t.String())),
+    url: t.String(),
+})
+
+const toolMenuSearchItemSchema = t.Object({
+    cafe_slug: t.String(),
+    item: t.String(),
+    price: t.Number(),
+    url: t.String(),
+})
+
+const toolMenuSearchSchema = t.Array(toolMenuSearchItemSchema)
+
+const toolNearbyItemSchema = t.Object({
+    slug: t.String(),
+    name: t.String(),
+    distance_m: t.Number(),
+    url: t.String(),
+})
+
+const toolNearbySchema = t.Array(toolNearbyItemSchema)
+
+const toolBlogSearchItemSchema = t.Object({
+    slug: t.String(),
+    title: t.String(),
+    excerpt: t.Union([t.String(), t.Null()]),
+    published_at: t.Union([t.String(), t.Null()]),
+    url: t.String(),
+})
+
+const toolBlogSearchSchema = t.Array(toolBlogSearchItemSchema)
+
 const flagsSchema = t.Object({
     flags: t.Record(t.String(), t.Boolean()),
     build: t.Object({
@@ -228,6 +288,50 @@ export function createApp(options: CreateAppOptions = {}) {
     registerExploreRoutes(app, options.explore)
 
     app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
+
+    const tools = createToolsHandlers({
+        databaseUrl: options.databaseUrl ?? process.env.DATABASE_URL,
+    })
+    app.get("/v1/tools/search/cafes", tools.searchCafes, {
+        response: { 200: toolCafeSearchSchema },
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Compact cafe search for on-device grounding",
+        },
+    })
+    app.get("/v1/tools/cafes/:slug", tools.getCafeSummary, {
+        response: { 200: toolCafeSummarySchema },
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Compact cafe summary for on-device grounding",
+        },
+    })
+    app.get("/v1/tools/menu/search", tools.searchMenuItems, {
+        response: { 200: toolMenuSearchSchema },
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Compact cross-cafe menu item search",
+        },
+    })
+    app.get("/v1/tools/nearby", tools.findNearbyCafes, {
+        response: { 200: toolNearbySchema },
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Nearest public cafes with distances for grounding",
+        },
+    })
+    app.get("/v1/tools/blogs/search", tools.searchBlogs, {
+        response: { 200: toolBlogSearchSchema },
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Compact published blog search for grounding",
+        },
+    })
 
     const health = () => ({ status: "ok" })
     const ready = async ({ set }: { set: { status?: number | string } }) => {
