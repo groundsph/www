@@ -7,6 +7,7 @@ import {
     listErrorCodes,
     type ContractOptions,
 } from "./contract"
+import { inboundRoutes } from "./inbound/kofi"
 import { mediaPlugin, type MediaOptions } from "./media"
 import { menuPlugin, type MenuOptions } from "./menu"
 import {
@@ -168,6 +169,7 @@ export function createApp(options: CreateAppOptions = {}) {
             })
         )
         .use(rateLimitPlugin(options.rateLimit))
+        .use(inboundRoutes)
         .use(
             menuPlugin({
                 ...options.menu,

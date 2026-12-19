@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/db"
-import { blogReports, blogPosts, profiles } from "@/db/schema"
+import { blogReports, blogPosts, user as userTable } from "@/db/schema"
 import { eq, desc, and, count as drizzleCount } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import { BlogReport, BlogReportInput, BLOG_REPORT_REASONS } from "@/utils/types/blog-report"
@@ -16,9 +16,9 @@ async function isAdminOrModerator(): Promise<boolean> {
     if (!user) return false
 
     const result = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, user.id))
+        .select({ role: userTable.role })
+        .from(userTable)
+        .where(eq(userTable.id, user.id))
         .limit(1)
 
     const role = result[0]?.role
@@ -101,9 +101,9 @@ export async function reportBlogPost(input: BlogReportInput): Promise<BlogReport
 
     // Notify Discord (fire and forget to not block response)
     const reporterResult = await db
-        .select({ displayName: profiles.displayName, username: profiles.username })
-        .from(profiles)
-        .where(eq(profiles.id, userId))
+        .select({ displayName: userTable.name, username: userTable.username })
+        .from(userTable)
+        .where(eq(userTable.id, userId))
         .limit(1)
 
     const reporter = reporterResult[0]
@@ -183,12 +183,12 @@ export async function getBlogReports(
             postSlug: blogPosts.slug,
             postAuthorId: blogPosts.authorId,
             postStatus: blogPosts.status,
-            reporterDisplayName: profiles.displayName,
-            reporterUsername: profiles.username,
+            reporterDisplayName: userTable.name,
+            reporterUsername: userTable.username,
         })
         .from(blogReports)
         .leftJoin(blogPosts, eq(blogReports.blogPostId, blogPosts.id))
-        .leftJoin(profiles, eq(blogReports.reporterId, profiles.id))
+        .leftJoin(userTable, eq(blogReports.reporterId, userTable.id))
         .where(conditions.length > 0 ? and(...conditions) : undefined)
         .orderBy(desc(blogReports.createdAt))
         .limit(pageSize)
