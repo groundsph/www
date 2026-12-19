@@ -1,4 +1,4 @@
-import { Database } from './database.types';
+import { Database, Json } from './database.types';
 import { OperatingHours } from './cafe';
 import { CafeSocial } from './cafe';
 
@@ -175,8 +175,29 @@ export interface VisitHistoryItem {
     visited_at: string | null;
 }
 
+// Profile row shape returned by the profile API. The source of truth is the
+// Better Auth `user` row; this is the surface the website components consume.
+export interface ProfileRow {
+    avatar_url: string | null;
+    bio: string | null;
+    created_at: string | null;
+    display_name: string;
+    id: string;
+    is_supporter: boolean | null;
+    moderator_regions: string[] | null;
+    passport: Json | null;
+    profile_completed: boolean | null;
+    role: Database['public']['Enums']['user_role'] | null;
+    stats: Json | null;
+    support_since: string | null;
+    supporter_expires_at: string | null;
+    total_contribution: number | null;
+    updated_at: string | null;
+    username: string;
+}
+
 // Profile with badges type
-export type ProfileWithBadges = Tables<'profiles'> & {
+export type ProfileWithBadges = ProfileRow & {
     stats: ProfileStats | null;
     passport: ProfilePassport | null;
     dietary_allergens?: string[] | null;

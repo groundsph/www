@@ -1,10 +1,10 @@
 import { describe, it, expect } from "bun:test"
-import { readFileSync } from "fs"
-import { join } from "path"
+import { getTableColumns } from "drizzle-orm"
+import { user } from "@/db/schema/auth"
 
-describe("profiles schema", () => {
-    it("includes moderator regions column", () => {
-        const source = readFileSync(join(process.cwd(), "db", "schema", "tables.ts"), "utf-8")
-        expect(source).toContain('moderatorRegions: text("moderator_regions").array()')
+describe("user profile schema", () => {
+    it("includes moderator regions column on the authentication user table", () => {
+        const columns = getTableColumns(user)
+        expect(Object.keys(columns)).toContain("moderatorRegions")
     })
 })

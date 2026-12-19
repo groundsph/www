@@ -8,7 +8,7 @@
  */
 
 import { db } from "@/db"
-import { profiles, cafes, reviews, cafeEditSuggestions } from "@/db/schema"
+import { user, cafes, reviews, cafeEditSuggestions } from "@/db/schema"
 import { eq, and, count as drizzleCount } from "drizzle-orm"
 
 // Activity point values (must match admin.ts)
@@ -48,26 +48,26 @@ interface ProfileStats {
 async function migrateActivityPoints() {
     console.log("🚀 Starting activity points migration...")
 
-    // Get all profiles
-    const allProfiles = await db.select({
-        id: profiles.id,
-        stats: profiles.stats,
-        passport: profiles.passport,
-    }).from(profiles)
+    // Get all accounts
+    const allUsers = await db.select({
+        id: user.id,
+        stats: user.stats,
+        passport: user.passport,
+    }).from(user)
 
-    console.log(`Found ${allProfiles.length} profiles to process`)
+    console.log(`Found ${allUsers.length} accounts to process`)
 
     let updated = 0
     let errors = 0
 
-    for (const profile of allProfiles) {
+    for (const account of allUsers) {
         try {
             // Count published cafes
             const cafeCountResult = await db
                 .select({ count: drizzleCount() })
                 .from(cafes)
                 .where(and(
-                    eq(cafes.contributorId, profile.id),
+                    eq(cafes.contributorId, account.id),
                     eq(cafes.isPublished, true)
                 ))
             const totalScouted = cafeCountResult[0]?.count ?? 0
@@ -76,7 +76,7 @@ async function migrateActivityPoints() {
             const reviewCountResult = await db
                 .select({ count: drizzleCount() })
                 .from(reviews)
-                .where(eq(reviews.userId, profile.id))
+                .where(eq(reviews.userId, account.id))
             const totalReviews = reviewCountResult[0]?.count ?? 0
 
             // Count only APPROVED edit suggestions (not pending/rejected)
@@ -84,13 +84,13 @@ async function migrateActivityPoints() {
                 .select({ count: drizzleCount() })
                 .from(cafeEditSuggestions)
                 .where(and(
-                    eq(cafeEditSuggestions.userId, profile.id),
+                    eq(cafeEditSuggestions.userId, account.id),
                     eq(cafeEditSuggestions.status, 'approved')
                 ))
             const totalEdits = editCountResult[0]?.count ?? 0
 
             // Count visits from passport
-            const passport = profile.passport as { visited_ids?: string[]; visits?: { cafe_id: string }[] } | null
+            const passport = account.passport as { visited_ids?: string[]; visits?: { cafe_id: string }[] } | null
             const visitedIds = passport?.visited_ids ?? []
             const visits = passport?.visits ?? []
             const totalVisits = Math.max(visitedIds.length, visits.length)
@@ -105,7 +105,7 @@ async function migrateActivityPoints() {
             const newRank = calculateScoutRank(totalPoints)
 
             // Get current stats or create default
-            const currentStats = (profile.stats as ProfileStats | null) ?? {
+            const currentStats = (account.stats as ProfileStats | null) ?? {
                 scout_rank: 'novice',
                 activity_points: 0,
                 total_photos: 0,
@@ -121,19 +121,19 @@ async function migrateActivityPoints() {
                 scout_rank: newRank
             }
 
-            // Update profile
-            await db.update(profiles)
+            // Update account
+            await db.update(user)
                 .set({ stats: updatedStats })
-                .where(eq(profiles.id, profile.id))
+                .where(eq(user.id, account.id))
 
             updated++
 
             if (totalPoints > 0) {
-                console.log(`  ✓ ${profile.id.slice(0, 8)}... → ${totalPoints} pts (${newRank})`)
+                console.log(`  ✓ ${account.id.slice(0, 8)}... → ${totalPoints} pts (${newRank})`)
             }
         } catch (error) {
             errors++
-            console.error(`  ✗ Error processing ${profile.id}:`, error)
+            console.error(`  ✗ Error processing ${account.id}:`, error)
         }
     }
 

@@ -155,7 +155,7 @@ export type Database = {
             foreignKeyName: "blog_posts_author_id_fkey"
             columns: ["author_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "user"
             referencedColumns: ["id"]
           },
           {
@@ -223,14 +223,14 @@ export type Database = {
             foreignKeyName: "blog_reports_reporter_id_fkey"
             columns: ["reporter_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "user"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "blog_reports_reviewed_by_fkey"
             columns: ["reviewed_by"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "user"
             referencedColumns: ["id"]
           },
         ]
@@ -291,14 +291,14 @@ export type Database = {
             foreignKeyName: "cafe_claims_reviewed_by_fkey"
             columns: ["reviewed_by"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "user"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "cafe_claims_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "user"
             referencedColumns: ["id"]
           },
         ]
@@ -362,14 +362,14 @@ export type Database = {
             foreignKeyName: "cafe_edit_suggestions_reviewed_by_fkey"
             columns: ["reviewed_by"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "user"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "cafe_edit_suggestions_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "user"
             referencedColumns: ["id"]
           },
         ]
@@ -738,7 +738,7 @@ export type Database = {
             foreignKeyName: "cafes_contributor_id_fkey"
             columns: ["contributor_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "user"
             referencedColumns: ["id"]
           },
         ]
@@ -787,7 +787,7 @@ export type Database = {
             foreignKeyName: "contribution_logs_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "user"
             referencedColumns: ["id"]
           },
         ]
@@ -872,7 +872,7 @@ export type Database = {
             foreignKeyName: "events_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "user"
             referencedColumns: ["id"]
           },
         ]
@@ -1018,7 +1018,7 @@ export type Database = {
             foreignKeyName: "owner_review_responses_owner_id_fkey"
             columns: ["owner_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "user"
             referencedColumns: ["id"]
           },
           {
@@ -1089,72 +1089,102 @@ export type Database = {
             foreignKeyName: "owner_verification_requests_reviewed_by_fkey"
             columns: ["reviewed_by"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "user"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "owner_verification_requests_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "user"
             referencedColumns: ["id"]
           },
         ]
       }
-      profiles: {
+      user: {
         Row: {
-          avatar_url: string | null
+          ban_expires: string | null
+          ban_reason: string | null
+          banned: boolean | null
           bio: string | null
-          created_at: string | null
-          display_name: string
+          created_at: string
+          dietary_allergens: string[] | null
+          email: string
+          email_verified: boolean
           id: string
+          image: string | null
+          is_anonymous: boolean | null
+          is_private: boolean | null
           is_supporter: boolean | null
           moderator_regions: string[] | null
+          name: string
           passport: Json | null
+          phone_number: string | null
+          phone_number_verified: boolean | null
           profile_completed: boolean | null
-          role: Database["public"]["Enums"]["user_role"] | null
+          role: string
           stats: Json | null
           support_since: string | null
           supporter_expires_at: string | null
           total_contribution: number | null
-          updated_at: string | null
-          username: string
+          updated_at: string
+          username: string | null
         }
         Insert: {
-          avatar_url?: string | null
+          ban_expires?: string | null
+          ban_reason?: string | null
+          banned?: boolean | null
           bio?: string | null
-          created_at?: string | null
-          display_name: string
-          id: string
+          created_at?: string
+          dietary_allergens?: string[] | null
+          email: string
+          email_verified?: boolean
+          id?: string
+          image?: string | null
+          is_anonymous?: boolean | null
+          is_private?: boolean | null
           is_supporter?: boolean | null
           moderator_regions?: string[] | null
+          name: string
           passport?: Json | null
+          phone_number?: string | null
+          phone_number_verified?: boolean | null
           profile_completed?: boolean | null
-          role?: Database["public"]["Enums"]["user_role"] | null
+          role?: string
           stats?: Json | null
           support_since?: string | null
           supporter_expires_at?: string | null
           total_contribution?: number | null
-          updated_at?: string | null
-          username: string
+          updated_at?: string
+          username?: string | null
         }
         Update: {
-          avatar_url?: string | null
+          ban_expires?: string | null
+          ban_reason?: string | null
+          banned?: boolean | null
           bio?: string | null
-          created_at?: string | null
-          display_name?: string
+          created_at?: string
+          dietary_allergens?: string[] | null
+          email?: string
+          email_verified?: boolean
           id?: string
+          image?: string | null
+          is_anonymous?: boolean | null
+          is_private?: boolean | null
           is_supporter?: boolean | null
           moderator_regions?: string[] | null
+          name?: string
           passport?: Json | null
+          phone_number?: string | null
+          phone_number_verified?: boolean | null
           profile_completed?: boolean | null
-          role?: Database["public"]["Enums"]["user_role"] | null
+          role?: string
           stats?: Json | null
           support_since?: string | null
           supporter_expires_at?: string | null
           total_contribution?: number | null
-          updated_at?: string | null
-          username?: string
+          updated_at?: string
+          username?: string | null
         }
         Relationships: []
       }
@@ -1192,7 +1222,7 @@ export type Database = {
             foreignKeyName: "review_interactions_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "user"
             referencedColumns: ["id"]
           },
         ]
@@ -1265,7 +1295,7 @@ export type Database = {
             foreignKeyName: "reviews_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "user"
             referencedColumns: ["id"]
           },
         ]
@@ -1318,7 +1348,7 @@ export type Database = {
             foreignKeyName: "supporter_subscriptions_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "user"
             referencedColumns: ["id"]
           },
         ]
@@ -1357,7 +1387,7 @@ export type Database = {
             foreignKeyName: "user_badges_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "user"
             referencedColumns: ["id"]
           },
         ]
@@ -1408,7 +1438,7 @@ export type Database = {
             foreignKeyName: "cafes_contributor_id_fkey"
             columns: ["contributor_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "user"
             referencedColumns: ["id"]
           },
         ]
