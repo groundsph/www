@@ -587,7 +587,9 @@ export const cafeReports = pgTable("cafe_reports", {
     details: text("details"),
     status: text("status").default("pending"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-})
+}, (t) => ({
+    cafeUserUniqueIdx: uniqueIndex("cafe_reports_cafe_user_unique_idx").on(t.cafeId, t.userId),
+}))
 
 // ============================================================================
 // CAFE CRAWL TABLES
