@@ -2,6 +2,7 @@ import type { DifferentialContext, DifferentialOperation } from "@/utils/differe
 import { blogOperations } from "./blog"
 import { communityOperations } from "./community-operations"
 import { exploreOperations } from "./explore"
+import { savedListOperations } from "./saved-lists"
 
 function limitFromInput(input: unknown): number {
     if (
@@ -66,6 +67,7 @@ export const operations: DifferentialOperation[] = [
     ...blogOperations,
     ...communityOperations,
     ...exploreOperations,
+    ...savedListOperations,
     {
         name: "community:events:list",
         kind: "read",

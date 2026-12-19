@@ -3,6 +3,7 @@ import { registerFeedRoutes } from "./feed"
 import { registerFollowRoutes } from "./follows"
 import { registerNotificationRoutes } from "./notifications"
 import { registerRecordRoutes } from "./records"
+import { registerSavedListRoutes } from "./saved-lists"
 import { registerMeRoutes as registerMeIdentityRoutes } from "./routes"
 import type { RouteRegistrar } from "./types"
 
@@ -14,6 +15,7 @@ export function registerMeRoutes(app: unknown): void {
     registerFollowRoutes(registrar)
     registerFeedRoutes(registrar)
     registerRecordRoutes(registrar)
+    registerSavedListRoutes(registrar)
 }
 
 export { groupCheckInsByCafe, followedUsersFeed } from "./feed"
