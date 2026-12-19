@@ -26,7 +26,7 @@ async function reachableDatabaseUrl(): Promise<string | null> {
     const client = new Client({ connectionString: candidate, connectionTimeoutMillis: 2000 })
     try {
         await client.connect()
-        await client.query('SELECT id, username, is_private FROM "user" LIMIT 0')
+        await client.query("SELECT id, username, is_private FROM \"user\" LIMIT 0")
         return candidate
     } catch {
         return null
@@ -324,7 +324,7 @@ afterEach(async () => {
             await client.query("DELETE FROM cafes WHERE id = ANY($1::uuid[])", [uniqueCafeIds])
         }
         if (uniqueUserIds.length > 0) {
-            await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [uniqueUserIds])
+            await client.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [uniqueUserIds])
         }
         if (uniqueBadgeIds.length > 0) {
             await client.query("DELETE FROM badge_definitions WHERE id = ANY($1::uuid[])", [uniqueBadgeIds])

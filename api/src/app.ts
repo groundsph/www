@@ -1,5 +1,5 @@
 import { Elysia, t } from "elysia"
-import { Client } from "pg"
+import { withPgConnection } from "./pg"
 import {
     registerAccountRoutes,
     type AccountOptions,
@@ -55,7 +55,7 @@ import {
     type RouteRecord,
 } from "./platform/deprecations"
 import { readFlagsForClient } from "./platform/flags"
-import { resolveSharedLink } from "./platform/links"
+import { resolveSharedLink, shortenSharedLink } from "./platform/links"
 import { buildStatusReport } from "./platform/status"
 import {
     API_VERSION,
@@ -96,19 +96,20 @@ async function databaseIsReachable(databaseUrl?: string): Promise<boolean> {
     const connectionString = databaseUrl ?? process.env.DATABASE_URL
     if (!connectionString) return false
 
-    const client = new Client({
-        connectionString,
-        connectionTimeoutMillis: READINESS_TIMEOUT_MS,
-        query_timeout: READINESS_TIMEOUT_MS,
-    })
     try {
-        await client.connect()
-        await client.query("SELECT 1")
+        await withPgConnection(
+            {
+                connectionString,
+                connectionTimeoutMillis: READINESS_TIMEOUT_MS,
+                query_timeout: READINESS_TIMEOUT_MS,
+            },
+            async (client) => {
+                await client.query("SELECT 1")
+            },
+        )
         return true
     } catch {
         return false
-    } finally {
-        await client.end().catch(() => {})
     }
 }
 
@@ -125,6 +126,10 @@ const clientErrorBodySchema = t.Object({
 })
 
 const linkResolveQuerySchema = t.Object({
+    url: t.String({ minLength: 1, maxLength: 2048 }),
+})
+
+const linkShortenBodySchema = t.Object({
     url: t.String({ minLength: 1, maxLength: 2048 }),
 })
 
@@ -286,6 +291,13 @@ const linkResolveResponseSchema = t.Object({
     slug: t.Optional(t.String()),
     id: t.Optional(t.String()),
     params: t.Record(t.String(), t.String()),
+})
+
+const linkShortenResponseSchema = t.Object({
+    short_url: t.String(),
+    url: t.String(),
+    code: t.String(),
+    target: linkResolveResponseSchema,
 })
 
 const openApiDocumentSchema = t.Any()
@@ -475,7 +487,10 @@ export function createApp(options: CreateAppOptions = {}) {
         }
         return { status: "ready" }
     }
-    const meta = ({ request }: { request: Request }) => {
+    const meta = ({ request, set }: { request: Request; set: { headers: Record<string, unknown> } }) => {
+        // Meta is public connectivity metadata even when the caller carries a
+        // session; keep it cacheable under the authenticated response default.
+        set.headers["cache-control"] = "public, max-age=0, must-revalidate"
         const flags =
             runtimeFlagOverrides.size === 0
                 ? undefined
@@ -682,6 +697,28 @@ export function createApp(options: CreateAppOptions = {}) {
             detail: {
                 tags: ["platform"],
                 summary: "Resolve a shared grounds.ph link to a structured target",
+            },
+        },
+    )
+    app.post(
+        apiPath("/platform/links"),
+        ({ body, viewer }) => {
+            if (!viewer) throw new ApiError("unauthenticated")
+            const shortened = shortenSharedLink(body.url)
+            return {
+                short_url: shortened.shortUrl,
+                url: shortened.shortUrl,
+                code: shortened.code,
+                target: shortened.target,
+            }
+        },
+        {
+            body: linkShortenBodySchema,
+            response: { 200: linkShortenResponseSchema },
+            auth: "session",
+            detail: {
+                tags: ["platform"],
+                summary: "Shorten a grounds.ph link for the share sheet",
             },
         },
     )

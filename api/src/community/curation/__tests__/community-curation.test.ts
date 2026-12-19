@@ -260,7 +260,7 @@ afterEach(async () => {
             await client.query("DELETE FROM cafes WHERE id = ANY($1::uuid[])", [uniqueCafeIds])
         }
         if (uniqueUserIds.length > 0) {
-            await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [uniqueUserIds])
+            await client.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [uniqueUserIds])
         }
     })
 })

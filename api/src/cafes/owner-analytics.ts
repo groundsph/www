@@ -1,4 +1,9 @@
 import { parse } from "tldts"
+import {
+    getManilaDateKey,
+    listManilaDateKeysBetween,
+    subtractManilaDays,
+} from "../manila"
 import { queryRows } from "./database"
 
 export interface CafeAnalytics {
@@ -32,10 +37,6 @@ interface PageViewRow {
     device_type: string | null
 }
 
-function isoDateKey(value: Date): string {
-    return value.toISOString().split("T")[0]!
-}
-
 /**
  * Per-cafe page-view analytics.
  *
@@ -48,10 +49,10 @@ function isoDateKey(value: Date): string {
 export async function getCafeAnalyticsForCafe(
     cafeId: string,
     days = 30,
+    now: Date = new Date(),
 ): Promise<CafeAnalytics> {
-    const endDate = new Date()
-    const startDate = new Date()
-    startDate.setDate(startDate.getDate() - days)
+    const endDate = now
+    const startDate = subtractManilaDays(now, days)
 
     const startStr = startDate.toISOString()
     const endStr = endDate.toISOString()
@@ -70,15 +71,15 @@ export async function getCafeAnalyticsForCafe(
     )
 
     const viewsByDayMap = new Map<string, { views: number; visitors: Set<string> }>()
-    for (let day = new Date(startDate); day <= endDate; day.setDate(day.getDate() + 1)) {
-        viewsByDayMap.set(isoDateKey(day), { views: 0, visitors: new Set() })
+    for (const dateKey of listManilaDateKeysBetween(startDate, endDate)) {
+        viewsByDayMap.set(dateKey, { views: 0, visitors: new Set() })
     }
 
     for (const view of pageViews) {
         const viewedAt =
             view.viewed_at instanceof Date ? view.viewed_at : new Date(view.viewed_at)
         if (Number.isNaN(viewedAt.getTime())) continue
-        const dateKey = isoDateKey(viewedAt)
+        const dateKey = getManilaDateKey(viewedAt)
         const dayData = viewsByDayMap.get(dateKey)
         if (!dayData) continue
         dayData.views += 1
@@ -134,7 +135,7 @@ export async function getCafeAnalyticsForCafe(
 
 function escapeCsv(value: string | number): string {
     const text = String(value)
-    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+    return /[",\n]/.test(text) ? `"${text.replace(/"/g, "\"\"")}"` : text
 }
 
 /**

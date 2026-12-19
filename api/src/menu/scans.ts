@@ -46,6 +46,16 @@ export interface ScanJob {
     acceptResult: Record<string, unknown> | null
 }
 
+const scanUploadColumns = {
+    userId: mediaUploads.userId,
+    purpose: mediaUploads.purpose,
+    status: mediaUploads.status,
+    actualSize: mediaUploads.actualSize,
+    declaredSize: mediaUploads.declaredSize,
+    bucket: mediaUploads.bucket,
+    objectPath: mediaUploads.objectPath,
+} as const
+
 const scanJobs = new Map<string, ScanJob>()
 
 export interface MenuScanOptions {
@@ -69,7 +79,7 @@ async function findMediaUpload(input: {
             })
         }
         const [row] = await db
-            .select()
+            .select(scanUploadColumns)
             .from(mediaUploads)
             .where(eq(mediaUploads.id, input.uploadId))
             .limit(1)
@@ -92,7 +102,7 @@ async function findMediaUpload(input: {
             }
         }
         const [row] = await db
-            .select()
+            .select(scanUploadColumns)
             .from(mediaUploads)
             .where(
                 and(

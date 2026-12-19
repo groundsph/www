@@ -1,6 +1,11 @@
 import { and, eq, gte, inArray, lte } from "drizzle-orm"
 import { parse } from "tldts"
 import { db } from "@/db"
+import {
+    getManilaDateKey,
+    listManilaDateKeysBetween,
+    subtractManilaDays,
+} from "../../manila"
 import { cafePageViews, cafes } from "@/db/schema"
 
 export interface SiteAnalytics {
@@ -51,10 +56,10 @@ export interface CafeAnalyticsSummary {
  */
 export async function getSiteAnalytics(
     days: number = 30,
+    now: Date = new Date(),
 ): Promise<SiteAnalytics> {
-    const endDate = new Date()
-    const startDate = new Date()
-    startDate.setDate(startDate.getDate() - days)
+    const endDate = now
+    const startDate = subtractManilaDays(now, days)
 
     const startStr = startDate.toISOString()
     const endStr = endDate.toISOString()
@@ -97,8 +102,7 @@ export async function getSiteAnalytics(
         string,
         { views: number; visitors: Set<string> }
     >()
-    for (let day = new Date(startDate); day <= endDate; day.setDate(day.getDate() + 1)) {
-        const dateKey = day.toISOString().split("T")[0]!
+    for (const dateKey of listManilaDateKeysBetween(startDate, endDate)) {
         viewsByDayMap.set(dateKey, { views: 0, visitors: new Set() })
     }
 
@@ -108,7 +112,7 @@ export async function getSiteAnalytics(
     >()
 
     for (const view of pageViews) {
-        const dateKey = view.viewedAt!.toISOString().split("T")[0]!
+        const dateKey = getManilaDateKey(view.viewedAt!)
         const dayData = viewsByDayMap.get(dateKey)
         if (dayData) {
             dayData.views++
@@ -210,11 +214,11 @@ export async function getSiteAnalytics(
  * Analytics summary for every published cafe. Mirrors the website's
  * `getCafeAnalyticsSummary` calculation.
  */
-export async function getCafeAnalyticsSummary(): Promise<CafeAnalyticsSummary[]> {
-    const lastWeekStart = new Date()
-    lastWeekStart.setDate(lastWeekStart.getDate() - 7)
-    const twoWeeksAgoStart = new Date()
-    twoWeeksAgoStart.setDate(twoWeeksAgoStart.getDate() - 14)
+export async function getCafeAnalyticsSummary(
+    now: Date = new Date(),
+): Promise<CafeAnalyticsSummary[]> {
+    const lastWeekStart = subtractManilaDays(now, 7)
+    const twoWeeksAgoStart = subtractManilaDays(now, 14)
 
     const pageViews = await db
         .select({

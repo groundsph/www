@@ -31,6 +31,7 @@ import { revalidatePath } from "next/cache"
 import { createNotification } from "./user-notifications"
 import { logSystemAction } from "./system-logs"
 import { notifyDiscordBlogSubmission, notifyDiscordBlogApproved } from "./notify"
+import { blogPostsColumns } from "./columns"
 
 // ============================================
 // Helper Functions
@@ -730,7 +731,7 @@ export async function createBlogPost(input: BlogPostInput): Promise<BlogActionRe
         crawlId: input.crawl_id || null,
         featured: input.featured || false,
         publishedAt: finalStatus === "published" ? new Date() : null,
-    }).returning()
+    }).returning(blogPostsColumns)
 
     if (!inserted) return { success: false, error: "Failed to create blog post" }
 

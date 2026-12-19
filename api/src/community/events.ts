@@ -25,7 +25,7 @@ import {
     parseListQuery,
     type CursorValue,
 } from "../query"
-import { getManilaMonthWindow, parseManilaYearMonth } from "./manila-month"
+import { getManilaMonthWindow, parseManilaYearMonth } from "../manila"
 import { t } from "elysia"
 import type { Viewer } from "../identity"
 

@@ -6,6 +6,7 @@ import { cafes, cafePageViews } from "@/db/schema"
 import { eq, and, gte, lte } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import { parse } from "tldts"
+import { cafePageViewsColumns } from "./columns"
 
 export interface CafeAnalytics {
     totalViews: number
@@ -77,8 +78,7 @@ export async function getCafeAnalytics(
 
     // Get all page views in the period
     const pageViews = await db
-        .select()
-        .from(cafePageViews)
+        .select(cafePageViewsColumns).from(cafePageViews)
         .where(
             and(
                 eq(cafePageViews.cafeId, cafeId),

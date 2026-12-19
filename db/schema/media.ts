@@ -1,4 +1,14 @@
-import { index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+import {
+    index,
+    integer,
+    jsonb,
+    pgTable,
+    primaryKey,
+    text,
+    timestamp,
+    uniqueIndex,
+    uuid,
+} from "drizzle-orm/pg-core"
 import { user } from "./auth"
 
 /**
@@ -34,6 +44,36 @@ export const mediaUploads = pgTable(
         uniqueIndex("media_uploads_bucket_object_path_unique").on(
             table.bucket,
             table.objectPath
+        ),
+    ]
+)
+
+/**
+ * Idempotency records for media upload mutations. A retry with the same user,
+ * operation and Idempotency-Key replays the stored response without creating
+ * another upload row or re-running storage completion.
+ */
+export const mediaUploadIdempotencyKeys = pgTable(
+    "media_upload_idempotency_keys",
+    {
+        userId: uuid("user_id")
+            .notNull()
+            .references(() => user.id, { onDelete: "cascade" }),
+        operation: text("operation").notNull(),
+        idempotencyKey: text("idempotency_key").notNull(),
+        responseStatus: integer("response_status").notNull().default(201),
+        responseBody: jsonb("response_body").notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true })
+            .defaultNow()
+            .notNull(),
+    },
+    (table) => [
+        primaryKey({
+            name: "media_upload_idempotency_keys_pkey",
+            columns: [table.userId, table.operation, table.idempotencyKey],
+        }),
+        index("media_upload_idempotency_keys_created_at_idx").on(
+            table.createdAt,
         ),
     ]
 )

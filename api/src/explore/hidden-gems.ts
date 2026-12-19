@@ -1,7 +1,7 @@
 import { ApiError } from "../contract/errors"
 import { queryRows } from "./database"
 import { publicCafeWhere } from "./filters"
-import { currentMonthKey, getLastNMonths, getMonthWindow } from "./manila-calendar"
+import { currentMonthKey, getLastNMonths, getMonthWindow } from "../manila"
 
 function toIso(value: Date | string | null): string | null {
     if (value === null || value === undefined) return null

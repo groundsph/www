@@ -1,5 +1,5 @@
-import { Client } from "pg"
 import type { PlatformConfig } from "./config"
+import { withPgConnection } from "../pg"
 
 export const STATUS_DATABASE_TIMEOUT_MS = 2000
 
@@ -16,22 +16,23 @@ export async function probeDatabase(
     if (!databaseUrl) return { status: "unavailable", latency_ms: null }
 
     const started = performance.now()
-    const client = new Client({
-        connectionString: databaseUrl,
-        connectionTimeoutMillis: STATUS_DATABASE_TIMEOUT_MS,
-        query_timeout: STATUS_DATABASE_TIMEOUT_MS,
-    })
     try {
-        await client.connect()
-        await client.query("SELECT 1")
+        await withPgConnection(
+            {
+                connectionString: databaseUrl,
+                connectionTimeoutMillis: STATUS_DATABASE_TIMEOUT_MS,
+                query_timeout: STATUS_DATABASE_TIMEOUT_MS,
+            },
+            async (client) => {
+                await client.query("SELECT 1")
+            },
+        )
         return {
             status: "ok",
             latency_ms: Math.max(0, Math.round(performance.now() - started)),
         }
     } catch {
         return { status: "unavailable", latency_ms: null }
-    } finally {
-        await client.end().catch(() => {})
     }
 }
 

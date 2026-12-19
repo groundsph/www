@@ -34,7 +34,7 @@ export {
     getManilaMonthWindow,
     parseManilaYearMonth,
     type ManilaMonthWindow,
-} from "./manila-month"
+} from "../manila"
 
 type RouteContext = {
     params: Record<string, string | undefined>

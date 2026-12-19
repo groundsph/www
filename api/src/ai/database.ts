@@ -1,6 +1,5 @@
-import { Pool } from "pg"
-
-const pools = new Map<string, Pool>()
+import type { PoolClient } from "pg"
+import { getPgPool } from "../pg"
 
 export function aiConnectionString(databaseUrl?: string): string {
     const value = databaseUrl ?? process.env.DATABASE_URL
@@ -10,24 +9,13 @@ export function aiConnectionString(databaseUrl?: string): string {
     return value
 }
 
-export function getAiPool(databaseUrl?: string): Pool {
-    const connectionString = aiConnectionString(databaseUrl)
-    let pool = pools.get(connectionString)
-    if (!pool) {
-        pool = new Pool({
-            connectionString,
-            allowExitOnIdle: true,
-            idleTimeoutMillis: 10_000,
-            connectionTimeoutMillis: 5_000,
-        })
-        pools.set(connectionString, pool)
-    }
-    return pool
+export function getAiPool(databaseUrl?: string) {
+    return getPgPool({ connectionString: aiConnectionString(databaseUrl) })
 }
 
 export async function withAiClient<T>(
     databaseUrl: string | undefined,
-    fn: (client: import("pg").PoolClient) => Promise<T>,
+    fn: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
     const client = await getAiPool(databaseUrl).connect()
     try {

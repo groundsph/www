@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import bcrypt from "bcrypt"
-import { Client } from "pg"
+import { withPgConnection } from "../pg"
+import type { Client } from "pg"
 import {
     ACCOUNT_EXPORT_FORMAT,
     ACCOUNT_EXPORT_VERSION,
@@ -58,13 +59,10 @@ async function withClient<T>(
     databaseUrl: string | undefined,
     fn: (client: Client) => Promise<T>,
 ): Promise<T> {
-    const client = new Client({ connectionString: requireDatabaseUrl(databaseUrl) })
-    await client.connect()
-    try {
-        return await fn(client)
-    } finally {
-        await client.end().catch(() => {})
-    }
+    return withPgConnection(
+        { connectionString: requireDatabaseUrl(databaseUrl) },
+        fn,
+    )
 }
 
 export async function verifyAccountPassword(
@@ -191,7 +189,7 @@ export async function deleteUserAccount(
         await client.query("BEGIN")
         try {
             const existing = await client.query<{ id: string; deleted_at: Date | null }>(
-                'SELECT id, deleted_at FROM "user" WHERE id = $1 FOR UPDATE',
+                "SELECT id, deleted_at FROM \"user\" WHERE id = $1 FOR UPDATE",
                 [userId],
             )
             const row = existing.rows[0]
@@ -255,10 +253,6 @@ export async function deleteUserAccount(
                         stats = NULL,
                         moderator_regions = NULL,
                         dietary_allergens = NULL,
-                        user_metadata = NULL,
-                        app_metadata = NULL,
-                        invited_at = NULL,
-                        last_sign_in_at = NULL,
                         role = 'user',
                         updated_at = ($2::timestamptz AT TIME ZONE 'UTC')
                   WHERE id = $1`,

@@ -1,24 +1,7 @@
-import { Pool } from "pg"
+import { getPgPool as getPool } from "../pg"
 import { calculateSupporterExpiry } from "./supporter"
 
 export const SUPPORTER_BADGE_NAME = "Grounds Supporter"
-
-let pool: Pool | null = null
-
-function getPool(): Pool {
-    if (!pool) {
-        const connectionString = process.env.DATABASE_URL
-        if (!connectionString) {
-            throw new Error("DATABASE_URL is required for owner verification")
-        }
-        pool = new Pool({
-            connectionString,
-            allowExitOnIdle: true,
-            idleTimeoutMillis: 10_000,
-        })
-    }
-    return pool
-}
 
 export interface CafeForClaim {
     id: string

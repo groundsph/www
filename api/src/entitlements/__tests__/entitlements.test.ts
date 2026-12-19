@@ -506,7 +506,7 @@ describe.skipIf(!live)("entitlements and App Store webhook", () => {
         const app = buildApp()
         const userId = await createUser("entitle_revoked")
         await client.query(
-            'UPDATE "user" SET is_supporter = false WHERE id = $1',
+            "UPDATE \"user\" SET is_supporter = false WHERE id = $1",
             [userId],
         )
 

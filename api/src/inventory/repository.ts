@@ -1,4 +1,5 @@
-import { Pool, type PoolClient } from "pg"
+import type { PoolClient } from "pg"
+import { getPgPool as getPool } from "../pg"
 
 export type InventoryItemStatus = "active" | "inactive"
 export type InventoryHistoryEntryType = "restock" | "adjustment"
@@ -98,23 +99,6 @@ export interface InventoryStatsRecord {
     totalItems: number
     lowStockCount: number
     valuation: number
-}
-
-let pool: Pool | null = null
-
-function getPool(): Pool {
-    if (!pool) {
-        const connectionString = process.env.DATABASE_URL
-        if (!connectionString) {
-            throw new Error("DATABASE_URL is required for inventory")
-        }
-        pool = new Pool({
-            connectionString,
-            allowExitOnIdle: true,
-            idleTimeoutMillis: 10_000,
-        })
-    }
-    return pool
 }
 
 function nullableString(value: unknown): string | null {

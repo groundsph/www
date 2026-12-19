@@ -109,7 +109,7 @@ async function cleanup(): Promise<void> {
             await client.query("DELETE FROM ai_ocr_jobs WHERE user_id = ANY($1::uuid[])", [
                 userIds,
             ])
-            await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [userIds])
+            await client.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [userIds])
         }
         if (deviceIds.length > 0) {
             await client.query(
@@ -489,8 +489,8 @@ describeDb("AI durable chat, usage and OCR", () => {
         const resumedBody = await resumed.text()
         const frames = parseSse(resumedBody)
         expect(frames.every((frame) => frame.id === undefined || frame.id > lastId)).toBe(true)
-        expect(resumedBody).not.toContain('"delta":"A"')
-        expect(resumedBody).toContain('"delta":"B"')
+        expect(resumedBody).not.toContain("\"delta\":\"A\"")
+        expect(resumedBody).toContain("\"delta\":\"B\"")
         expect(frames.some((frame) => frame.data?.type === "complete")).toBe(true)
         expect(frames.some((frame) => frame.event === "done" || frame.data?.type === "done")).toBe(
             true,
@@ -521,12 +521,12 @@ describeDb("AI durable chat, usage and OCR", () => {
                 reader,
                 (buffer) =>
                     buffer.includes("keep-alive") &&
-                    buffer.includes('"type":"progress"'),
+                    buffer.includes("\"type\":\"progress\""),
             )
             expect(body).toContain(": ")
             expect(body).toContain("keep-alive")
             // A progress event arrives while generation is still blocked.
-            expect(body).toContain('"type":"progress"')
+            expect(body).toContain("\"type\":\"progress\"")
         } finally {
             await reader.cancel()
             reader.releaseLock()
@@ -684,7 +684,7 @@ describeDb("AI durable chat, usage and OCR", () => {
         expect(started.response.status).toBe(202)
         const stream = await request(app, "GET", started.json.stream, { device: deviceId })
         expect(stream.response.status).toBe(200)
-        expect(stream.text).toContain('"type":"done"')
+        expect(stream.text).toContain("\"type\":\"done\"")
 
         const row = await withClient(async (client) => {
             const result = await client.query(
@@ -734,7 +734,7 @@ describeDb("AI durable chat, usage and OCR", () => {
             device: deviceId,
         })
         expect(stream.response.status).toBe(200)
-        expect(stream.text).toContain('"type":"done"')
+        expect(stream.text).toContain("\"type\":\"done\"")
         const before = await request(firstInstall, "GET", "/v1/ai/chat/usage", {
             device: deviceId,
         })
@@ -759,7 +759,7 @@ describeDb("AI durable chat, usage and OCR", () => {
             device: deviceId,
         })
         expect(secondStream.response.status).toBe(200)
-        expect(secondStream.text).toContain('"type":"done"')
+        expect(secondStream.text).toContain("\"type\":\"done\"")
         const afterSecond = await request(reinstalled, "GET", "/v1/ai/chat/usage", {
             device: deviceId,
         })

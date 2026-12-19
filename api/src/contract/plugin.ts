@@ -29,6 +29,44 @@ interface RequestMeta {
 
 const requestMeta = new WeakMap<Request, RequestMeta>()
 
+type ContractAuthScope = "public" | "private"
+const authScopeByRequest = new WeakMap<Request, ContractAuthScope>()
+
+export function setRequestAuthScope(
+    request: Request,
+    scope: ContractAuthScope,
+): void {
+    authScopeByRequest.set(request, scope)
+}
+
+function getRequestAuthScope(request: Request): ContractAuthScope | undefined {
+    return authScopeByRequest.get(request)
+}
+
+function hasSessionCookie(request: Request): boolean {
+    const cookie = request.headers.get("cookie")
+    if (!cookie) return false
+    return cookie
+        .split(";")
+        .map((part) => part.trim())
+        .some((part) => /^(?:__Secure-)?better-auth\.session_token=/.test(part))
+}
+
+function requestCarriesAuth(request: Request): boolean {
+    return request.headers.has("authorization") || hasSessionCookie(request)
+}
+
+function isAuthenticatedResponse(request: Request): boolean {
+    return getRequestAuthScope(request) === "private" || requestCarriesAuth(request)
+}
+
+function applyPrivateCacheHeaders(headers: HeaderBag, request: Request): void {
+    if (!isAuthenticatedResponse(request)) return
+    if (readHeader(headers, "cache-control") !== undefined) return
+    writeHeader(headers, "cache-control", "private, no-store")
+    appendVary(headers, "Authorization")
+}
+
 function getRequestMeta(request: Request): RequestMeta {
     let meta = requestMeta.get(request)
     if (!meta) {
@@ -172,9 +210,13 @@ export function contractPlugin(options: ContractOptions = {}) {
 
             await enforceBodyLimit(request, maxBodyBytes)
         })
+        .onAfterHandle(({ request, set }) => {
+            applyPrivateCacheHeaders(set.headers, request)
+        })
         .onError(({ request, set, error }) => {
             const meta = getRequestMeta(request)
             applyResponseHeaders(set.headers, request, meta, allowedOrigins)
+            applyPrivateCacheHeaders(set.headers, request)
 
             const resolved = resolveError(error)
             set.status = resolved.publicError.status

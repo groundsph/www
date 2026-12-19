@@ -17,6 +17,7 @@ import {
   AdjustStockInput,
 } from "@/utils/validation/inventory"
 import type { InventoryItem, InventoryRestockHistory, InventoryStats, InventoryFilters } from "@/utils/types/inventory"
+import { inventoryItemsColumns, inventoryRestockHistoryColumns } from "./columns"
 
 // Helper function to check if user owns the cafe
 async function checkCafeOwnership(cafeId: string, userId: string): Promise<boolean> {
@@ -74,8 +75,7 @@ export async function getInventoryItems(
 
   try {
     const items = await db
-      .select()
-      .from(inventoryItems)
+      .select(inventoryItemsColumns).from(inventoryItems)
       .where(eq(inventoryItems.cafeId, cafeId))
       .orderBy(desc(inventoryItems.updatedAt))
 
@@ -220,7 +220,7 @@ export async function createInventoryItem(
         link: input.link,
         status: "active",
       })
-      .returning()
+      .returning(inventoryItemsColumns)
 
     revalidatePath(`/owner/cafes/${cafeId}/inventory`)
 
@@ -289,7 +289,7 @@ export async function updateInventoryItem(
       .update(inventoryItems)
       .set(updateData)
       .where(eq(inventoryItems.id, itemId))
-      .returning()
+      .returning(inventoryItemsColumns)
 
     const cafeId = item!.cafeId
     revalidatePath(`/owner/cafes/${cafeId}/inventory`)
@@ -464,7 +464,7 @@ export async function adjustInventoryStock(
       .update(inventoryItems)
       .set({ stock: newStock })
       .where(eq(inventoryItems.id, itemId))
-      .returning()
+      .returning(inventoryItemsColumns)
 
     revalidatePath(`/owner/cafes/${currentItem!.cafeId}/inventory`)
 
@@ -539,7 +539,7 @@ export async function restockInventoryItem(
         costPrice: input.unitCost ?? currentItem!.costPrice,
       })
       .where(eq(inventoryItems.id, itemId))
-      .returning()
+      .returning(inventoryItemsColumns)
 
     const [historyEntry] = await db
       .insert(inventoryRestockHistory)
@@ -551,7 +551,7 @@ export async function restockInventoryItem(
         totalAmount,
         proofUrl: input.proofUrl ?? null,
       })
-      .returning()
+      .returning(inventoryRestockHistoryColumns)
 
     revalidatePath(`/owner/cafes/${currentItem!.cafeId}/inventory`)
 
@@ -612,8 +612,7 @@ export async function getRestockHistory(
 
   try {
     const history = await db
-      .select()
-      .from(inventoryRestockHistory)
+      .select(inventoryRestockHistoryColumns).from(inventoryRestockHistory)
       .where(eq(inventoryRestockHistory.itemId, itemId))
       .orderBy(desc(inventoryRestockHistory.date))
 

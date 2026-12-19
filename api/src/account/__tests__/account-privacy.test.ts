@@ -100,12 +100,12 @@ async function seedFixture(options: { withDevices?: boolean } = {}): Promise<Fix
                 id, name, email, username, image, bio, phone_number, phone_number_verified,
                 role, is_supporter, support_since, supporter_expires_at, total_contribution,
                 profile_completed, is_private, passport, stats, moderator_regions, dietary_allergens,
-                user_metadata, app_metadata, invited_at, last_sign_in_at, email_verified
+                email_verified
              ) VALUES (
                 $1, $2, $3, $4, $5, $6, $7, true,
                 'user', true, now(), now(), 42,
                 true, true, $8, $9, $10, $11,
-                $12, $13, now(), now(), true
+                true
              )`,
             [
                 userId,
@@ -119,8 +119,6 @@ async function seedFixture(options: { withDevices?: boolean } = {}): Promise<Fix
                 { visits: 2 },
                 ["Metro Manila"],
                 ["milk"],
-                { signup: "campaign" },
-                { app: "web" },
             ],
         )
         await client.query(
@@ -207,7 +205,7 @@ async function seedFixture(options: { withDevices?: boolean } = {}): Promise<Fix
 async function cleanupFixture(fixture: Fixture): Promise<void> {
     await withClient(databaseUrl!, async (client) => {
         await client.query(`DROP SCHEMA IF EXISTS ${fixture.schemaName} CASCADE`)
-        await client.query('DELETE FROM "user" WHERE id = $1', [fixture.userId])
+        await client.query("DELETE FROM \"user\" WHERE id = $1", [fixture.userId])
         await client.query("DELETE FROM cafes WHERE id = $1", [fixture.cafeId])
     })
 }
@@ -285,7 +283,7 @@ describe("account deletion", () => {
 
             const row = await withClient(databaseUrl!, (client) =>
                 client.query<{ deleted_at: Date | null }>(
-                    'SELECT deleted_at FROM "user" WHERE id = $1',
+                    "SELECT deleted_at FROM \"user\" WHERE id = $1",
                     [fixture.userId],
                 ),
             )
@@ -333,7 +331,7 @@ describe("account deletion", () => {
 
             await withClient(databaseUrl!, async (client) => {
                 const userRow = await client.query<Record<string, unknown>>(
-                    'SELECT * FROM "user" WHERE id = $1',
+                    "SELECT * FROM \"user\" WHERE id = $1",
                     [fixture.userId],
                 )
                 expect(userRow.rowCount).toBe(1)
@@ -355,10 +353,6 @@ describe("account deletion", () => {
                 expect(row.stats).toBeNull()
                 expect(row.moderator_regions).toBeNull()
                 expect(row.dietary_allergens).toBeNull()
-                expect(row.user_metadata).toBeNull()
-                expect(row.app_metadata).toBeNull()
-                expect(row.invited_at).toBeNull()
-                expect(row.last_sign_in_at).toBeNull()
                 expect(row.is_supporter).toBe(false)
                 expect(row.support_since).toBeNull()
                 expect(row.supporter_expires_at).toBeNull()
@@ -454,7 +448,7 @@ describe("account deletion", () => {
                 expect(visits.rows[0]!.user_id).toBe(fixture.userId)
 
                 const tombstone = await client.query<{ deleted_at: Date | null }>(
-                    'SELECT deleted_at FROM "user" WHERE id = $1',
+                    "SELECT deleted_at FROM \"user\" WHERE id = $1",
                     [fixture.userId],
                 )
                 expect(tombstone.rows[0]?.deleted_at).not.toBeNull()
@@ -509,7 +503,7 @@ describe("account deletion", () => {
 
             await withClient(databaseUrl!, async (client) => {
                 const row = await client.query<{ count: string }>(
-                    'SELECT count(*)::text AS count FROM "user" WHERE id = $1',
+                    "SELECT count(*)::text AS count FROM \"user\" WHERE id = $1",
                     [fixture.userId],
                 )
                 expect(Number(row.rows[0]?.count)).toBe(0)

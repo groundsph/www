@@ -1,6 +1,6 @@
 import { Elysia } from "elysia"
 import { ApiError } from "../contract/errors"
-import { parseAllowedOrigins } from "../contract/plugin"
+import { parseAllowedOrigins, setRequestAuthScope } from "../contract/plugin"
 import { loadProfileFromDatabase } from "./profile"
 import { resolveBetterAuthSession } from "./session"
 import {
@@ -133,11 +133,16 @@ export function authGuardPlugin(options: GuardPluginOptions = {}) {
                 } as Record<string, unknown>,
                 transform({ request }: { request: Request }) {
                     requirementByRequest.set(request, requirement)
+                    setRequestAuthScope(
+                        request,
+                        requirement === "public" ? "public" : "private",
+                    )
                 },
             }),
         })
         .resolve(async ({ request }: { request: Request }) => {
             if (isAuthHandlerPath(request, authMountPath)) {
+                setRequestAuthScope(request, "private")
                 return {
                     authRequirement: "public" as AuthRequirement,
                     authSession: null as AuthSession | null,
@@ -146,6 +151,10 @@ export function authGuardPlugin(options: GuardPluginOptions = {}) {
             }
 
             const requirement = requirementByRequest.get(request) ?? DEFAULT_AUTH_REQUIREMENT
+            setRequestAuthScope(
+                request,
+                requirement === "public" ? "public" : "private",
+            )
             if (requirement === "public") {
                 return {
                     authRequirement: requirement,

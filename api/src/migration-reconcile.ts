@@ -229,8 +229,8 @@ const TYPE_ALIASES: Record<string, string> = {
 
 function unquoteIdentifier(raw: string): string {
     const trimmed = raw.trim()
-    if (trimmed.startsWith('"') && trimmed.endsWith('"')) {
-        return trimmed.slice(1, -1).replace(/""/g, '"')
+    if (trimmed.startsWith("\"") && trimmed.endsWith("\"")) {
+        return trimmed.slice(1, -1).replace(/""/g, "\"")
     }
     return trimmed.toLowerCase()
 }
@@ -242,8 +242,8 @@ export function parseQualifiedName(raw: string): QualifiedName {
     let dotIndex = -1
     for (let i = 0; i < trimmed.length; i++) {
         const ch = trimmed[i]
-        if (ch === '"') {
-            if (inQuote && trimmed[i + 1] === '"') {
+        if (ch === "\"") {
+            if (inQuote && trimmed[i + 1] === "\"") {
                 i++
                 continue
             }
@@ -267,7 +267,7 @@ function normalizeExpectedType(rawType: string): string {
     // Strip a trailing USING clause or comma-separated actions.
     let typeText = rawType.split(/\bUSING\b/i)[0].trim()
     typeText = typeText.replace(/,$/, "").trim()
-    if (typeText.startsWith('"')) {
+    if (typeText.startsWith("\"")) {
         return parseQualifiedName(typeText).name.toLowerCase()
     }
     const compact = typeText.replace(/\s+/g, " ").toLowerCase()
@@ -338,8 +338,8 @@ export function splitStatements(chunk: string): string[] {
             continue
         }
         if (inDouble) {
-            if (ch === '"') {
-                if (chunk[i + 1] === '"') {
+            if (ch === "\"") {
+                if (chunk[i + 1] === "\"") {
                     i += 2
                     continue
                 }
@@ -364,7 +364,7 @@ export function splitStatements(chunk: string): string[] {
             i++
             continue
         }
-        if (ch === '"') {
+        if (ch === "\"") {
             inDouble = true
             i++
             continue
@@ -445,9 +445,9 @@ function stripComments(sql: string): string {
         }
         if (inDouble) {
             result += ch
-            if (ch === '"') {
-                if (sql[i + 1] === '"') {
-                    result += '"'
+            if (ch === "\"") {
+                if (sql[i + 1] === "\"") {
+                    result += "\""
                     i += 2
                     continue
                 }
@@ -472,7 +472,7 @@ function stripComments(sql: string): string {
             i++
             continue
         }
-        if (ch === '"') {
+        if (ch === "\"") {
             inDouble = true
             result += ch
             i++

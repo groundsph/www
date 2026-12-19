@@ -331,7 +331,7 @@ describe("manage users against the database", () => {
 
             await withDatabase(async (client) => {
                 const userResult = await client.query(
-                    'SELECT role, moderator_regions FROM "user" WHERE id = $1',
+                    "SELECT role, moderator_regions FROM \"user\" WHERE id = $1",
                     [targetId],
                 )
                 expect(userResult.rows[0]).toEqual({ role: "writer", moderator_regions: null })
@@ -406,7 +406,7 @@ describe("manage users against the database", () => {
             expect(selfRegions.response.status).toBe(403)
             await withDatabase(async (client) => {
                 const unchanged = await client.query(
-                    'SELECT role, moderator_regions FROM "user" WHERE id = $1',
+                    "SELECT role, moderator_regions FROM \"user\" WHERE id = $1",
                     [moderatorId],
                 )
                 expect(unchanged.rows[0]).toEqual({
@@ -454,7 +454,7 @@ describe("manage users against the database", () => {
 
             await withDatabase(async (client) => {
                 const result = await client.query(
-                    'SELECT moderator_regions FROM "user" WHERE id = $1',
+                    "SELECT moderator_regions FROM \"user\" WHERE id = $1",
                     [moderatorId],
                 )
                 expect(result.rows[0]?.moderator_regions).toEqual(["Cebu"])
@@ -510,7 +510,7 @@ describe("manage users against the database", () => {
             expect(unconfirmed.response.status).toBe(422)
 
             await withDatabase(async (client) => {
-                const exists = await client.query('SELECT 1 FROM "user" WHERE id = $1', [targetId])
+                const exists = await client.query("SELECT 1 FROM \"user\" WHERE id = $1", [targetId])
                 expect(exists.rows.length).toBe(1)
                 const logs = await client.query(
                     `SELECT 1 FROM system_logs WHERE entity_id = $1 AND action = 'delete'`,
@@ -526,7 +526,7 @@ describe("manage users against the database", () => {
             expect(confirmed.response.status).toBe(200)
 
             await withDatabase(async (client) => {
-                const exists = await client.query('SELECT 1 FROM "user" WHERE id = $1', [targetId])
+                const exists = await client.query("SELECT 1 FROM \"user\" WHERE id = $1", [targetId])
                 expect(exists.rows.length).toBe(0)
 
                 const logs = await client.query(

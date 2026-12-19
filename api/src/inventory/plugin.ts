@@ -477,7 +477,7 @@ function serializeHistory(entry: InventoryHistoryRecord) {
 
 function csvCell(value: string | number | null): string {
     if (value === null) return ""
-    return `"${String(value).replace(/"/g, '""')}"`
+    return `"${String(value).replace(/"/g, "\"\"")}"`
 }
 
 export function buildInventoryCsv(items: readonly InventoryItemRecord[]): string {

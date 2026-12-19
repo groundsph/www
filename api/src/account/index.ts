@@ -142,7 +142,7 @@ export function registerAccountRoutes(
 
             const input = (body ?? {}) as DeleteMeInput
             if (input.confirm !== "DELETE") {
-                failField("confirm", 'confirm must be the string "DELETE".')
+                failField("confirm", "confirm must be the string \"DELETE\".")
             }
 
             const at = now()

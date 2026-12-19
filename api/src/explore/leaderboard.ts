@@ -7,7 +7,7 @@ import {
     getMonthWindow,
     resolveLeaderboardMonth,
     type YearMonth,
-} from "./manila-calendar"
+} from "../manila"
 
 export interface CafeLeaderboardEntry {
     rank: number

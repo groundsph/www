@@ -65,7 +65,7 @@ afterEach(async () => {
             ])
         }
         if (userIds.length > 0) {
-            await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [
+            await client.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [
                 userIds,
             ])
         }
@@ -244,7 +244,7 @@ describe("reviews", () => {
                     [user, cafe.id],
                 )
                 const userRow = await client.query<{ passport: { visited_ids?: string[] } }>(
-                    'SELECT passport FROM "user" WHERE id = $1',
+                    "SELECT passport FROM \"user\" WHERE id = $1",
                     [user],
                 )
                 return { reviews: reviews.rows, passport: userRow.rows[0]?.passport }

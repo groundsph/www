@@ -8,6 +8,7 @@ import { canViewProfile } from "@/app/api/actions/profile"
 import { and, eq, desc, inArray, ilike, or, count, ne } from "drizzle-orm"
 import { publicCafeConditions } from "@/utils/filters"
 
+import { followRequestsColumns } from "./columns"
 
 // ============================================================================
 // FOLLOW SYSTEM
@@ -16,6 +17,12 @@ import { publicCafeConditions } from "@/utils/filters"
 /**
  * Follow a user (or send request if private)
  */
+function normalizeUsername<T extends { username: string | null }>(
+    row: T,
+): Omit<T, "username"> & { username: string } {
+    return { ...row, username: row.username ?? "" }
+}
+
 export async function followUser(targetUserId: string): Promise<{
     success: boolean
     requiresApproval?: boolean
@@ -217,8 +224,7 @@ export async function acceptFollowRequest(requestId: string): Promise<{ success:
     try {
         // Get the request
         const request = await db
-            .select()
-            .from(followRequests)
+            .select(followRequestsColumns).from(followRequests)
             .where(
                 and(
                     eq(followRequests.id, requestId),
@@ -402,8 +408,8 @@ export async function getFollowers(
             .offset(offset)
 
         const filtered: (typeof result[number] & { username: string })[] = []
-        for (const follower of result) {
-            const row = { ...follower, username: follower.username ?? "" }
+        for (const follower of result.map(normalizeUsername)) {
+            const row = follower
             if (!row.isPrivate) {
                 filtered.push(row)
                 continue
@@ -454,8 +460,8 @@ export async function getFollowing(
             .offset(offset)
 
         const filtered: (typeof result[number] & { username: string })[] = []
-        for (const following of result) {
-            const row = { ...following, username: following.username ?? "" }
+        for (const following of result.map(normalizeUsername)) {
+            const row = following
             if (!row.isPrivate) {
                 filtered.push(row)
                 continue
@@ -559,10 +565,12 @@ export async function getFollowedUsersCheckIns(limit: number = 50): Promise<{
             }
         }
 
-        const checkIns: FeedCheckIn[] = checkInsResult.map((c) => ({
+        const checkIns: FeedCheckIn[] = checkInsResult
+            .map(normalizeUsername)
+            .map((c) => ({
             id: c.id,
             userId: c.userId,
-            username: c.username ?? "",
+            username: c.username,
             displayName: c.displayName,
             avatarUrl: c.avatarUrl,
             cafeId: c.cafeId,
@@ -692,10 +700,12 @@ export async function getLandingFeedGroupedByCafe(limit: number = 10): Promise<{
             .limit(50) // Fetch more to allow for grouping
 
         // Convert to FeedCheckIn format
-        const checkIns: FeedCheckIn[] = checkInsResult.map((c) => ({
+        const checkIns: FeedCheckIn[] = checkInsResult
+            .map(normalizeUsername)
+            .map((c) => ({
             id: c.id,
             userId: c.userId,
-            username: c.username ?? "",
+            username: c.username,
             displayName: c.displayName,
             avatarUrl: c.avatarUrl,
             cafeId: c.cafeId,
@@ -763,12 +773,7 @@ export async function searchUsers(
             )
             .limit(limit)
 
-        return {
-            users: result.map((row) => ({
-                ...row,
-                username: row.username ?? "",
-            })),
-        }
+        return { users: result.map(normalizeUsername) }
     } catch (error) {
         return { users: [], error: `Error searching users: ${error}` }
     }

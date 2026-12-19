@@ -8,7 +8,7 @@ export {
     resolveLeaderboardMonth,
     type MonthWindow,
     type YearMonth,
-} from "./manila-calendar"
+} from "../manila"
 export { omitTestCafes, publicCafeWhere, testCafeSql } from "./filters"
 export {
     classifyWeather,

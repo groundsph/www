@@ -27,6 +27,7 @@ import { parseCafeImagesPatch } from "@/utils/validation/cafe-images"
 import { canAccessRegion, getModeratorRegionsForCurrentUser, normalizeRegions } from "@/utils/moderation/region-access"
 
 type ScoutRank = 'novice' | 'scout' | 'explorer' | 'expert' | 'vanguard' | 'legend'
+import { cafesColumns, cafeRatingStatsColumns, badgeDefinitionsColumns, featuredSchedulesColumns } from "./columns"
 
 // Activity point values
 const ACTIVITY_POINTS = {
@@ -374,8 +375,7 @@ export async function getPendingCafes(): Promise<CafeWithRatings[]> {
 
     // Fetch pending cafes
     const cafesResult = await db
-        .select()
-        .from(cafes)
+        .select(cafesColumns).from(cafes)
         .where(and(...conditions))
         .orderBy(desc(cafes.createdAt))
 
@@ -743,8 +743,7 @@ export async function getCafeById(cafeId: string): Promise<CafeWithRatings | nul
     }
 
     const cafeResult = await db
-        .select()
-        .from(cafes)
+        .select(cafesColumns).from(cafes)
         .where(eq(cafes.id, cafeId))
         .limit(1)
 
@@ -775,8 +774,7 @@ export async function getCafeById(cafeId: string): Promise<CafeWithRatings | nul
 
     // Get rating stats
     const ratingsResult = await db
-        .select()
-        .from(cafeRatingStats)
+        .select(cafeRatingStatsColumns).from(cafeRatingStats)
         .where(eq(cafeRatingStats.cafeId, cafeId))
         .limit(1)
 
@@ -1142,8 +1140,7 @@ export async function getPublishedCafes(): Promise<CafeWithRatings[]> {
     }
 
     const cafesResult = await db
-        .select()
-        .from(cafes)
+        .select(cafesColumns).from(cafes)
         .where(and(...conditions))
         .orderBy(asc(cafes.name))
 
@@ -1290,8 +1287,7 @@ export async function getPaginatedCafes(params: CafePaginationParams): Promise<P
     // Get paginated results
     const offset = (page - 1) * pageSize
     const cafesResult = await db
-        .select()
-        .from(cafes)
+        .select(cafesColumns).from(cafes)
         .where(whereClause)
         .orderBy(effectiveSortFn(orderByColumn))
         .limit(pageSize)
@@ -2082,8 +2078,7 @@ export async function getAllBadgeDefinitions(): Promise<BadgeDefinition[]> {
     }
 
     const result = await db
-        .select()
-        .from(badgeDefinitions)
+        .select(badgeDefinitionsColumns).from(badgeDefinitions)
         .orderBy(asc(badgeDefinitions.rarity), asc(badgeDefinitions.name))
 
     return result.map(b => ({
@@ -2129,7 +2124,7 @@ export async function createBadgeDefinition(badge: {
                 rarity: badge.rarity,
                 metadata: badge.metadata || null,
             })
-            .returning()
+            .returning(badgeDefinitionsColumns)
 
         const newBadge = result[0]
 
@@ -2665,7 +2660,7 @@ export async function createFeaturedSchedule(schedule: {
                 customTitle: schedule.custom_title ?? null,
                 customDescription: schedule.custom_description ?? null,
             })
-            .returning()
+            .returning(featuredSchedulesColumns)
 
         const newSchedule = result[0]
 

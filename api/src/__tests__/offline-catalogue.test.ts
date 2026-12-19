@@ -61,7 +61,7 @@ afterAll(async () => {
                 ])
                 .catch(() => {})
             await cleanupClient
-                .query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [cleanupUserIds])
+                .query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [cleanupUserIds])
                 .catch(() => {})
         }
         await cleanupClient.end().catch(() => {})

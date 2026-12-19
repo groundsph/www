@@ -37,6 +37,7 @@ const liveDatabaseUrl = await reachable(localDatabaseUrl())
 if (liveDatabaseUrl) process.env.DATABASE_URL = liveDatabaseUrl
 
 const { createApp } = await import("../../app")
+const { getCafeAnalyticsForCafe } = await import("../owner-analytics")
 
 class MemoryStorage implements MediaObjectStorage {
     async createPresignedUploadUrl() {
@@ -246,7 +247,7 @@ afterEach(async () => {
             await client.query("DELETE FROM system_logs WHERE user_id = ANY($1::uuid[])", [
                 createdUserIds,
             ])
-            await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [
+            await client.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [
                 createdUserIds.splice(0),
             ])
         }
@@ -714,4 +715,30 @@ describe.skipIf(liveDatabaseUrl === null)("owner menu, reviews and analytics", (
         expect(refusedExport.status).toBe(403)
         expect((await request(app, "GET", `/v1/cafes/${cafe.slug}/analytics/export?days=7`)).status).toBe(401)
     })
+    test("cafe analytics day buckets use the Manila calendar at UTC day boundaries", async () => {
+        const owner = await createUser("owner")
+        const cafe = await createCafe({ ownerIds: [owner] })
+        // 17:00 UTC on 1 October is 01:00 Manila on 2 October.
+        await insertPageView({
+            cafeId: cafe.id,
+            visitorId: "manila-boundary-visitor",
+            viewedAt: new Date("2026-10-01T17:00:00.000Z"),
+            deviceType: "mobile",
+        })
+        const analytics = await getCafeAnalyticsForCafe(
+            cafe.id,
+            1,
+            new Date("2026-10-02T10:00:00.000Z"),
+        )
+        expect(analytics.periodStart).toBe("2026-10-01T10:00:00.000Z")
+        expect(analytics.periodEnd).toBe("2026-10-02T10:00:00.000Z")
+        expect(analytics.totalViews).toBe(1)
+        expect(
+            analytics.viewsByDay.find((row) => row.date === "2026-10-02")?.views,
+        ).toBe(1)
+        expect(
+            analytics.viewsByDay.find((row) => row.date === "2026-10-01")?.views,
+        ).toBe(0)
+    })
+
 })

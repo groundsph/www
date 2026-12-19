@@ -1,7 +1,7 @@
 import { CAFE_SELECT_SQL, mapCafeRow, type CafeCardRow } from "./cafe-mapper"
 import { queryRows } from "./database"
 import { publicCafeWhere } from "./filters"
-import { getManilaWeekdayKey } from "./manila-calendar"
+import { getManilaWeekdayKey } from "../manila"
 
 export interface MapBounds {
     swLat: number

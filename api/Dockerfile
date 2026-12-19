@@ -22,6 +22,11 @@ COPY tsconfig.json ./tsconfig.json
 COPY db/index.ts ./db/index.ts
 COPY db/schema ./db/schema
 COPY lib/auth-config.ts ./lib/auth-config.ts
+COPY utils/allergens.ts ./utils/allergens.ts
+COPY utils/auth/profile-provisioning.ts ./utils/auth/profile-provisioning.ts
+COPY utils/owner/owner-editable-fields.ts ./utils/owner/owner-editable-fields.ts
+COPY utils/payment-methods.ts ./utils/payment-methods.ts
+COPY utils/types/blog-blocks.ts ./utils/types/blog-blocks.ts
 COPY utils/storage/types.ts ./utils/storage/types.ts
 COPY utils/storage/helpers.ts ./utils/storage/helpers.ts
 COPY utils/storage/factory.ts ./utils/storage/factory.ts

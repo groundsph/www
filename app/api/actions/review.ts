@@ -10,6 +10,7 @@ import { revalidatePath } from "next/cache"
 import { checkAndAwardBadges } from "@/utils/badges/badge-logic"
 import { publicCafeConditions } from "@/utils/filters"
 import { ProfilePassport } from "@/utils/types/extra"
+import { reviewsColumns } from "./columns"
 
 export async function createReview(
     cafeId: string,
@@ -42,7 +43,7 @@ export async function createReview(
             images: images?.length > 0 ? images : null,
             status: "published",
         })
-        .returning()
+        .returning(reviewsColumns)
 
     if (!inserted) {
         return { error: "Failed to create review" }
@@ -122,7 +123,7 @@ export async function updateReview(
             updatedAt: new Date(),
         })
         .where(and(eq(reviews.id, reviewId), eq(reviews.userId, user.id)))
-        .returning()
+        .returning(reviewsColumns)
 
     if (!updated) {
         return { error: "Failed to update review" }
@@ -161,8 +162,7 @@ export async function getUserReviewForCafe(cafeId: string) {
     if (!user) return null
 
     const result = await db
-        .select()
-        .from(reviews)
+        .select(reviewsColumns).from(reviews)
         .where(and(eq(reviews.cafeId, cafeId), eq(reviews.userId, user.id)))
         .limit(1)
 

@@ -197,7 +197,7 @@ const activityStatsResponseSchema = t.Object({
 
 const confirmDeletion = (confirmation: string | undefined): void => {
     if (confirmation !== "DELETE") {
-        failValidation("confirmation", 'Confirmation is required. Send {"confirmation":"DELETE"}.')
+        failValidation("confirmation", "Confirmation is required. Send {\"confirmation\":\"DELETE\"}.")
     }
 }
 

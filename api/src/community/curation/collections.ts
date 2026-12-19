@@ -292,7 +292,7 @@ export async function createCollection(
             items: initialItems,
             itemCount: initialItems.length,
         })
-        .returning()
+        .returning({ id: collections.id })
     if (!inserted) throw new ApiError("internal_error")
     const [row] = (await db
         .select(PUBLIC_COLLECTION_COLUMNS)

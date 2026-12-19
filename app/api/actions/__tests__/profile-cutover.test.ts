@@ -264,7 +264,7 @@ describe("profile cutover", () => {
 
     it("reads a public profile from the authentication table", async () => {
         selectHandler = (context) => {
-            if (context.table === user && !context.fields) {
+            if (context.table === user && context.fields?.name === user.name) {
                 return [
                     {
                         id: "u-target",

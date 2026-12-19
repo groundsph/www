@@ -1,38 +1,25 @@
-import { Client, Pool } from "pg"
+import type { Client } from "pg"
+import { closePgPools, getPgPool, resolvePgConnectionString } from "../pg"
 
 export const WIDGET_DATABASE_TIMEOUT_MS = 10_000
 
 export function resolveDatabaseUrl(databaseUrl?: string): string {
-    const value = databaseUrl ?? process.env.DATABASE_URL
-    if (!value) {
-        throw new Error("DATABASE_URL is not configured")
-    }
-    return value
+    return resolvePgConnectionString(databaseUrl)
 }
 
-const pools = new Map<string, Pool>()
-
-function getPool(connectionString: string): Pool {
-    let pool = pools.get(connectionString)
-    if (!pool) {
-        pool = new Pool({
-            connectionString,
-            max: 4,
-            idleTimeoutMillis: 10_000,
-            connectionTimeoutMillis: WIDGET_DATABASE_TIMEOUT_MS,
-            allowExitOnIdle: true,
-        })
-        pools.set(connectionString, pool)
-    }
-    return pool
+function widgetPool(databaseUrl: string | undefined) {
+    return getPgPool({
+        connectionString: resolveDatabaseUrl(databaseUrl),
+        max: 4,
+        connectionTimeoutMillis: WIDGET_DATABASE_TIMEOUT_MS,
+    })
 }
 
 export async function withWidgetClient<T>(
     databaseUrl: string | undefined,
     fn: (client: Client) => Promise<T>,
 ): Promise<T> {
-    const pool = getPool(resolveDatabaseUrl(databaseUrl))
-    const client = await pool.connect()
+    const client = await widgetPool(databaseUrl).connect()
     try {
         return await fn(client as unknown as Client)
     } finally {
@@ -41,9 +28,7 @@ export async function withWidgetClient<T>(
 }
 
 export async function closeWidgetPools(): Promise<void> {
-    const current = [...pools.values()]
-    pools.clear()
-    await Promise.all(current.map((pool) => pool.end().catch(() => {})))
+    await closePgPools()
 }
 
 export function isUndefinedTableError(error: unknown): boolean {

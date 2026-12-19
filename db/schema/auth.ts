@@ -32,10 +32,6 @@ export const user = pgTable(
     isAnonymous: boolean("is_anonymous").default(false),
     phoneNumber: text("phone_number").unique(),
     phoneNumberVerified: boolean("phone_number_verified"),
-    userMetadata: jsonb("user_metadata"),
-    appMetadata: jsonb("app_metadata"),
-    invitedAt: timestamp("invited_at"),
-    lastSignInAt: timestamp("last_sign_in_at"),
     username: text("username").unique(),
     bio: text("bio"),
     isSupporter: boolean("is_supporter").default(false),
@@ -210,3 +206,76 @@ export const apikeyRelations = relations(apikey, ({ one }) => ({
     references: [user.id],
   }),
 }));
+export const oauthApplication = pgTable(
+  "oauth_application",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    icon: text("icon"),
+    metadata: text("metadata"),
+    clientId: text("client_id").notNull().unique(),
+    clientSecret: text("client_secret"),
+    redirectUrls: text("redirect_urls").notNull(),
+    type: text("type").notNull(),
+    disabled: boolean("disabled").default(false).notNull(),
+    userId: uuid("user_id").references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("oauth_application_client_id_idx").on(table.clientId),
+    index("oauth_application_userId_idx").on(table.userId),
+  ]
+);
+
+export const oauthAccessToken = pgTable(
+  "oauth_access_token",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accessToken: text("access_token").notNull().unique(),
+    refreshToken: text("refresh_token").notNull().unique(),
+    accessTokenExpiresAt: timestamp("access_token_expires_at").notNull(),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at").notNull(),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => oauthApplication.clientId, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => user.id, { onDelete: "cascade" }),
+    scopes: text("scopes").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("oauth_access_token_clientId_idx").on(table.clientId),
+    index("oauth_access_token_userId_idx").on(table.userId),
+  ]
+);
+
+export const oauthConsent = pgTable(
+  "oauth_consent",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => oauthApplication.clientId, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    scopes: text("scopes").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+    consentGiven: boolean("consent_given").notNull(),
+  },
+  (table) => [
+    index("oauth_consent_clientId_idx").on(table.clientId),
+    index("oauth_consent_userId_idx").on(table.userId),
+  ]
+);

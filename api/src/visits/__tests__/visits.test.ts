@@ -72,7 +72,7 @@ async function cleanup(): Promise<void> {
     await withClient(async (client) => {
         if (userIds.length > 0) {
             await client.query(
-                'DELETE FROM "user" WHERE id = ANY($1::uuid[])',
+                "DELETE FROM \"user\" WHERE id = ANY($1::uuid[])",
                 [userIds],
             )
         }

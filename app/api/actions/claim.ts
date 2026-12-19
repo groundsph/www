@@ -10,6 +10,7 @@ import ClaimApprovedEmail from "@/emails/ClaimApprovedEmail"
 import ClaimRejectedEmail from "@/emails/ClaimRejectedEmail"
 import { getStorageProvider, STORAGE_BUCKETS } from "@/utils/storage"
 import { getModeratorRegionsForCurrentUser } from "@/utils/moderation/region-access"
+import { cafeClaimsColumns } from "./columns"
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
@@ -155,7 +156,7 @@ export async function submitCafeClaim(
         proofText,
         proofDocumentUrl: proofDocumentUrl || allProofUrls[0] || null,
         proofDocumentUrls: allProofUrls.length > 0 ? allProofUrls : null,
-    }).returning()
+    }).returning(cafeClaimsColumns)
 
     if (!inserted) {
         return { success: false, error: "Failed to submit claim" }
@@ -254,8 +255,7 @@ export async function getUserClaimForCafe(cafeId: string): Promise<CafeClaim | n
     if (!currentUser) return null
 
     const result = await db
-        .select()
-        .from(cafeClaims)
+        .select(cafeClaimsColumns).from(cafeClaims)
         .where(and(eq(cafeClaims.cafeId, cafeId), eq(cafeClaims.userId, currentUser.id)))
         .orderBy(desc(cafeClaims.createdAt))
         .limit(1)

@@ -11,6 +11,7 @@ import {
     parseListQuery,
     type DecodedCursor,
 } from "../../query"
+import { subtractManilaDays } from "../../manila"
 
 const UUID_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -354,13 +355,16 @@ export interface SystemLogStats {
     daily_trend: Array<{ date: string; count: number }>
 }
 
-export async function getSystemLogStats(days = 30): Promise<SystemLogStats> {
+export async function getSystemLogStats(
+    days = 30,
+    now: Date = new Date(),
+): Promise<SystemLogStats> {
     if (!Number.isInteger(days) || days < 1 || days > 3650) {
         failValidation("days", "days must be an integer between 1 and 3650.")
     }
 
-    const startDate = new Date()
-    startDate.setDate(startDate.getDate() - days)
+    const startDate = subtractManilaDays(now, days)
+    const manilaDate = sql<string>`DATE(${systemLogs.createdAt} AT TIME ZONE 'Asia/Manila')`
 
     const [totalRows, byAction, byEntityType, byUser, daily] = await Promise.all([
         db
@@ -397,13 +401,13 @@ export async function getSystemLogStats(days = 30): Promise<SystemLogStats> {
             .limit(10),
         db
             .select({
-                date: sql<string>`DATE(${systemLogs.createdAt})`,
+                date: manilaDate,
                 count: sql<number>`count(*)::int`,
             })
             .from(systemLogs)
             .where(gte(systemLogs.createdAt, startDate))
-            .groupBy(sql`DATE(${systemLogs.createdAt})`)
-            .orderBy(sql`DATE(${systemLogs.createdAt})`),
+            .groupBy(manilaDate)
+            .orderBy(manilaDate),
     ])
 
     const totalLogs = totalRows[0]?.count ?? 0
@@ -449,11 +453,11 @@ export async function getSystemLogStats(days = 30): Promise<SystemLogStats> {
 function escapeCsvField(field: string): string {
     if (
         field.includes(",") ||
-        field.includes('"') ||
+        field.includes("\"") ||
         field.includes("\n") ||
         field.includes("\r")
     ) {
-        return `"${field.replace(/"/g, '""')}"`
+        return `"${field.replace(/"/g, "\"\"")}"`
     }
     return field
 }

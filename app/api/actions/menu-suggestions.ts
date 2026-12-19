@@ -8,6 +8,7 @@ import { eq, and, count, desc } from "drizzle-orm"
 import { revalidateCafePages, revalidateCafeIndex } from "@/utils/cafe-routes"
 import { normalizeAllergens } from "@/utils/allergens"
 import { notifyDiscordMenuSuggestion } from "./notify"
+import { menuItemSuggestionsColumns } from "./columns"
 
 export interface MenuItemSuggestionData {
     name: string
@@ -126,8 +127,7 @@ export async function getMenuItemSuggestionsForCafe(cafeId: string) {
     if (!ownsCafe) return []
 
     return db
-        .select()
-        .from(menuItemSuggestions)
+        .select(menuItemSuggestionsColumns).from(menuItemSuggestions)
         .where(eq(menuItemSuggestions.cafeId, cafeId))
         .orderBy(menuItemSuggestions.createdAt)
 }
@@ -228,8 +228,7 @@ export async function approveMenuItemSuggestion(suggestionId: string) {
 
     try {
         const [suggestion] = await db
-            .select()
-            .from(menuItemSuggestions)
+            .select(menuItemSuggestionsColumns).from(menuItemSuggestions)
             .where(eq(menuItemSuggestions.id, suggestionId))
 
         if (!suggestion) return { error: "Suggestion not found" }
@@ -302,8 +301,7 @@ export async function rejectMenuItemSuggestion(suggestionId: string, adminNotes?
 
     try {
         const [suggestion] = await db
-            .select()
-            .from(menuItemSuggestions)
+            .select(menuItemSuggestionsColumns).from(menuItemSuggestions)
             .where(eq(menuItemSuggestions.id, suggestionId))
 
         if (!suggestion) return { error: "Suggestion not found" }

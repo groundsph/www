@@ -269,7 +269,7 @@ async function cleanupSubmissions() {
             [createdUserIds],
         )
         await client.query(
-            'DELETE FROM "user" WHERE id = ANY($1::uuid[])',
+            "DELETE FROM \"user\" WHERE id = ANY($1::uuid[])",
             [createdUserIds],
         )
     })
