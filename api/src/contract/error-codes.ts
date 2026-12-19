@@ -70,6 +70,11 @@ export const ERROR_CODE_DEFINITIONS = {
         retryable: true,
         message: "You have used your allowance for this window.",
     },
+    service_unavailable: {
+        status: 503,
+        retryable: true,
+        message: "The service is temporarily unavailable.",
+    },
     internal_error: {
         status: 500,
         retryable: true,
