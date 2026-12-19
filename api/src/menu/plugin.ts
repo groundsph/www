@@ -11,13 +11,8 @@ import {
     startMenuScan,
 } from "./scans"
 import {
-    approveMenuSuggestionBatch,
-    approveMenuItemSuggestion,
     getMenuItemSuggestionsForCafe,
-    getPendingMenuItemSuggestions,
     getPendingMenuItemSuggestionsCount,
-    rejectMenuSuggestionBatch,
-    rejectMenuItemSuggestion,
     submitMenuItemSuggestion,
 } from "./suggestions"
 
@@ -46,24 +41,6 @@ function queryOf(value: unknown): Record<string, unknown> {
 function requireViewer(viewer: Viewer | null | undefined): Viewer {
     if (!viewer) throw new ApiError("unauthenticated")
     return viewer
-}
-
-function decisionResponse(result: {
-    success: boolean
-    error?: string
-    data?: Record<string, unknown>
-}) {
-    if (!result.success) {
-        if (result.error === "Suggestion not found" || result.error === "Nothing left to approve" || result.error === "Nothing left to reject") {
-            throw new ApiError("not_found", {
-                details: { reason: result.error },
-            })
-        }
-        throw new ApiError("validation_failed", {
-            details: { reason: result.error ?? "Request failed" },
-        })
-    }
-    return { success: true, ...(result.data ?? {}), data: result.data ?? {} }
 }
 
 export function menuPlugin(options: MenuOptions = {}) {
@@ -228,95 +205,6 @@ export function menuPlugin(options: MenuOptions = {}) {
                 response: { 200: t.Any() },
                 auth: "public",
                 detail: { tags: ["menu"], summary: "Compare menu item prices across cafes" },
-            } as any,
-        )
-        .get(
-            "/v1/manage/menu-suggestions",
-            async (context: any) => {
-                requireViewer(context.viewer)
-                const suggestions = await getPendingMenuItemSuggestions()
-                return { suggestions, data: suggestions, count: suggestions.length }
-            },
-            {
-                response: { 200: t.Any() },
-                auth: { staff: true },
-                detail: { tags: ["manage"], summary: "Pending menu suggestions" },
-            } as any,
-        )
-        .post(
-            "/v1/manage/menu-suggestions/batches/:id/approve",
-            async (context: any) => {
-                const viewer = requireViewer(context.viewer)
-                const result = await approveMenuSuggestionBatch(
-                    String(context.params?.id ?? ""),
-                    viewer.id,
-                )
-                return decisionResponse(result)
-            },
-            {
-                params: t.Object({ id: t.String() }),
-                response: { 200: t.Any() },
-                auth: { staff: true },
-                detail: { tags: ["manage"], summary: "Approve a menu suggestion batch" },
-            } as any,
-        )
-        .post(
-            "/v1/manage/menu-suggestions/batches/:id/reject",
-            async (context: any) => {
-                const viewer = requireViewer(context.viewer)
-                const body = recordOf(context.body)
-                const notes = stringField(body, "admin_notes", "notes", "reason")
-                const result = await rejectMenuSuggestionBatch(
-                    String(context.params?.id ?? ""),
-                    viewer.id,
-                    notes ?? undefined,
-                )
-                return decisionResponse(result)
-            },
-            {
-                params: t.Object({ id: t.String() }),
-                body: t.Optional(t.Any()),
-                response: { 200: t.Any() },
-                auth: { staff: true },
-                detail: { tags: ["manage"], summary: "Reject a menu suggestion batch" },
-            } as any,
-        )
-        .post(
-            "/v1/manage/menu-suggestions/:id/approve",
-            async (context: any) => {
-                const viewer = requireViewer(context.viewer)
-                const result = await approveMenuItemSuggestion(
-                    String(context.params?.id ?? ""),
-                    viewer.id,
-                )
-                return decisionResponse(result)
-            },
-            {
-                params: t.Object({ id: t.String() }),
-                response: { 200: t.Any() },
-                auth: { staff: true },
-                detail: { tags: ["manage"], summary: "Approve a menu suggestion" },
-            } as any,
-        )
-        .post(
-            "/v1/manage/menu-suggestions/:id/reject",
-            async (context: any) => {
-                const viewer = requireViewer(context.viewer)
-                const body = recordOf(context.body)
-                const notes = stringField(body, "admin_notes", "notes", "reason")
-                const result = await rejectMenuItemSuggestion(
-                    String(context.params?.id ?? ""),
-                    viewer.id,
-                    notes ?? undefined,
-                )
-                return decisionResponse(result)
-            },
-            {
-                params: t.Object({ id: t.String() }),
-                body: t.Optional(t.Any()),
-                response: { 200: t.Any() },
-                auth: { staff: true },
-                detail: { tags: ["manage"], summary: "Reject a menu suggestion" },
             } as any,
         )
 }

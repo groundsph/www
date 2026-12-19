@@ -16,13 +16,13 @@ fields through an approval, and a batch approved item by item. Misses the notifi
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/94
 **Tracker state:** blocked
-**Status:** ready
+**Status:** done
 
-- [ ] [test] Approving a suggestion applies only fields from a closed allowlist; a payload containing
+- [x] [test] Approving a suggestion applies only fields from a closed allowlist; a payload containing
   ownership, verification, publication or claim fields is refused rather than written
-- [ ] [test] A menu suggestion batch is approved or rejected as one decision, not item by item
-- [ ] [test] A moderator is refused a queue item outside their assigned regions
-- [ ] [test] Approving a claim transfers ownership and records the decision
-- [ ] [test] Proof documents are readable only through a short-lived signed address issued to staff
-- [ ] [test] A non-staff caller is refused every endpoint in this ticket
-- [ ] [inspect] The report names the approval field allowlist
+- [x] [test] A menu suggestion batch is approved or rejected as one decision, not item by item
+- [x] [test] A moderator is refused a queue item outside their assigned regions
+- [x] [test] Approving a claim transfers ownership and records the decision
+- [x] [test] Proof documents are readable only through a short-lived signed address issued to staff
+- [x] [test] A non-staff caller is refused every endpoint in this ticket
+- [x] [inspect] The report names the approval field allowlist

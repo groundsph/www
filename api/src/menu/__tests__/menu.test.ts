@@ -91,15 +91,22 @@ async function withClient<T>(fn: (client: Client) => Promise<T>): Promise<T> {
 async function cleanup(): Promise<void> {
     if (!liveDatabaseUrl) return
     await withClient(async (client) => {
+        const userIds = createdUserIds.splice(0)
+        if (userIds.length > 0) {
+            await client.query("DELETE FROM system_logs WHERE user_id = ANY($1::uuid[])", [
+                userIds,
+            ])
+            await client.query("DELETE FROM notifications WHERE user_id = ANY($1::uuid[])", [
+                userIds,
+            ])
+        }
         if (createdCafeIds.length > 0) {
             await client.query("DELETE FROM cafes WHERE id = ANY($1::uuid[])", [
                 createdCafeIds.splice(0),
             ])
         }
-        if (createdUserIds.length > 0) {
-            await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [
-                createdUserIds.splice(0),
-            ])
+        if (userIds.length > 0) {
+            await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [userIds])
         }
     })
 }
