@@ -8,6 +8,7 @@ import {
     type ContractOptions,
 } from "./contract"
 import { blogPlugin } from "./blog"
+import { discountsPlugin, type DiscountsOptions } from "./discounts"
 import { inboundRoutes } from "./inbound/kofi"
 import { mediaPlugin, type MediaOptions } from "./media"
 import { buildOpenApiDocument } from "./openapi"
@@ -191,6 +192,7 @@ export type CreateAppOptions = ContractOptions &
         identity?: IdentityOptions
         platform?: PlatformConfig
         rateLimit?: RateLimitPluginOptions
+        discounts?: DiscountsOptions
     }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -216,6 +218,7 @@ export function createApp(options: CreateAppOptions = {}) {
             })
         )
         .use(rateLimitPlugin(options.rateLimit))
+        .use(discountsPlugin(options.discounts))
         .use(inboundRoutes)
         .use(blogPlugin())
 
