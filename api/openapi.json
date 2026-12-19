@@ -17379,6 +17379,607 @@
         }
       }
     },
+    "/v1/manage/analytics/cafes": {
+      "get": {
+        "operationId": "getV1ManageAnalyticsCafes",
+        "tags": [
+          "manage"
+        ],
+        "summary": "Per-cafe analytics summary",
+        "x-auth-requirement": "role:admin",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "cafes",
+                    "total"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "cafeId",
+                          "cafeName",
+                          "cafeSlug",
+                          "thumbnail",
+                          "region",
+                          "totalViews",
+                          "uniqueVisitors",
+                          "viewsLastWeek",
+                          "trend",
+                          "isChain"
+                        ],
+                        "properties": {
+                          "cafeId": {
+                            "type": "string"
+                          },
+                          "cafeName": {
+                            "type": "string"
+                          },
+                          "cafeSlug": {
+                            "type": "string"
+                          },
+                          "thumbnail": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "region": {
+                            "type": "string"
+                          },
+                          "totalViews": {
+                            "type": "number"
+                          },
+                          "uniqueVisitors": {
+                            "type": "number"
+                          },
+                          "viewsLastWeek": {
+                            "type": "number"
+                          },
+                          "trend": {
+                            "anyOf": [
+                              {
+                                "const": "up",
+                                "type": "string"
+                              },
+                              {
+                                "const": "down",
+                                "type": "string"
+                              },
+                              {
+                                "const": "stable",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "isChain": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "cafes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "cafeId",
+                          "cafeName",
+                          "cafeSlug",
+                          "thumbnail",
+                          "region",
+                          "totalViews",
+                          "uniqueVisitors",
+                          "viewsLastWeek",
+                          "trend",
+                          "isChain"
+                        ],
+                        "properties": {
+                          "cafeId": {
+                            "type": "string"
+                          },
+                          "cafeName": {
+                            "type": "string"
+                          },
+                          "cafeSlug": {
+                            "type": "string"
+                          },
+                          "thumbnail": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "region": {
+                            "type": "string"
+                          },
+                          "totalViews": {
+                            "type": "number"
+                          },
+                          "uniqueVisitors": {
+                            "type": "number"
+                          },
+                          "viewsLastWeek": {
+                            "type": "number"
+                          },
+                          "trend": {
+                            "anyOf": [
+                              {
+                                "const": "up",
+                                "type": "string"
+                              },
+                              {
+                                "const": "down",
+                                "type": "string"
+                              },
+                              {
+                                "const": "stable",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "isChain": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "total": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/manage/analytics/site": {
+      "get": {
+        "operationId": "getV1ManageAnalyticsSite",
+        "tags": [
+          "manage"
+        ],
+        "summary": "Site-wide page view analytics",
+        "x-auth-requirement": "role:admin",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "maximum": 3650,
+              "anyOf": [
+                {
+                  "format": "numeric",
+                  "default": 0,
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "maximum": 3650,
+                  "type": "number"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "totalViews",
+                    "uniqueVisitors",
+                    "avgViewsPerDay",
+                    "periodStart",
+                    "periodEnd",
+                    "viewsByDay",
+                    "deviceBreakdown",
+                    "topReferrers",
+                    "topCafes",
+                    "data"
+                  ],
+                  "properties": {
+                    "totalViews": {
+                      "type": "number"
+                    },
+                    "uniqueVisitors": {
+                      "type": "number"
+                    },
+                    "avgViewsPerDay": {
+                      "type": "number"
+                    },
+                    "periodStart": {
+                      "type": "string"
+                    },
+                    "periodEnd": {
+                      "type": "string"
+                    },
+                    "viewsByDay": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "date",
+                          "views",
+                          "uniqueVisitors"
+                        ],
+                        "properties": {
+                          "date": {
+                            "type": "string"
+                          },
+                          "views": {
+                            "type": "number"
+                          },
+                          "uniqueVisitors": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "deviceBreakdown": {
+                      "type": "object",
+                      "required": [
+                        "mobile",
+                        "desktop",
+                        "tablet"
+                      ],
+                      "properties": {
+                        "mobile": {
+                          "type": "number"
+                        },
+                        "desktop": {
+                          "type": "number"
+                        },
+                        "tablet": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "topReferrers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "referrer",
+                          "count"
+                        ],
+                        "properties": {
+                          "referrer": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "topCafes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "cafeId",
+                          "cafeName",
+                          "cafeSlug",
+                          "views",
+                          "uniqueVisitors"
+                        ],
+                        "properties": {
+                          "cafeId": {
+                            "type": "string"
+                          },
+                          "cafeName": {
+                            "type": "string"
+                          },
+                          "cafeSlug": {
+                            "type": "string"
+                          },
+                          "views": {
+                            "type": "number"
+                          },
+                          "uniqueVisitors": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "totalViews",
+                        "uniqueVisitors",
+                        "avgViewsPerDay",
+                        "periodStart",
+                        "periodEnd",
+                        "viewsByDay",
+                        "deviceBreakdown",
+                        "topReferrers",
+                        "topCafes"
+                      ],
+                      "properties": {
+                        "totalViews": {
+                          "type": "number"
+                        },
+                        "uniqueVisitors": {
+                          "type": "number"
+                        },
+                        "avgViewsPerDay": {
+                          "type": "number"
+                        },
+                        "periodStart": {
+                          "type": "string"
+                        },
+                        "periodEnd": {
+                          "type": "string"
+                        },
+                        "viewsByDay": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "date",
+                              "views",
+                              "uniqueVisitors"
+                            ],
+                            "properties": {
+                              "date": {
+                                "type": "string"
+                              },
+                              "views": {
+                                "type": "number"
+                              },
+                              "uniqueVisitors": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        },
+                        "deviceBreakdown": {
+                          "type": "object",
+                          "required": [
+                            "mobile",
+                            "desktop",
+                            "tablet"
+                          ],
+                          "properties": {
+                            "mobile": {
+                              "type": "number"
+                            },
+                            "desktop": {
+                              "type": "number"
+                            },
+                            "tablet": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "topReferrers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "referrer",
+                              "count"
+                            ],
+                            "properties": {
+                              "referrer": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        },
+                        "topCafes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "cafeId",
+                              "cafeName",
+                              "cafeSlug",
+                              "views",
+                              "uniqueVisitors"
+                            ],
+                            "properties": {
+                              "cafeId": {
+                                "type": "string"
+                              },
+                              "cafeName": {
+                                "type": "string"
+                              },
+                              "cafeSlug": {
+                                "type": "string"
+                              },
+                              "views": {
+                                "type": "number"
+                              },
+                              "uniqueVisitors": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/manage/badges": {
       "get": {
         "operationId": "getV1ManageBadges",
@@ -31054,6 +31655,1281 @@
         }
       }
     },
+    "/v1/manage/logs": {
+      "get": {
+        "operationId": "getV1ManageLogs",
+        "tags": [
+          "manage"
+        ],
+        "summary": "Read the system audit log with keyset pagination",
+        "x-auth-requirement": "role:admin",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "newest",
+              "description": "Sort order from the endpoint's closed set: newest, oldest.",
+              "type": "string",
+              "enum": [
+                "newest",
+                "oldest"
+              ]
+            },
+            "description": "Sort order from the endpoint's closed set: newest, oldest."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Page size, 1-100. Defaults to 50.",
+              "anyOf": [
+                {
+                  "format": "numeric",
+                  "default": 0,
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "maximum": 100,
+                  "description": "Page size, 1-100. Defaults to 50.",
+                  "type": "number"
+                }
+              ]
+            },
+            "description": "Page size, 1-100. Defaults to 50."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Opaque keyset cursor from the previous page's next_cursor.",
+              "type": "string"
+            },
+            "description": "Opaque keyset cursor from the previous page's next_cursor."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "logs",
+                    "total",
+                    "page"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "user_id",
+                          "userId",
+                          "action",
+                          "entity_type",
+                          "entityType",
+                          "entity_id",
+                          "entityId",
+                          "before_value",
+                          "beforeValue",
+                          "after_value",
+                          "afterValue",
+                          "user_agent",
+                          "userAgent",
+                          "metadata",
+                          "created_at",
+                          "createdAt",
+                          "user"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "user_id": {
+                            "type": "string"
+                          },
+                          "userId": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "entity_type": {
+                            "type": "string"
+                          },
+                          "entityType": {
+                            "type": "string"
+                          },
+                          "entity_id": {
+                            "type": "string"
+                          },
+                          "entityId": {
+                            "type": "string"
+                          },
+                          "before_value": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "patternProperties": {
+                                  "^(.*)$": {}
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "beforeValue": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "patternProperties": {
+                                  "^(.*)$": {}
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "after_value": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "patternProperties": {
+                                  "^(.*)$": {}
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "afterValue": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "patternProperties": {
+                                  "^(.*)$": {}
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "user_agent": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "userAgent": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "metadata": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "patternProperties": {
+                                  "^(.*)$": {}
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "createdAt": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "user": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "username",
+                                  "display_name",
+                                  "displayName",
+                                  "avatar_url",
+                                  "avatarUrl"
+                                ],
+                                "properties": {
+                                  "username": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "display_name": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "displayName": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "avatar_url": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "avatarUrl": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "logs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "user_id",
+                          "userId",
+                          "action",
+                          "entity_type",
+                          "entityType",
+                          "entity_id",
+                          "entityId",
+                          "before_value",
+                          "beforeValue",
+                          "after_value",
+                          "afterValue",
+                          "user_agent",
+                          "userAgent",
+                          "metadata",
+                          "created_at",
+                          "createdAt",
+                          "user"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "user_id": {
+                            "type": "string"
+                          },
+                          "userId": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "entity_type": {
+                            "type": "string"
+                          },
+                          "entityType": {
+                            "type": "string"
+                          },
+                          "entity_id": {
+                            "type": "string"
+                          },
+                          "entityId": {
+                            "type": "string"
+                          },
+                          "before_value": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "patternProperties": {
+                                  "^(.*)$": {}
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "beforeValue": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "patternProperties": {
+                                  "^(.*)$": {}
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "after_value": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "patternProperties": {
+                                  "^(.*)$": {}
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "afterValue": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "patternProperties": {
+                                  "^(.*)$": {}
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "user_agent": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "userAgent": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "metadata": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "patternProperties": {
+                                  "^(.*)$": {}
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "createdAt": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "user": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "username",
+                                  "display_name",
+                                  "displayName",
+                                  "avatar_url",
+                                  "avatarUrl"
+                                ],
+                                "properties": {
+                                  "username": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "display_name": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "displayName": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "avatar_url": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "avatarUrl": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "page": {
+                      "type": "object",
+                      "required": [
+                        "next_cursor",
+                        "has_more",
+                        "limit"
+                      ],
+                      "properties": {
+                        "next_cursor": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "has_more": {
+                          "type": "boolean"
+                        },
+                        "limit": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/manage/logs/export": {
+      "get": {
+        "operationId": "getV1ManageLogsExport",
+        "tags": [
+          "manage"
+        ],
+        "summary": "Export matching audit log entries as CSV",
+        "x-auth-requirement": "role:admin",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/manage/logs/stats": {
+      "get": {
+        "operationId": "getV1ManageLogsStats",
+        "tags": [
+          "manage"
+        ],
+        "summary": "Audit log statistics for the recent period",
+        "x-auth-requirement": "role:admin",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "maximum": 3650,
+              "anyOf": [
+                {
+                  "format": "numeric",
+                  "default": 0,
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "maximum": 3650,
+                  "type": "number"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "totalLogs",
+                    "total_logs",
+                    "logsByAction",
+                    "logs_by_action",
+                    "logsByEntityType",
+                    "logs_by_entity_type",
+                    "logsByUser",
+                    "logs_by_user",
+                    "dailyTrend",
+                    "daily_trend"
+                  ],
+                  "properties": {
+                    "totalLogs": {
+                      "type": "number"
+                    },
+                    "total_logs": {
+                      "type": "number"
+                    },
+                    "logsByAction": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "action",
+                          "count"
+                        ],
+                        "properties": {
+                          "action": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "logs_by_action": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "action",
+                          "count"
+                        ],
+                        "properties": {
+                          "action": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "logsByEntityType": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "entityType",
+                          "count"
+                        ],
+                        "properties": {
+                          "entityType": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "logs_by_entity_type": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "entity_type",
+                          "count"
+                        ],
+                        "properties": {
+                          "entity_type": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "logsByUser": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "userId",
+                          "username",
+                          "count"
+                        ],
+                        "properties": {
+                          "userId": {
+                            "type": "string"
+                          },
+                          "username": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "count": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "logs_by_user": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "user_id",
+                          "username",
+                          "count"
+                        ],
+                        "properties": {
+                          "user_id": {
+                            "type": "string"
+                          },
+                          "username": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "count": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "dailyTrend": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "date",
+                          "count"
+                        ],
+                        "properties": {
+                          "date": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "daily_trend": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "date",
+                          "count"
+                        ],
+                        "properties": {
+                          "date": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/manage/mall-verifications/{id}/proof": {
       "get": {
         "operationId": "getV1ManageMall_verificationsBy_idProof",
@@ -34511,6 +36387,352 @@
                     },
                     "processed": {
                       "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/manage/system/stats": {
+      "get": {
+        "operationId": "getV1ManageSystemStats",
+        "tags": [
+          "manage"
+        ],
+        "summary": "System, storage and business statistics",
+        "x-auth-requirement": "role:admin",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "system",
+                    "storage",
+                    "business"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "system",
+                        "storage",
+                        "business"
+                      ],
+                      "properties": {
+                        "system": {
+                          "type": "object",
+                          "required": [
+                            "users_count",
+                            "db_size_bytes"
+                          ],
+                          "properties": {
+                            "users_count": {
+                              "type": "number"
+                            },
+                            "db_size_bytes": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "storage": {
+                          "type": "object",
+                          "required": [
+                            "total_bytes",
+                            "buckets",
+                            "storage_limit_bytes",
+                            "storage_left_bytes",
+                            "provider"
+                          ],
+                          "properties": {
+                            "total_bytes": {
+                              "type": "number"
+                            },
+                            "buckets": {
+                              "type": "object",
+                              "required": [
+                                "cafes",
+                                "reviews",
+                                "avatars",
+                                "blogs",
+                                "badges",
+                                "menu_photos",
+                                "events",
+                                "ownership_proofs",
+                                "collections",
+                                "crawls"
+                              ],
+                              "properties": {
+                                "cafes": {
+                                  "type": "number"
+                                },
+                                "reviews": {
+                                  "type": "number"
+                                },
+                                "avatars": {
+                                  "type": "number"
+                                },
+                                "blogs": {
+                                  "type": "number"
+                                },
+                                "badges": {
+                                  "type": "number"
+                                },
+                                "menu_photos": {
+                                  "type": "number"
+                                },
+                                "events": {
+                                  "type": "number"
+                                },
+                                "ownership_proofs": {
+                                  "type": "number"
+                                },
+                                "collections": {
+                                  "type": "number"
+                                },
+                                "crawls": {
+                                  "type": "number"
+                                }
+                              }
+                            },
+                            "storage_limit_bytes": {
+                              "type": "number"
+                            },
+                            "storage_left_bytes": {
+                              "type": "number"
+                            },
+                            "provider": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "business": {
+                          "type": "object",
+                          "required": [
+                            "cafes_total",
+                            "cafes_verified",
+                            "cafes_published",
+                            "reviews_total",
+                            "blog_posts_total",
+                            "pending_claims"
+                          ],
+                          "properties": {
+                            "cafes_total": {
+                              "type": "number"
+                            },
+                            "cafes_verified": {
+                              "type": "number"
+                            },
+                            "cafes_published": {
+                              "type": "number"
+                            },
+                            "reviews_total": {
+                              "type": "number"
+                            },
+                            "blog_posts_total": {
+                              "type": "number"
+                            },
+                            "pending_claims": {
+                              "type": "number"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "system": {
+                      "type": "object",
+                      "required": [
+                        "users_count",
+                        "db_size_bytes"
+                      ],
+                      "properties": {
+                        "users_count": {
+                          "type": "number"
+                        },
+                        "db_size_bytes": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "storage": {
+                      "type": "object",
+                      "required": [
+                        "total_bytes",
+                        "buckets",
+                        "storage_limit_bytes",
+                        "storage_left_bytes",
+                        "provider"
+                      ],
+                      "properties": {
+                        "total_bytes": {
+                          "type": "number"
+                        },
+                        "buckets": {
+                          "type": "object",
+                          "required": [
+                            "cafes",
+                            "reviews",
+                            "avatars",
+                            "blogs",
+                            "badges",
+                            "menu_photos",
+                            "events",
+                            "ownership_proofs",
+                            "collections",
+                            "crawls"
+                          ],
+                          "properties": {
+                            "cafes": {
+                              "type": "number"
+                            },
+                            "reviews": {
+                              "type": "number"
+                            },
+                            "avatars": {
+                              "type": "number"
+                            },
+                            "blogs": {
+                              "type": "number"
+                            },
+                            "badges": {
+                              "type": "number"
+                            },
+                            "menu_photos": {
+                              "type": "number"
+                            },
+                            "events": {
+                              "type": "number"
+                            },
+                            "ownership_proofs": {
+                              "type": "number"
+                            },
+                            "collections": {
+                              "type": "number"
+                            },
+                            "crawls": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "storage_limit_bytes": {
+                          "type": "number"
+                        },
+                        "storage_left_bytes": {
+                          "type": "number"
+                        },
+                        "provider": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "business": {
+                      "type": "object",
+                      "required": [
+                        "cafes_total",
+                        "cafes_verified",
+                        "cafes_published",
+                        "reviews_total",
+                        "blog_posts_total",
+                        "pending_claims"
+                      ],
+                      "properties": {
+                        "cafes_total": {
+                          "type": "number"
+                        },
+                        "cafes_verified": {
+                          "type": "number"
+                        },
+                        "cafes_published": {
+                          "type": "number"
+                        },
+                        "reviews_total": {
+                          "type": "number"
+                        },
+                        "blog_posts_total": {
+                          "type": "number"
+                        },
+                        "pending_claims": {
+                          "type": "number"
+                        }
+                      }
                     }
                   }
                 }
