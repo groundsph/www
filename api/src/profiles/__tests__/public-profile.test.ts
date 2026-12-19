@@ -181,8 +181,8 @@ async function insertReview(input: {
     await withClient(async (client) => {
         await client.query(
             `INSERT INTO reviews
-                (id, cafe_id, user_id, rating, comment, status, images, likes_count, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, 2, $8)`,
+                (id, cafe_id, user_id, rating, comment, status, images, created_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
             [
                 id,
                 input.cafeId,

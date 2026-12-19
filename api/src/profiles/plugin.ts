@@ -1,3 +1,4 @@
+import { t } from "elysia"
 import { ApiError } from "../contract/errors"
 import type { AuthRequirement, Viewer } from "../identity/types"
 import { listQuerySchema, parseListQuery } from "../query"
@@ -38,6 +39,7 @@ interface ProfileRouteContext {
 interface ProfileRouteOptions {
     auth: AuthRequirement
     query?: unknown
+    response?: unknown
     detail?: { tags: string[]; summary: string }
 }
 
@@ -48,6 +50,181 @@ export interface PublicProfileRouteRegistrar {
         options: ProfileRouteOptions,
     ): unknown
 }
+
+const nullableString = t.Union([t.String(), t.Null()])
+const nullableNumber = t.Union([t.Number(), t.Null()])
+const nullableBoolean = t.Union([t.Boolean(), t.Null()])
+const nullableStringArray = t.Union([t.Array(t.String()), t.Null()])
+
+const pageSchema = t.Object({
+    next_cursor: nullableString,
+    has_more: t.Boolean(),
+    limit: t.Number(),
+})
+
+const badgeDefinitionSchema = t.Object({
+    id: t.String(),
+    name: t.String(),
+    description: t.String(),
+    image_url: t.String(),
+    category: t.String(),
+    rarity: t.String(),
+    metadata: t.Any(),
+    created_at: nullableString,
+})
+
+const badgeAssignmentSchema = t.Object({
+    id: t.String(),
+    user_id: t.String(),
+    badge_id: t.String(),
+    awarded_at: nullableString,
+    evidence_url: nullableString,
+    badge: t.Union([badgeDefinitionSchema, t.Null()]),
+})
+
+const publicProfileSchema = t.Object({
+    id: t.String(),
+    username: nullableString,
+    display_name: t.String(),
+    avatar_url: nullableString,
+    bio: nullableString,
+    role: nullableString,
+    is_supporter: nullableBoolean,
+    support_since: nullableString,
+    supporter_expires_at: nullableString,
+    total_contribution: nullableNumber,
+    profile_completed: nullableBoolean,
+    passport: t.Any(),
+    stats: t.Any(),
+    created_at: nullableString,
+    updated_at: nullableString,
+    is_private: t.Boolean(),
+    moderator_regions: nullableStringArray,
+    badges: t.Array(badgeAssignmentSchema),
+})
+
+const userReviewSchema = t.Object({
+    id: t.String(),
+    rating: t.Number(),
+    comment: t.String(),
+    created_at: nullableString,
+    cafe: t.Union([
+        t.Object({
+            name: t.String(),
+            slug: t.String(),
+            thumbnail: nullableString,
+        }),
+        t.Null(),
+    ]),
+    images: nullableStringArray,
+    likes_count: t.Number(),
+    is_liked: t.Boolean(),
+    user_id: t.String(),
+})
+
+const reviewListResponseSchema = t.Object({
+    data: t.Array(userReviewSchema),
+    page: pageSchema,
+})
+
+const collectionSchema = t.Object({
+    id: t.String(),
+    title: t.String(),
+    slug: t.String(),
+    description: nullableString,
+    coverImage: nullableString,
+    itemCount: nullableNumber,
+    isPublic: nullableBoolean,
+    viewsCount: nullableNumber,
+    likesCount: nullableNumber,
+    savesCount: nullableNumber,
+    createdAt: nullableString,
+})
+
+const collectionListResponseSchema = t.Object({
+    data: t.Array(collectionSchema),
+    page: pageSchema,
+})
+
+const crawlSchema = t.Object({
+    id: t.String(),
+    title: t.String(),
+    slug: t.String(),
+    description: nullableString,
+    coverImage: nullableString,
+    itemCount: t.Number(),
+    viewsCount: t.Number(),
+    savesCount: t.Number(),
+    likesCount: t.Number(),
+    createdAt: t.String(),
+    author: t.Object({
+        id: t.String(),
+        username: t.String(),
+        displayName: t.String(),
+        avatarUrl: nullableString,
+    }),
+})
+
+const crawlListResponseSchema = t.Object({
+    data: t.Array(crawlSchema),
+    page: pageSchema,
+})
+
+const visitSchema = t.Object({
+    cafeId: t.String(),
+    cafeName: t.String(),
+    cafeSlug: t.String(),
+    cafeThumbnail: nullableString,
+    visitCount: t.Number(),
+    lastVisit: nullableString,
+})
+
+const visitListResponseSchema = t.Object({
+    data: t.Array(visitSchema),
+    page: pageSchema,
+})
+
+const badgeListResponseSchema = t.Object({
+    data: t.Array(badgeAssignmentSchema),
+    page: pageSchema,
+})
+
+const contributionSchema = t.Object({
+    id: t.String(),
+    user_id: t.String(),
+    cafe_id: t.String(),
+    action_type: t.String(),
+    details: t.Any(),
+    created_at: nullableString,
+    cafe: t.Object({
+        id: t.String(),
+        name: t.String(),
+        slug: t.String(),
+        thumbnail: t.String(),
+    }),
+})
+
+const contributionListResponseSchema = t.Object({
+    data: t.Array(contributionSchema),
+    page: pageSchema,
+})
+
+const followUserSchema = t.Object({
+    id: t.String(),
+    username: t.String(),
+    displayName: t.String(),
+    avatarUrl: nullableString,
+})
+
+const followListResponseSchema = t.Object({
+    data: t.Array(followUserSchema),
+    page: pageSchema,
+})
+
+const followCountsResponseSchema = t.Object({
+    followers: t.Number(),
+    following: t.Number(),
+})
 
 function markViewerDependent(set: { headers: RouteHeaders }) {
     set.headers["cache-control"] = "private, no-store"
@@ -85,6 +262,7 @@ export function registerPublicProfiles(app: PublicProfileRouteRegistrar) {
         },
         {
             auth: "public_session",
+            response: { 200: publicProfileSchema },
             detail: {
                 tags: ["users"],
                 summary: "Public profile of a person",
@@ -104,6 +282,7 @@ export function registerPublicProfiles(app: PublicProfileRouteRegistrar) {
         {
             query: listQuerySchema({ list: reviewsList }),
             auth: "public_session",
+            response: { 200: reviewListResponseSchema },
             detail: {
                 tags: ["users"],
                 summary: "A person's published reviews",
@@ -123,6 +302,7 @@ export function registerPublicProfiles(app: PublicProfileRouteRegistrar) {
         {
             query: listQuerySchema({ list: collectionsList }),
             auth: "public_session",
+            response: { 200: collectionListResponseSchema },
             detail: {
                 tags: ["users"],
                 summary: "A person's collections",
@@ -142,6 +322,7 @@ export function registerPublicProfiles(app: PublicProfileRouteRegistrar) {
         {
             query: listQuerySchema({ list: crawlsList }),
             auth: "public_session",
+            response: { 200: crawlListResponseSchema },
             detail: {
                 tags: ["users"],
                 summary: "A person's crawls",
@@ -161,6 +342,7 @@ export function registerPublicProfiles(app: PublicProfileRouteRegistrar) {
         {
             query: listQuerySchema({ list: visitsList }),
             auth: "public_session",
+            response: { 200: visitListResponseSchema },
             detail: {
                 tags: ["users"],
                 summary: "A person's visits grouped by cafe",
@@ -180,6 +362,7 @@ export function registerPublicProfiles(app: PublicProfileRouteRegistrar) {
         {
             query: listQuerySchema({ list: badgesList }),
             auth: "public_session",
+            response: { 200: badgeListResponseSchema },
             detail: {
                 tags: ["users"],
                 summary: "A person's earned badges",
@@ -199,6 +382,7 @@ export function registerPublicProfiles(app: PublicProfileRouteRegistrar) {
         {
             query: listQuerySchema({ list: contributionsList }),
             auth: "public_session",
+            response: { 200: contributionListResponseSchema },
             detail: {
                 tags: ["users"],
                 summary: "A person's contribution log",
@@ -218,6 +402,7 @@ export function registerPublicProfiles(app: PublicProfileRouteRegistrar) {
         {
             query: listQuerySchema({ list: followList }),
             auth: "public_session",
+            response: { 200: followListResponseSchema },
             detail: {
                 tags: ["users"],
                 summary: "People following a person",
@@ -237,6 +422,7 @@ export function registerPublicProfiles(app: PublicProfileRouteRegistrar) {
         {
             query: listQuerySchema({ list: followList }),
             auth: "public_session",
+            response: { 200: followListResponseSchema },
             detail: {
                 tags: ["users"],
                 summary: "People a person follows",
@@ -254,6 +440,7 @@ export function registerPublicProfiles(app: PublicProfileRouteRegistrar) {
         },
         {
             auth: "public_session",
+            response: { 200: followCountsResponseSchema },
             detail: {
                 tags: ["users"],
                 summary: "A person's follower and following counts",

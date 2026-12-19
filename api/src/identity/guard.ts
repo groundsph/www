@@ -18,7 +18,9 @@ export const DEFAULT_AUTH_REQUIREMENT = "session" as const
 export const AUTH_REQUIREMENT_DETAIL_KEY = "x-auth-requirement"
 
 function describeAuthRequirement(requirement: AuthRequirement): string {
-    if (requirement === "public" || requirement === "session") return requirement
+    if (requirement === "public" || requirement === "session" || requirement === "public_session") {
+        return requirement
+    }
     if (typeof requirement === "object" && requirement !== null) {
         if ("role" in requirement) return `role:${requirement.role}`
         if ("staff" in requirement) {
