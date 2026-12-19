@@ -1,5 +1,6 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test"
-import { user as authUser, profiles } from "@/db/schema"
+import { getTableName } from "drizzle-orm"
+import { user as authUser } from "@/db/schema"
 
 type Row = Record<string, unknown>
 
@@ -58,6 +59,6 @@ describe("searchBlogPosts", () => {
         if ("error" in result) throw new Error(result.error)
         expect(result.posts[0].author).toEqual({ displayName: "Ada" })
         expect(joinedTables.includes(authUser)).toBe(true)
-        expect(joinedTables.some((table) => table === profiles)).toBe(false)
+        expect(joinedTables.map((table) => getTableName(table as never))).not.toContain("profiles")
     })
 })

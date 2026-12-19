@@ -16,12 +16,12 @@ clearing a cookie, and an on-device request decrementing the server allowance. M
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/112
 **Tracker state:** blocked
-**Status:** ready
+**Status:** done
 
-- [ ] [test] The usage endpoint returns the limit, the used count, the remaining count, the window, the
+- [x] [test] The usage endpoint returns the limit, the used count, the remaining count, the window, the
   reset time and the scope
-- [ ] [test] The scope names the server, and an on-device request never decrements the counter
-- [ ] [test] An anonymous caller's allowance is keyed on a device, not on a browser session
-- [ ] [test] Reinstalling does not reset an anonymous allowance
-- [ ] [test] Exhausting the allowance returns a code distinct from rate limiting
-- [ ] [inspect] The report names how the counter is keyed for a signed-in and for an anonymous caller
+- [x] [test] The scope names the server, and an on-device request never decrements the counter
+- [x] [test] An anonymous caller's allowance is keyed on a device, not on a browser session
+- [x] [test] Reinstalling does not reset an anonymous allowance
+- [x] [test] Exhausting the allowance returns a code distinct from rate limiting
+- [x] [inspect] The report names how the counter is keyed for a signed-in and for an anonymous caller
