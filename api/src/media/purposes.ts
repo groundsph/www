@@ -22,6 +22,9 @@ export const OBJECT_PREFIX_BYTES = 64
 
 export const UPLOAD_PURPOSES = {
     cafe_photo: { bucket: STORAGE_BUCKETS.CAFES },
+    badge_stamp: { bucket: STORAGE_BUCKETS.BADGES },
+    cafe_badge_stamp: { bucket: STORAGE_BUCKETS.BADGES },
+    cafe_badge_stamp_photo: { bucket: STORAGE_BUCKETS.BADGES },
     review_photo: { bucket: STORAGE_BUCKETS.REVIEWS },
     avatar: { bucket: STORAGE_BUCKETS.AVATARS },
     menu_scan: { bucket: STORAGE_BUCKETS.MENU_PHOTOS },

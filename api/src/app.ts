@@ -74,7 +74,7 @@ import { registerCommunityEvents } from "./community"
 import { registerCommunityCuration } from "./community/curation"
 import { registerSearchRoutes } from "./search"
 import { registerExploreRoutes, type ExploreOptions } from "./explore"
-import { cafesPlugin } from "./cafes"
+import { cafeOwnerPlugin, cafesPlugin } from "./cafes"
 import { createToolsHandlers } from "./tools"
 import { syncPlugin, type SyncPluginOptions } from "./sync"
 import { widgetsPlugin, type WidgetOptions } from "./widgets"
@@ -412,6 +412,7 @@ export function createApp(options: CreateAppOptions = {}) {
         )
 
     app.use(cafesPlugin())
+    app.use(cafeOwnerPlugin({ storage: options.storage }))
 
     registerExploreRoutes(app, options.explore)
 
