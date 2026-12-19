@@ -1,6 +1,7 @@
 export { manageBadgesPlugin } from "./badges"
 export { manageFeaturedPlugin } from "./featured"
 export { manageUsersPlugin } from "./users"
+export { manageReviewPlugin } from "./review"
 export {
     ACCOUNT_DELETION_RETENTION_POLICY,
     auditValues,

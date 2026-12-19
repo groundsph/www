@@ -1,10 +1,72 @@
 import { and, asc, count, db, desc, eq, inArray } from "@/db"
-import { cafeMenuItems, cafes, menuItemSuggestions } from "@/db/schema/tables"
+import { cafeMenuItems, cafes, menuItemSuggestions, notifications, systemLogs } from "@/db/schema/tables"
 import { ApiError } from "../contract/errors"
+import { normalizeRegions, type Viewer } from "../identity/types"
+import { auditValues } from "../manage/audit-log"
 import { normalizeAllergens } from "./allergens"
 import { recalculatePriceLevel } from "./price-level"
 import { getCafeById, getCafeByIdOrSlug, getCafeBySlug, UUID_RE } from "./repository"
 import { normalizeSizeOptions, type SizeOption } from "./size-options"
+
+const MENU_SUGGESTION_ALLOWED_FIELDS = new Set([
+    "name",
+    "description",
+    "category",
+    "price",
+    "is_food",
+    "isFood",
+    "is_hot",
+    "isHot",
+    "is_cold",
+    "isCold",
+    "is_signature",
+    "isSignature",
+    "calories",
+    "is_vegan",
+    "isVegan",
+    "is_vegetarian",
+    "isVegetarian",
+    "allergens",
+    "size_options",
+    "sizeOptions",
+])
+
+export interface MenuSuggestionReviewOptions {
+    viewer?: Viewer
+    userAgent?: string | null
+}
+
+function scopedRegions(viewer?: Viewer): string[] | null {
+    if (!viewer || viewer.role !== "moderator") return null
+    const regions = normalizeRegions(viewer.moderatorRegions)
+    return regions.length > 0 ? regions : null
+}
+
+function assertModeratorRegion(viewer: Viewer | undefined, cafeRegion: string | null | undefined): void {
+    const regions = scopedRegions(viewer)
+    if (!regions) return
+    if (!cafeRegion || !regions.includes(cafeRegion)) {
+        throw new ApiError("not_found")
+    }
+}
+
+function assertAllowedMenuSuggestionData(data: unknown): void {
+    if (!data || typeof data !== "object" || Array.isArray(data)) return
+    for (const key of Object.keys(data as Record<string, unknown>)) {
+        if (!MENU_SUGGESTION_ALLOWED_FIELDS.has(key)) {
+            throw new ApiError("validation_failed", {
+                details: {
+                    issues: [
+                        {
+                            path: key,
+                            message: `Field "${key}" is not allowed in a menu suggestion.`,
+                        },
+                    ],
+                },
+            })
+        }
+    }
+}
 
 export interface MenuItemSuggestionData {
     name: string
@@ -339,8 +401,27 @@ export interface SuggestionDecisionResult {
 export async function approveMenuItemSuggestion(
     suggestionId: string,
     reviewerId: string,
+    options: MenuSuggestionReviewOptions = {},
 ): Promise<SuggestionDecisionResult> {
     if (!UUID_RE.test(suggestionId)) return { success: false, error: "Suggestion not found" }
+
+    const [pre] = await db
+        .select({
+            cafeRegion: cafes.region,
+            cafeName: cafes.name,
+            status: menuItemSuggestions.status,
+            suggestedData: menuItemSuggestions.suggestedData,
+        })
+        .from(menuItemSuggestions)
+        .leftJoin(cafes, eq(menuItemSuggestions.cafeId, cafes.id))
+        .where(eq(menuItemSuggestions.id, suggestionId))
+        .limit(1)
+    if (pre) {
+        assertModeratorRegion(options.viewer, pre.cafeRegion)
+        if (pre.status === "pending") {
+            assertAllowedMenuSuggestionData(pre.suggestedData)
+        }
+    }
 
     let cafeId: string | null = null
     try {
@@ -403,14 +484,40 @@ export async function approveMenuItemSuggestion(
                     )
             }
 
+            const now = new Date()
             await tx
                 .update(menuItemSuggestions)
                 .set({
                     status: "approved",
                     reviewedBy: reviewerId,
-                    reviewedAt: new Date(),
+                    reviewedAt: now,
                 })
                 .where(eq(menuItemSuggestions.id, suggestionId))
+
+            await tx.insert(systemLogs).values(
+                auditValues({
+                    actorId: reviewerId,
+                    action: "approve",
+                    entityType: "menu_suggestion",
+                    entityId: suggestionId,
+                    beforeValue: { status: "pending", type: suggestion.type },
+                    afterValue: { status: "approved", cafe_id: suggestion.cafeId, type: suggestion.type },
+                    metadata: { suggestion_type: suggestion.type },
+                    userAgent: options.userAgent ?? null,
+                }),
+            )
+            await tx.insert(notifications).values({
+                userId: suggestion.userId,
+                type: "menu_suggestion_approved",
+                title: "Menu suggestion approved",
+                message: `Your menu suggestion for ${pre?.cafeName ?? "the cafe"} was approved.`,
+                data: {
+                    suggestion_id: suggestionId,
+                    cafe_id: suggestion.cafeId,
+                    status: "approved",
+                },
+                read: false,
+            })
 
             return suggestion.cafeId
         })
@@ -427,27 +534,78 @@ export async function rejectMenuItemSuggestion(
     suggestionId: string,
     reviewerId: string,
     adminNotes?: string,
+    options: MenuSuggestionReviewOptions = {},
 ): Promise<SuggestionDecisionResult> {
     if (!UUID_RE.test(suggestionId)) return { success: false, error: "Suggestion not found" }
-    const [updated] = await db
-        .update(menuItemSuggestions)
-        .set({
-            status: "rejected",
-            adminNotes: adminNotes || null,
-            reviewedBy: reviewerId,
-            reviewedAt: new Date(),
+    const [pre] = await db
+        .select({
+            cafeId: menuItemSuggestions.cafeId,
+            userId: menuItemSuggestions.userId,
+            status: menuItemSuggestions.status,
+            cafeRegion: cafes.region,
+            cafeName: cafes.name,
         })
+        .from(menuItemSuggestions)
+        .leftJoin(cafes, eq(menuItemSuggestions.cafeId, cafes.id))
         .where(eq(menuItemSuggestions.id, suggestionId))
-        .returning({ id: menuItemSuggestions.id })
-    if (!updated) return { success: false, error: "Suggestion not found" }
+        .limit(1)
+    if (!pre) return { success: false, error: "Suggestion not found" }
+    assertModeratorRegion(options.viewer, pre.cafeRegion)
+    if (pre.status !== "pending") return { success: false, error: "Already processed" }
+    const now = new Date()
+    await db.transaction(async (tx) => {
+        await tx
+            .update(menuItemSuggestions)
+            .set({
+                status: "rejected",
+                adminNotes: adminNotes || null,
+                reviewedBy: reviewerId,
+                reviewedAt: now,
+            })
+            .where(eq(menuItemSuggestions.id, suggestionId))
+        await tx.insert(systemLogs).values(
+            auditValues({
+                actorId: reviewerId,
+                action: "reject",
+                entityType: "menu_suggestion",
+                entityId: suggestionId,
+                beforeValue: { status: "pending" },
+                afterValue: { status: "rejected", admin_notes: adminNotes || null },
+                metadata: { cafe_id: pre.cafeId },
+                userAgent: options.userAgent ?? null,
+            }),
+        )
+        await tx.insert(notifications).values({
+            userId: pre.userId,
+            type: "menu_suggestion_rejected",
+            title: "Menu suggestion rejected",
+            message: `Your menu suggestion for ${pre.cafeName ?? "the cafe"} was rejected.${adminNotes ? ` Reason: ${adminNotes}` : ""}`,
+            data: {
+                suggestion_id: suggestionId,
+                cafe_id: pre.cafeId,
+                status: "rejected",
+                reason: adminNotes || null,
+            },
+            read: false,
+        })
+    })
     return { success: true, data: { rejected: 1 } }
 }
 
 export async function approveMenuSuggestionBatch(
     batchId: string,
     reviewerId: string,
+    options: MenuSuggestionReviewOptions = {},
 ): Promise<SuggestionDecisionResult> {
     if (!UUID_RE.test(batchId)) return { success: false, error: "Nothing left to approve" }
+
+    const [pre] = await db
+        .select({ cafeRegion: cafes.region, cafeName: cafes.name })
+        .from(menuItemSuggestions)
+        .leftJoin(cafes, eq(menuItemSuggestions.cafeId, cafes.id))
+        .where(eq(menuItemSuggestions.batchId, batchId))
+        .limit(1)
+    if (pre) assertModeratorRegion(options.viewer, pre.cafeRegion)
 
     let outcome: { approved: number; cafeId: string }
     try {
@@ -485,12 +643,13 @@ export async function approveMenuSuggestionBatch(
                 })),
             )
 
+            const now = new Date()
             await tx
                 .update(menuItemSuggestions)
                 .set({
                     status: "approved",
                     reviewedBy: reviewerId,
-                    reviewedAt: new Date(),
+                    reviewedAt: now,
                 })
                 .where(
                     and(
@@ -498,6 +657,34 @@ export async function approveMenuSuggestionBatch(
                         eq(menuItemSuggestions.status, "pending"),
                     ),
                 )
+
+            await tx.insert(systemLogs).values(
+                auditValues({
+                    actorId: reviewerId,
+                    action: "approve",
+                    entityType: "menu_suggestion_batch",
+                    entityId: batchId,
+                    beforeValue: { status: "pending", pending: pending.length },
+                    afterValue: { status: "approved", approved: pending.length, cafe_id: cafeId },
+                    metadata: { cafe_id: cafeId },
+                    userAgent: options.userAgent ?? null,
+                }),
+            )
+            for (const userId of new Set(pending.map((row) => row.userId))) {
+                await tx.insert(notifications).values({
+                    userId,
+                    type: "menu_suggestion_batch_approved",
+                    title: "Menu scan batch approved",
+                    message: `Your menu suggestions for ${pre?.cafeName ?? "the cafe"} were approved.`,
+                    data: {
+                        batch_id: batchId,
+                        cafe_id: cafeId,
+                        approved: pending.length,
+                        status: "approved",
+                    },
+                    read: false,
+                })
+            }
 
             return { approved: pending.length, cafeId }
         })
@@ -520,11 +707,19 @@ export async function rejectMenuSuggestionBatch(
     batchId: string,
     reviewerId: string,
     adminNotes?: string,
+    options: MenuSuggestionReviewOptions = {},
 ): Promise<SuggestionDecisionResult> {
     if (!UUID_RE.test(batchId)) return { success: false, error: "Nothing left to reject" }
     const rows = await db
-        .select({ id: menuItemSuggestions.id })
+        .select({
+            id: menuItemSuggestions.id,
+            cafeId: menuItemSuggestions.cafeId,
+            userId: menuItemSuggestions.userId,
+            cafeRegion: cafes.region,
+            cafeName: cafes.name,
+        })
         .from(menuItemSuggestions)
+        .leftJoin(cafes, eq(menuItemSuggestions.cafeId, cafes.id))
         .where(
             and(
                 eq(menuItemSuggestions.batchId, batchId),
@@ -532,31 +727,70 @@ export async function rejectMenuSuggestionBatch(
             ),
         )
     if (rows.length === 0) return { success: false, error: "Nothing left to reject" }
-    await db
-        .update(menuItemSuggestions)
-        .set({
-            status: "rejected",
-            adminNotes: adminNotes || null,
-            reviewedBy: reviewerId,
-            reviewedAt: new Date(),
-        })
-        .where(
-            inArray(
-                menuItemSuggestions.id,
-                rows.map((row) => row.id),
-            ),
+    assertModeratorRegion(options.viewer, rows[0].cafeRegion)
+    const now = new Date()
+    await db.transaction(async (tx) => {
+        await tx
+            .update(menuItemSuggestions)
+            .set({
+                status: "rejected",
+                adminNotes: adminNotes || null,
+                reviewedBy: reviewerId,
+                reviewedAt: now,
+            })
+            .where(
+                inArray(
+                    menuItemSuggestions.id,
+                    rows.map((row) => row.id),
+                ),
+            )
+        await tx.insert(systemLogs).values(
+            auditValues({
+                actorId: reviewerId,
+                action: "reject",
+                entityType: "menu_suggestion_batch",
+                entityId: batchId,
+                beforeValue: { status: "pending", pending: rows.length },
+                afterValue: {
+                    status: "rejected",
+                    rejected: rows.length,
+                    admin_notes: adminNotes || null,
+                },
+                metadata: { cafe_id: rows[0].cafeId },
+                userAgent: options.userAgent ?? null,
+            }),
         )
+        for (const userId of new Set(rows.map((row) => row.userId))) {
+            await tx.insert(notifications).values({
+                userId,
+                type: "menu_suggestion_batch_rejected",
+                title: "Menu scan batch rejected",
+                message: `Your menu suggestions for ${rows[0].cafeName ?? "the cafe"} were rejected.${adminNotes ? ` Reason: ${adminNotes}` : ""}`,
+                data: {
+                    batch_id: batchId,
+                    cafe_id: rows[0].cafeId,
+                    rejected: rows.length,
+                    status: "rejected",
+                    reason: adminNotes || null,
+                },
+                read: false,
+            })
+        }
+    })
     return { success: true, data: { rejected: rows.length, batchId } }
 }
 
-export async function getPendingMenuItemSuggestions(): Promise<
-    Array<SuggestionView & { cafe_name: string | null }>
-> {
+export async function getPendingMenuItemSuggestions(
+    viewer?: Viewer,
+): Promise<Array<SuggestionView & { cafe_name: string | null }>> {
+    const regions = scopedRegions(viewer)
+    const conditions = [eq(menuItemSuggestions.status, "pending")]
+    if (regions) conditions.push(inArray(cafes.region, regions))
     const rows = await db
         .select({ ...suggestionColumns, cafeName: cafes.name })
         .from(menuItemSuggestions)
         .leftJoin(cafes, eq(menuItemSuggestions.cafeId, cafes.id))
-        .where(eq(menuItemSuggestions.status, "pending"))
+        .where(and(...conditions))
         .orderBy(asc(menuItemSuggestions.createdAt))
     return rows.map((row) => ({
         ...suggestionView(row),

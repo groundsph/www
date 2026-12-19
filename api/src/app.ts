@@ -21,6 +21,7 @@ import {
     manageUsersPlugin,
 } from "./manage"
 import { manageModerationPlugin } from "./manage/moderation"
+import { manageReviewPlugin } from "./manage/review"
 import { menuPlugin, type MenuOptions } from "./menu"
 import { buildOpenApiDocument } from "./openapi"
 import { registerPublicProfiles, type PublicProfileRouteRegistrar } from "./profiles"
@@ -353,6 +354,7 @@ export function createApp(options: CreateAppOptions = {}) {
         .use(manageBadgesPlugin())
         .use(manageFeaturedPlugin())
         .use(manageModerationPlugin())
+        .use(manageReviewPlugin())
         .use(manageEventsPlugin())
         .use(manageBlogPlugin())
         .use(
