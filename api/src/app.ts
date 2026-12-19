@@ -7,6 +7,7 @@ import {
     listErrorCodes,
     type ContractOptions,
 } from "./contract"
+import { discountsPlugin, type DiscountsOptions } from "./discounts"
 import { mediaPlugin, type MediaOptions } from "./media"
 import {
     recordClientError,
@@ -140,6 +141,7 @@ export type CreateAppOptions = ContractOptions &
         identity?: IdentityOptions
         platform?: PlatformConfig
         rateLimit?: RateLimitPluginOptions
+        discounts?: DiscountsOptions
     }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -165,6 +167,7 @@ export function createApp(options: CreateAppOptions = {}) {
             })
         )
         .use(rateLimitPlugin(options.rateLimit))
+        .use(discountsPlugin(options.discounts))
 
     app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
 
