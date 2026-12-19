@@ -15,7 +15,7 @@ cheap read rather than four aggregations.
 widget that needs more than one request. Misses the widget's own rendering.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/101
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Each widget endpoint returns everything its widget shows in one response

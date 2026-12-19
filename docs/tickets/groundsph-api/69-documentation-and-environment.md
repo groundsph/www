@@ -18,7 +18,7 @@ that the example omits, and a stale inventory that contradicts the code. Misses 
 documentation does not claim.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/107
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [inspect] The project README describes the API: what it is, how to run it locally, the

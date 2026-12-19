@@ -15,7 +15,7 @@ someone who merely knows the cafe's identifier. Companions can be tagged afterwa
 judgement.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/77
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] A **Visit** cannot be recorded without a **Visit token** issued by a presence submission

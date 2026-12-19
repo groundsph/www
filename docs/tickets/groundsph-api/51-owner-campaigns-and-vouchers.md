@@ -14,7 +14,7 @@ vouchers), `GLOSSARY.md`.
 redeemed twice. Misses the campaign rules themselves.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/92
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] An owner creates, edits and deletes a campaign on their own cafe and is refused another's

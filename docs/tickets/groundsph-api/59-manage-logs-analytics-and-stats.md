@@ -14,7 +14,7 @@ analytics, flags, system), `GLOSSARY.md`.
 a client. Misses the analytics queries' performance.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/99
-**Tracker state:** non-done
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Only an admin reaches the audit log, its statistics and its export

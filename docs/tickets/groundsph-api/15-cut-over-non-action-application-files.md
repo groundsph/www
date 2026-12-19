@@ -15,7 +15,7 @@ table.
 Misses the routing rules the gate enforces.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/61
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] No file in this batch references the profile table

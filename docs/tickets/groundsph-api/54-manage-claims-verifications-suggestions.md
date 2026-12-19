@@ -15,7 +15,7 @@ Constraints), `docs/adr/0003-menu-writes-are-trusted-by-role.md`, `GLOSSARY.md`.
 fields through an approval, and a batch approved item by item. Misses the notifications a decision sends.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/94
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Approving a suggestion applies only fields from a closed allowlist; a payload containing

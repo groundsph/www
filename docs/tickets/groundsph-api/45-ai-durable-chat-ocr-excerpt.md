@@ -16,7 +16,7 @@ followed by a job rather than a request that carries the image.
 the connection drops and usage metered inside a request that never completed. Misses the model's quality.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/89
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Generation continues and the answer is retrievable after the client disconnects mid-stream

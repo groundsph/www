@@ -14,7 +14,7 @@ reviews, pins one, and reads how their cafe is performing.
 attributed to the wrong cafe. Misses the menu suggestion queue, which belongs to the moderation tickets.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/113
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] An owner adds, edits and removes menu items on their own cafe and is refused another's

@@ -15,7 +15,7 @@ they do not own, a field outside the allowlist, and an image deletion by URL. Mi
 surfaces, which the next ticket owns.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/110
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] An owner edits their own cafe and is refused a cafe they do not own

@@ -14,7 +14,7 @@ restores, and a person chooses which notifications they receive.
 change and a token that should have been pruned. Misses the push service's own delivery.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/103
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Registering the same device with a new token updates the record rather than creating a second

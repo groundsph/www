@@ -15,7 +15,7 @@ verifications — along with their badges, their vouchers and their preferred re
 identifier and a claim status leaking to someone who did not make it. Misses the review queues.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/82
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Every list in this ticket returns only the caller's own records

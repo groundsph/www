@@ -15,7 +15,7 @@ unlimited and reads as a feature rather than a paywall.
 clearing a cookie, and an on-device request decrementing the server allowance. Misses the model's cost.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/112
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] The usage endpoint returns the limit, the used count, the remaining count, the window, the

@@ -15,7 +15,7 @@ provider's tables, and the unused vector extension are all gone.
 still referenced. Misses nothing the suite does not cover, which is why it runs whole.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/73
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done (DEV execution; production deferred)
 
 - [x] [test] No table, trigger, function or extension named in this ticket exists afterwards

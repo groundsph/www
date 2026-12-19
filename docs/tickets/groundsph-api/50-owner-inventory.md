@@ -14,7 +14,7 @@ reads the history, and exports the lot.
 identified by a cafe it does not belong to. Misses the stock-level rules themselves.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/91
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] An owner lists, creates and edits inventory for their own cafe and is refused another's

@@ -14,7 +14,7 @@ through it without rows repeating, and open a cafe's full detail in one request.
 the website and a detail response that needs several round trips. Misses query performance.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/75
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] A visitor lists cafes with the product's existing filters and pages through them with a

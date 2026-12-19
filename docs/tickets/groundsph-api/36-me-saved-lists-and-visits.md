@@ -13,7 +13,7 @@ their own visit history and count.
 person's visits. Misses the visit-recording rules, which the visits ticket owns.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/80
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Toggling a cafe in the wishlist, favourites or visited list twice returns it to its original

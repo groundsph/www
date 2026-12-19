@@ -14,7 +14,7 @@ delete — and browse the whole catalogue with administrative filters.
 caller reaching a queue. Misses the notifications a decision sends.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/111
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] A non-staff caller is refused every endpoint in this ticket

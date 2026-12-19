@@ -14,7 +14,7 @@ see which of their own collections contain it and report the cafe.
 the review-writing rules, which belong to the reviews ticket.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/108
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] A visitor reads a cafe's menu, its reviews, its story, its contributions and its visit

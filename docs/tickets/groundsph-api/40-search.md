@@ -14,7 +14,7 @@ ADR-0002.
 query built by string concatenation. Misses ranking quality.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/84
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Unified search returns results across every entity the product searches, with the

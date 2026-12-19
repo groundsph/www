@@ -14,7 +14,7 @@ contact), `GLOSSARY.md`.
 unbounded contact form. Misses the review queue.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/90
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] A signed-in person submits a cafe with photos and staged menu items, and duplicate detection

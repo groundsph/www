@@ -13,7 +13,7 @@ report other people's, and see recent reviews across the catalogue.
 and a like that double-counts. Misses the badge rules a review triggers.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/109
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] A signed-in person creates a review with photos, and a retry with the same idempotency key
