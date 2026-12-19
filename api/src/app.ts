@@ -9,6 +9,7 @@ import {
 } from "./contract"
 import { inboundRoutes } from "./inbound/kofi"
 import { mediaPlugin, type MediaOptions } from "./media"
+import { manageBadgesPlugin, manageFeaturedPlugin } from "./manage"
 import {
     recordClientError,
     type ClientErrorInput,
@@ -167,6 +168,8 @@ export function createApp(options: CreateAppOptions = {}) {
         )
         .use(rateLimitPlugin(options.rateLimit))
         .use(inboundRoutes)
+        .use(manageBadgesPlugin())
+        .use(manageFeaturedPlugin())
 
     app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
 
