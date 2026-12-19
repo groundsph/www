@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/db"
-import { mallCafeVerifications, cafes, profiles } from "@/db/schema"
+import { mallCafeVerifications, cafes, user as userTable } from "@/db/schema"
 import { eq, and, desc } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import { getUserRole } from "./admin"
@@ -175,15 +175,15 @@ export async function getPendingMallVerifications(): Promise<{
                     mallVerificationStatus: cafes.mallVerificationStatus,
                 },
                 submittedByUser: {
-                    id: profiles.id,
-                    username: profiles.username,
-                    displayName: profiles.displayName,
-                    avatarUrl: profiles.avatarUrl,
+                    id: userTable.id,
+                    username: userTable.username,
+                    displayName: userTable.name,
+                    avatarUrl: userTable.image,
                 },
             })
             .from(mallCafeVerifications)
             .leftJoin(cafes, eq(mallCafeVerifications.cafeId, cafes.id))
-            .leftJoin(profiles, eq(mallCafeVerifications.submittedBy, profiles.id))
+            .leftJoin(userTable, eq(mallCafeVerifications.submittedBy, userTable.id))
             .where(eq(mallCafeVerifications.status, "pending"))
             .orderBy(desc(mallCafeVerifications.createdAt))
 
@@ -479,15 +479,15 @@ export async function getMallVerificationByCafeId(
                     mallVerificationStatus: cafes.mallVerificationStatus,
                 },
                 submittedByUser: {
-                    id: profiles.id,
-                    username: profiles.username,
-                    displayName: profiles.displayName,
-                    avatarUrl: profiles.avatarUrl,
+                    id: userTable.id,
+                    username: userTable.username,
+                    displayName: userTable.name,
+                    avatarUrl: userTable.image,
                 },
             })
             .from(mallCafeVerifications)
             .leftJoin(cafes, eq(mallCafeVerifications.cafeId, cafes.id))
-            .leftJoin(profiles, eq(mallCafeVerifications.submittedBy, profiles.id))
+            .leftJoin(userTable, eq(mallCafeVerifications.submittedBy, userTable.id))
             .where(eq(mallCafeVerifications.cafeId, cafeId))
             .orderBy(desc(mallCafeVerifications.createdAt))
             .limit(1)
