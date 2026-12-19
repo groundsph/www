@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test"
 import { readFileSync } from "fs"
 import { join } from "path"
-import { user, profiles, cafeVisits } from "@/db/schema"
+import { getTableName } from "drizzle-orm"
+import { user, cafeVisits } from "@/db/schema"
 
 type AnyTable = { [key: string]: unknown }
 
@@ -176,9 +177,9 @@ const defaultPassport = () => ({
 })
 
 function assertNoProfileTableTouched() {
-    expect(touchedTables.some((table) => table === profiles)).toBe(false)
-    expect(updateLog.some((entry) => entry.table === profiles)).toBe(false)
-    expect(insertLog.some((entry) => entry.table === profiles)).toBe(false)
+    expect(touchedTables.some((table) => getTableName(table as never) === "profiles")).toBe(false)
+    expect(updateLog.some((entry) => getTableName(entry.table as never) === "profiles")).toBe(false)
+    expect(insertLog.some((entry) => getTableName(entry.table as never) === "profiles")).toBe(false)
 }
 
 beforeEach(() => {

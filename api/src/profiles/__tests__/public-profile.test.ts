@@ -314,6 +314,13 @@ afterEach(async () => {
     const uniqueBadgeIds = [...new Set(badgeDefinitionIds.splice(0))]
     await withClient(async (client) => {
         if (uniqueCafeIds.length > 0) {
+            // Delete reviews first: the production database trigger
+            // update_cafe_rating_stats() upserts a cafe_rating_stats row for
+            // the review's cafe, which fails if the cafe was cascade-deleted
+            // in the same statement.
+            await client.query("DELETE FROM reviews WHERE cafe_id = ANY($1::uuid[])", [
+                uniqueCafeIds,
+            ])
             await client.query("DELETE FROM cafes WHERE id = ANY($1::uuid[])", [uniqueCafeIds])
         }
         if (uniqueUserIds.length > 0) {
