@@ -460,6 +460,21 @@ export function mediaPlugin(options: MediaOptions = {}) {
                 detail: {
                     tags: ["media"],
                     summary: "Direct multipart upload for small files",
+                    "x-request-body": {
+                        contentType: "multipart/form-data",
+                        required: true,
+                        schema: {
+                            type: "object",
+                            required: ["file"],
+                            properties: {
+                                file: { type: "string", format: "binary" },
+                                purpose: { type: "string" },
+                                bucket: { type: "string" },
+                                cafe_id: { type: "string" },
+                                cafeId: { type: "string" },
+                            },
+                        },
+                    },
                 },
             }
         )
