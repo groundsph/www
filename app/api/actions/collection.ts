@@ -170,23 +170,15 @@ export async function toggleLikeCollection(collectionId: string) {
         .limit(1)
 
     if (existingLike.length > 0) {
-        // Unlike
+        // Unlike; the database trigger recomputes collections.likes_count.
         await db.delete(collectionLikes).where(eq(collectionLikes.id, existingLike[0].id))
-        await db
-            .update(collections)
-            .set({ likesCount: sql`${collections.likesCount} - 1` })
-            .where(eq(collections.id, collectionId))
         return { liked: false }
     } else {
-        // Like
+        // Like; the database trigger recomputes collections.likes_count.
         await db.insert(collectionLikes).values({
             collectionId,
             userId: user.id,
         })
-        await db
-            .update(collections)
-            .set({ likesCount: sql`${collections.likesCount} + 1` })
-            .where(eq(collections.id, collectionId))
         return { liked: true }
     }
 }

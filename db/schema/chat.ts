@@ -1,10 +1,10 @@
 import { pgTable, uuid, text, timestamp, jsonb, integer } from "drizzle-orm/pg-core"
-import { profiles } from "./tables"
+import { user } from "./auth"
 
 export const chatConversations = pgTable("chat_conversations", {
     id: uuid("id").primaryKey().defaultRandom(),
     sessionId: text("session_id").notNull(),
-    userId: uuid("user_id").references(() => profiles.id),
+    userId: uuid("user_id").references(() => user.id),
     startedAt: timestamp("started_at", { withTimezone: true }).defaultNow(),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     metadata: jsonb("metadata"),
@@ -28,7 +28,7 @@ export const chatFeedback = pgTable("chat_feedback", {
         .notNull()
         .references(() => chatMessages.id, { onDelete: "cascade" }),
     sessionId: text("session_id").notNull(),
-    userId: uuid("user_id").references(() => profiles.id),
+    userId: uuid("user_id").references(() => user.id),
     rating: integer("rating").notNull(), // 1 = thumbs up, -1 = thumbs down
     comment: text("comment"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),

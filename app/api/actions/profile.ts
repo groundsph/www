@@ -3,7 +3,7 @@
 import { db } from "@/db"
 import { normalizeAllergens } from "@/utils/allergens"
 import { toStoredThumbnail } from "@/utils/extras"
-import { profiles, userBadges, badgeDefinitions, cafes, cafeRatingStats, reviews, reviewInteractions, cafeVisits, collections, monthlyLeaderboardSnapshots, userFollows } from "@/db/schema"
+import { user as userTable, userBadges, badgeDefinitions, cafes, cafeRatingStats, reviews, reviewInteractions, cafeVisits, collections, monthlyLeaderboardSnapshots, userFollows } from "@/db/schema"
 import { eq, and, ne, desc, inArray, arrayContains, count, sql, asc } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import { CafeWithRatings, ProfilePassport, ProfileStats, ProfileWithBadges, Tables } from "@/utils/types/extra"
@@ -57,7 +57,7 @@ export async function getFullProfileData(
     if (!canView) return null
 
     // 1. Get profile with badges
-    const profileResult = await db.select().from(profiles).where(eq(profiles.id, userId)).limit(1)
+    const profileResult = await db.select().from(userTable).where(eq(userTable.id, userId)).limit(1)
     const profile = profileResult[0]
 
     if (!profile) {
@@ -213,8 +213,8 @@ export async function getFullProfileData(
         profile: {
             id: profile.id,
             username: profile.username,
-            display_name: profile.displayName,
-            avatar_url: profile.avatarUrl,
+            display_name: profile.name,
+            avatar_url: profile.image,
             bio: profile.bio,
             role: profile.role,
             is_supporter: profile.isSupporter,
@@ -498,14 +498,14 @@ export async function checkUsernameAvailability(
         return { available: false }
     }
 
-    const conditions = [eq(profiles.username, username.trim().toLowerCase())]
+    const conditions = [eq(userTable.username, username.trim().toLowerCase())]
     if (excludeUserId) {
-        conditions.push(ne(profiles.id, excludeUserId))
+        conditions.push(ne(userTable.id, excludeUserId))
     }
 
     const result = await db
-        .select({ id: profiles.id })
-        .from(profiles)
+        .select({ id: userTable.id })
+        .from(userTable)
         .where(and(...conditions))
         .limit(1)
 
@@ -519,8 +519,8 @@ export async function getProfileWithBadges(userId: string): Promise<ProfileWithB
     // Fetch profile
     const profileResult = await db
         .select()
-        .from(profiles)
-        .where(eq(profiles.id, userId))
+        .from(userTable)
+        .where(eq(userTable.id, userId))
         .limit(1)
 
     const profile = profileResult[0]
@@ -544,8 +544,8 @@ export async function getProfileWithBadges(userId: string): Promise<ProfileWithB
     return {
         id: profile.id,
         username: profile.username,
-        display_name: profile.displayName,
-        avatar_url: profile.avatarUrl,
+        display_name: profile.name,
+        avatar_url: profile.image,
         bio: profile.bio,
         role: profile.role,
         is_supporter: profile.isSupporter,
@@ -624,19 +624,19 @@ export async function updateProfile(
     }
 
     try {
-        const updateData: Partial<typeof profiles.$inferInsert> = {
+        const updateData: Partial<typeof userTable.$inferInsert> = {
             updatedAt: new Date(),
         }
-        if (data.display_name !== undefined) updateData.displayName = data.display_name
+        if (data.display_name !== undefined) updateData.name = data.display_name
         if (data.bio !== undefined) updateData.bio = data.bio
-        if (data.avatar_url !== undefined) updateData.avatarUrl = data.avatar_url
+        if (data.avatar_url !== undefined) updateData.image = data.avatar_url
         if (data.username !== undefined) updateData.username = data.username
         if (data.profile_completed !== undefined) updateData.profileCompleted = data.profile_completed
         if (data.dietary_allergens !== undefined) {
             updateData.dietaryAllergens = normalizeAllergens(data.dietary_allergens)
         }
 
-        await db.update(profiles).set(updateData).where(eq(profiles.id, userId))
+        await db.update(userTable).set(updateData).where(eq(userTable.id, userId))
 
         return { success: true }
     } catch (error) {
@@ -655,9 +655,9 @@ export async function getMyDietaryAllergens(): Promise<string[]> {
 
     try {
         const rows = await db
-            .select({ dietaryAllergens: profiles.dietaryAllergens })
-            .from(profiles)
-            .where(eq(profiles.id, user.id))
+            .select({ dietaryAllergens: userTable.dietaryAllergens })
+            .from(userTable)
+            .where(eq(userTable.id, user.id))
             .limit(1)
         return normalizeAllergens(rows[0]?.dietaryAllergens ?? null)
     } catch (error) {
@@ -677,12 +677,12 @@ export async function updatePrivacySettings(
 
     try {
         await db
-            .update(profiles)
+            .update(userTable)
             .set({
                 isPrivate: isPrivate,
                 updatedAt: new Date(),
             })
-            .where(eq(profiles.id, user.id))
+            .where(eq(userTable.id, user.id))
 
         return { success: true }
     } catch (error) {
@@ -700,9 +700,9 @@ export async function getPrivacySettings(): Promise<{ isPrivate: boolean }> {
 
     try {
         const result = await db
-            .select({ isPrivate: profiles.isPrivate })
-            .from(profiles)
-            .where(eq(profiles.id, user.id))
+            .select({ isPrivate: userTable.isPrivate })
+            .from(userTable)
+            .where(eq(userTable.id, user.id))
             .limit(1)
 
         return { isPrivate: result[0]?.isPrivate ?? false }
@@ -762,8 +762,8 @@ export async function getProfileByUsername(
 ): Promise<ProfileWithBadges | null> {
     const profileResult = await db
         .select()
-        .from(profiles)
-        .where(eq(profiles.username, username))
+        .from(userTable)
+        .where(eq(userTable.username, username))
         .limit(1)
 
     const profile = profileResult[0]
@@ -775,8 +775,8 @@ export async function getProfileByUsername(
         return {
             id: profile.id,
             username: profile.username,
-            display_name: profile.displayName,
-            avatar_url: profile.avatarUrl,
+            display_name: profile.name,
+            avatar_url: profile.image,
             bio: null,
             role: null,
             is_supporter: false,
@@ -810,8 +810,8 @@ export async function getProfileByUsername(
     return {
         id: profile.id,
         username: profile.username,
-        display_name: profile.displayName,
-        avatar_url: profile.avatarUrl,
+        display_name: profile.name,
+        avatar_url: profile.image,
         bio: profile.bio,
         role: profile.role,
         is_supporter: profile.isSupporter,
@@ -923,9 +923,9 @@ export async function toggleWishlist(cafeId: string): Promise<{ added: boolean; 
 
     try {
         const profileResult = await db
-            .select({ passport: profiles.passport })
-            .from(profiles)
-            .where(eq(profiles.id, user.id))
+            .select({ passport: userTable.passport })
+            .from(userTable)
+            .where(eq(userTable.id, user.id))
             .limit(1)
 
         if (!profileResult[0]) return { added: false, error: "Profile not found" }
@@ -946,14 +946,14 @@ export async function toggleWishlist(cafeId: string): Promise<{ added: boolean; 
         }
 
         await db
-            .update(profiles)
+            .update(userTable)
             .set({
                 passport: {
                     ...passport,
                     wishlist_ids: Array.from(wishlistIds),
                 },
             })
-            .where(eq(profiles.id, user.id))
+            .where(eq(userTable.id, user.id))
 
         return { added }
     } catch (error) {
@@ -971,9 +971,9 @@ export async function toggleVisited(cafeId: string): Promise<{ visited: boolean;
 
     try {
         const profileResult = await db
-            .select({ passport: profiles.passport })
-            .from(profiles)
-            .where(eq(profiles.id, user.id))
+            .select({ passport: userTable.passport })
+            .from(userTable)
+            .where(eq(userTable.id, user.id))
             .limit(1)
 
         if (!profileResult[0]) return { visited: false, error: "Profile not found" }
@@ -994,7 +994,7 @@ export async function toggleVisited(cafeId: string): Promise<{ visited: boolean;
             const updatedVisits = visits.filter(v => v.cafe_id !== cafeId)
 
             await db
-                .update(profiles)
+                .update(userTable)
                 .set({
                     passport: {
                         ...passport,
@@ -1002,7 +1002,7 @@ export async function toggleVisited(cafeId: string): Promise<{ visited: boolean;
                         visits: updatedVisits,
                     },
                 })
-                .where(eq(profiles.id, user.id))
+                .where(eq(userTable.id, user.id))
         } else {
             // Add to both visited_ids (for backward compat) and visits (with timestamp)
             visitedIds.add(cafeId)
@@ -1010,7 +1010,7 @@ export async function toggleVisited(cafeId: string): Promise<{ visited: boolean;
             visited = true
 
             await db
-                .update(profiles)
+                .update(userTable)
                 .set({
                     passport: {
                         ...passport,
@@ -1018,7 +1018,7 @@ export async function toggleVisited(cafeId: string): Promise<{ visited: boolean;
                         visits: updatedVisits,
                     },
                 })
-                .where(eq(profiles.id, user.id))
+                .where(eq(userTable.id, user.id))
 
             // Update activity points when adding a visit (not removing)
             const { updateUserActivityStats } = await import("./admin")
@@ -1041,9 +1041,9 @@ export async function toggleFavorite(cafeId: string): Promise<{ favorited: boole
 
     try {
         const profileResult = await db
-            .select({ passport: profiles.passport })
-            .from(profiles)
-            .where(eq(profiles.id, user.id))
+            .select({ passport: userTable.passport })
+            .from(userTable)
+            .where(eq(userTable.id, user.id))
             .limit(1)
 
         if (!profileResult[0]) return { favorited: false, error: "Profile not found" }
@@ -1064,14 +1064,14 @@ export async function toggleFavorite(cafeId: string): Promise<{ favorited: boole
         }
 
         await db
-            .update(profiles)
+            .update(userTable)
             .set({
                 passport: {
                     ...passport,
                     favorite_ids: Array.from(favoriteIds),
                 },
             })
-            .where(eq(profiles.id, user.id))
+            .where(eq(userTable.id, user.id))
 
         return { favorited }
     } catch (error) {
@@ -1151,9 +1151,9 @@ export async function recordVisit(cafeId: string, companionIds?: string[]): Prom
 
             if (limitedIds.length > 0) {
                 const existingProfiles = await db
-                    .select({ id: profiles.id })
-                    .from(profiles)
-                    .where(inArray(profiles.id, limitedIds))
+                    .select({ id: userTable.id })
+                    .from(userTable)
+                    .where(inArray(userTable.id, limitedIds))
 
                 validCompanions = existingProfiles.map(p => p.id)
             }
@@ -1178,9 +1178,9 @@ export async function recordVisit(cafeId: string, companionIds?: string[]): Prom
         // Also update passport for backward compatibility (add to visited_ids if not present)
         if (isFirstVisit) {
             const profileResult = await db
-                .select({ passport: profiles.passport })
-                .from(profiles)
-                .where(eq(profiles.id, user.id))
+                .select({ passport: userTable.passport })
+                .from(userTable)
+                .where(eq(userTable.id, user.id))
                 .limit(1)
 
             const passport = (profileResult[0]?.passport as ProfilePassport) || {
@@ -1193,7 +1193,7 @@ export async function recordVisit(cafeId: string, companionIds?: string[]): Prom
             if (!passport.visited_ids.includes(cafeId)) {
                 const updatedVisits = [...(passport.visits || []), { cafe_id: cafeId, visited_at: new Date().toISOString() }]
                 await db
-                    .update(profiles)
+                    .update(userTable)
                     .set({
                         passport: {
                             ...passport,
@@ -1201,7 +1201,7 @@ export async function recordVisit(cafeId: string, companionIds?: string[]): Prom
                             visits: updatedVisits,
                         },
                     })
-                    .where(eq(profiles.id, user.id))
+                    .where(eq(userTable.id, user.id))
 
                 // Update activity points for first visit
                 const { updateUserActivityStats } = await import("./admin")
@@ -1261,9 +1261,9 @@ export async function recordVisit(cafeId: string, companionIds?: string[]): Prom
                         // Update companion's passport if first visit
                         if (isCompanionFirstVisit) {
                             const companionProfile = await db
-                                .select({ passport: profiles.passport })
-                                .from(profiles)
-                                .where(eq(profiles.id, companionId))
+                                .select({ passport: userTable.passport })
+                                .from(userTable)
+                                .where(eq(userTable.id, companionId))
                                 .limit(1)
 
                             const companionPassport = (companionProfile[0]?.passport as ProfilePassport) || {
@@ -1275,7 +1275,7 @@ export async function recordVisit(cafeId: string, companionIds?: string[]): Prom
 
                             if (!companionPassport.visited_ids.includes(cafeId)) {
                                 await db
-                                    .update(profiles)
+                                    .update(userTable)
                                     .set({
                                         passport: {
                                             ...companionPassport,
@@ -1283,7 +1283,7 @@ export async function recordVisit(cafeId: string, companionIds?: string[]): Prom
                                             visits: [...(companionPassport.visits || []), { cafe_id: cafeId, visited_at: new Date().toISOString() }],
                                         },
                                     })
-                                    .where(eq(profiles.id, companionId))
+                                    .where(eq(userTable.id, companionId))
                             }
                         }
 
@@ -1368,15 +1368,18 @@ export async function getTodayCheckIn(cafeId: string): Promise<{
         if (companionIds.length > 0) {
             const profilesResult = await db
                 .select({
-                    id: profiles.id,
-                    username: profiles.username,
-                    displayName: profiles.displayName,
-                    avatarUrl: profiles.avatarUrl,
+                    id: userTable.id,
+                    username: userTable.username,
+                    displayName: userTable.name,
+                    avatarUrl: userTable.image,
                 })
-                .from(profiles)
-                .where(inArray(profiles.id, companionIds))
+                .from(userTable)
+                .where(inArray(userTable.id, companionIds))
                 
-            companionsData = profilesResult
+            companionsData = profilesResult.map((companion) => ({
+                ...companion,
+                username: companion.username ?? "",
+            }))
         }
 
         return {
@@ -1436,9 +1439,9 @@ export async function updateCheckIn(cafeId: string, companionIds: string[]): Pro
         let validAddedCompanions: string[] = []
         if (addedIds.length > 0) {
             const existingProfiles = await db
-                .select({ id: profiles.id })
-                .from(profiles)
-                .where(inArray(profiles.id, addedIds))
+                .select({ id: userTable.id })
+                .from(userTable)
+                .where(inArray(userTable.id, addedIds))
 
             validAddedCompanions = existingProfiles.map(p => p.id)
         }
@@ -1493,9 +1496,9 @@ export async function updateCheckIn(cafeId: string, companionIds: string[]): Pro
                         // Update companion's passport if first visit
                         if (isCompanionFirstVisit) {
                             const companionProfile = await db
-                                .select({ passport: profiles.passport })
-                                .from(profiles)
-                                .where(eq(profiles.id, companionId))
+                                .select({ passport: userTable.passport })
+                                .from(userTable)
+                                .where(eq(userTable.id, companionId))
                                 .limit(1)
 
                             const companionPassport = (companionProfile[0]?.passport as ProfilePassport) || {
@@ -1507,7 +1510,7 @@ export async function updateCheckIn(cafeId: string, companionIds: string[]): Pro
 
                             if (!companionPassport.visited_ids.includes(cafeId)) {
                                 await db
-                                    .update(profiles)
+                                    .update(userTable)
                                     .set({
                                         passport: {
                                             ...companionPassport,
@@ -1515,7 +1518,7 @@ export async function updateCheckIn(cafeId: string, companionIds: string[]): Pro
                                             visits: [...(companionPassport.visits || []), { cafe_id: cafeId, visited_at: new Date().toISOString() }],
                                         },
                                     })
-                                    .where(eq(profiles.id, companionId))
+                                    .where(eq(userTable.id, companionId))
                             }
                         }
 
@@ -1663,14 +1666,14 @@ export async function getTodayVisitors(cafeId: string): Promise<{
         const result = await db
             .select({
                 userId: cafeVisits.userId,
-                username: profiles.username,
-                displayName: profiles.displayName,
-                avatarUrl: profiles.avatarUrl,
+                username: userTable.username,
+                displayName: userTable.name,
+                avatarUrl: userTable.image,
                 visitedAt: cafeVisits.visitedAt,
-                isPrivate: profiles.isPrivate,
+                isPrivate: userTable.isPrivate,
             })
             .from(cafeVisits)
-            .innerJoin(profiles, eq(cafeVisits.userId, profiles.id))
+            .innerJoin(userTable, eq(cafeVisits.userId, userTable.id))
             .where(
                 and(
                     eq(cafeVisits.cafeId, cafeId),
@@ -1704,7 +1707,7 @@ export async function getTodayVisitors(cafeId: string): Promise<{
         return {
             visitors: filtered.map((r) => ({
                 userId: r.userId,
-                username: r.username,
+                username: r.username ?? "",
                 displayName: r.displayName,
                 avatarUrl: r.avatarUrl,
                 visitedAt: r.visitedAt?.toISOString() ?? new Date().toISOString(),
@@ -1877,9 +1880,9 @@ async function computeUserLeaderboardLive(
     const results = await db
         .select({
             userId: userVisits.userId,
-            username: profiles.username,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
+            username: userTable.username,
+            displayName: userTable.name,
+            avatarUrl: userTable.image,
             cafesVisited: userVisits.cafesVisited,
             visitDays: userVisits.visitDays,
             regionDiversity: userVisits.regionDiversity,
@@ -1889,7 +1892,7 @@ async function computeUserLeaderboardLive(
             verifiedCount: sql<number>`coalesce(${userReviews.verifiedCount}, 0)`,
         })
         .from(userVisits)
-        .innerJoin(profiles, eq(userVisits.userId, profiles.id))
+        .innerJoin(userTable, eq(userVisits.userId, userTable.id))
         .leftJoin(userReviews, eq(userReviews.userId, userVisits.userId))
 
     const scoredResults = results.map((r) => {
@@ -1911,7 +1914,7 @@ async function computeUserLeaderboardLive(
 
         return {
             userId: r.userId,
-            username: r.username,
+            username: r.username ?? "",
             displayName: r.displayName,
             avatarUrl: r.avatarUrl,
             visitCount: visitDays,
@@ -1924,7 +1927,7 @@ async function computeUserLeaderboardLive(
 
     scoredResults.sort((a, b) => {
         if (b.score !== a.score) return b.score - a.score
-        return a.username.localeCompare(b.username)
+        return (a.username ?? "").localeCompare(b.username ?? "")
     })
 
     // rank on the sorted key: this used to rank on visitCount while sorting on
@@ -1984,15 +1987,15 @@ export async function getMonthlyLeaderboard(
                 .select({
                     rank: monthlyLeaderboardSnapshots.rank,
                     userId: monthlyLeaderboardSnapshots.userId,
-                    username: profiles.username,
-                    displayName: profiles.displayName,
-                    avatarUrl: profiles.avatarUrl,
+                    username: userTable.username,
+                    displayName: userTable.name,
+                    avatarUrl: userTable.image,
                     visitCount: monthlyLeaderboardSnapshots.visitCount,
                     cafesVisited: monthlyLeaderboardSnapshots.cafesVisited,
                     score: monthlyLeaderboardSnapshots.score,
                 })
                 .from(monthlyLeaderboardSnapshots)
-                .innerJoin(profiles, eq(monthlyLeaderboardSnapshots.userId, profiles.id))
+                .innerJoin(userTable, eq(monthlyLeaderboardSnapshots.userId, userTable.id))
                 .where(
                     and(
                         eq(monthlyLeaderboardSnapshots.type, "user"),
@@ -2011,7 +2014,7 @@ export async function getMonthlyLeaderboard(
                 const leaderboard = snapshotResults.map((r) => ({
                     rank: r.rank,
                     userId: r.userId!,
-                    username: r.username,
+                    username: r.username ?? "",
                     displayName: r.displayName,
                     avatarUrl: r.avatarUrl,
                     visitCount: r.visitCount || 0,
@@ -2117,9 +2120,9 @@ export async function canViewProfile(
     try {
         // Get profile privacy status
         const profile = await db
-            .select({ isPrivate: profiles.isPrivate })
-            .from(profiles)
-            .where(eq(profiles.id, profileUserId))
+            .select({ isPrivate: userTable.isPrivate })
+            .from(userTable)
+            .where(eq(userTable.id, profileUserId))
             .limit(1)
 
         if (!profile.length) {
@@ -2128,12 +2131,12 @@ export async function canViewProfile(
 
         const isPrivate = profile[0].isPrivate ?? false
 
-        // Public profiles are viewable by everyone
+        // Public profile is viewable by everyone
         if (!isPrivate) {
             return { canView: true, isPrivate: false }
         }
 
-        // Private profiles: check if viewer is the owner or a follower
+        // Private profile: check if viewer is the owner or a follower
         if (!viewerId) {
             return { canView: false, isPrivate: true }
         }

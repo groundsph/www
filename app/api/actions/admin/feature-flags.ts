@@ -1,9 +1,9 @@
 'use server'
 
 import { db } from "@/db"
-import { featureFlags, profiles } from "@/db/schema"
+import { featureFlags } from "@/db/schema"
 import { eq } from "drizzle-orm"
-import { getCurrentUser } from "@/lib/auth"
+import { getCurrentActor, isAdminRole, isStaffRole } from "./role-gate"
 import { revalidatePath } from "next/cache"
 
 const CHAT_FLAG_KEY = "chat_enabled"
@@ -19,19 +19,13 @@ export interface FeatureFlagResult {
  * Falls back to environment variable if no DB setting exists
  */
 export async function getChatEnabledFlag(): Promise<FeatureFlagResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) {
+    const actor = await getCurrentActor()
+    if (!actor) {
         return { success: false, error: "Not authenticated" }
     }
 
     // Check if user is admin or moderator
-    const result = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (result[0]?.role !== "admin" && result[0]?.role !== "moderator") {
+    if (!isStaffRole(actor.role)) {
         return { success: false, error: "Unauthorized" }
     }
 
@@ -59,18 +53,12 @@ export async function getChatEnabledFlag(): Promise<FeatureFlagResult> {
 export async function setChatEnabled(
     enabled: boolean
 ): Promise<FeatureFlagResult> {
-    const currentUser = await getCurrentUser()
-    if (!currentUser) {
+    const actor = await getCurrentActor()
+    if (!actor) {
         return { success: false, error: "Not authenticated" }
     }
 
-    const result = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
-        .limit(1)
-
-    if (result[0]?.role !== "admin") {
+    if (!isAdminRole(actor.role)) {
         return { success: false, error: "Only admins can change feature flags" }
     }
 

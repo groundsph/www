@@ -14,7 +14,7 @@ service is degraded, report a crash, resolve a shared link, and open the app fro
 file that a device rejects. Misses the client's own behaviour.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/72
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] A client below the minimum supported version receives a distinct status naming the upgrade

@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/db"
-import { collections, profiles } from "@/db/schema"
+import { collections, user } from "@/db/schema"
 import { eq, desc, or, sql, inArray, ilike, and, gt } from "drizzle-orm"
 import { getPublicCafeCrawls } from "@/app/api/actions/cafe-crawls"
 import { getPublishedBlogPosts } from "@/app/api/actions/blog"
@@ -103,15 +103,15 @@ export async function getPublicCollections(
     const userIds = [...new Set(results.map(c => c.userId))]
     const authors = await db
         .select({
-            id: profiles.id,
-            username: profiles.username,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
+            id: user.id,
+            username: user.username,
+            displayName: user.name,
+            avatarUrl: user.image,
         })
-        .from(profiles)
-        .where(inArray(profiles.id, userIds))
+        .from(user)
+        .where(inArray(user.id, userIds))
 
-    const authorMap = new Map(authors.map(a => [a.id, a]))
+    const authorMap = new Map(authors.map(a => [a.id, { ...a, username: a.username ?? "" }]))
 
     return {
         collections: results.map(c => ({
@@ -167,25 +167,25 @@ export async function searchUsers(
 
     const results = await db
         .select({
-            id: profiles.id,
-            username: profiles.username,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
-            bio: profiles.bio,
-            isSupporter: profiles.isSupporter,
+            id: user.id,
+            username: user.username,
+            displayName: user.name,
+            avatarUrl: user.image,
+            bio: user.bio,
+            isSupporter: user.isSupporter,
         })
-        .from(profiles)
+        .from(user)
         .where(
             or(
-                sql`lower(${profiles.username}) LIKE ${searchPattern}`,
-                sql`lower(${profiles.displayName}) LIKE ${searchPattern}`
+                sql`lower(${user.username}) LIKE ${searchPattern}`,
+                sql`lower(${user.name}) LIKE ${searchPattern}`
             )
         )
         .limit(limit)
 
     return results.map(u => ({
         id: u.id,
-        username: u.username,
+        username: u.username ?? "",
         displayName: u.displayName,
         avatarUrl: u.avatarUrl,
         bio: u.bio,
@@ -200,21 +200,21 @@ export async function getFeaturedUsers(limit: number = 8): Promise<UserSearchRes
     // Get users with highest contribution or supporters
     const results = await db
         .select({
-            id: profiles.id,
-            username: profiles.username,
-            displayName: profiles.displayName,
-            avatarUrl: profiles.avatarUrl,
-            bio: profiles.bio,
-            isSupporter: profiles.isSupporter,
+            id: user.id,
+            username: user.username,
+            displayName: user.name,
+            avatarUrl: user.image,
+            bio: user.bio,
+            isSupporter: user.isSupporter,
         })
-        .from(profiles)
-        .where(eq(profiles.profileCompleted, true))
-        .orderBy(desc(profiles.totalContribution))
+        .from(user)
+        .where(eq(user.profileCompleted, true))
+        .orderBy(desc(user.totalContribution))
         .limit(limit)
 
     return results.map(u => ({
         id: u.id,
-        username: u.username,
+        username: u.username ?? "",
         displayName: u.displayName,
         avatarUrl: u.avatarUrl,
         bio: u.bio,

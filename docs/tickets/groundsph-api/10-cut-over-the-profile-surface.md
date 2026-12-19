@@ -14,12 +14,12 @@ passport mutations that write other users' records when a visit tags companions.
 table. Misses the privacy rules, which the guard ticket owns.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/56
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] No profile action references the profile table
-- [ ] [test] Wishlist, visited, favourites and companion-visit mutations write the same passport
+- [x] [test] No profile action references the profile table
+- [x] [test] Wishlist, visited, favourites and companion-visit mutations write the same passport
   documents as before, including the writes that target another user's record
-- [ ] [test] Profile update, privacy toggle and username change behave as before
-- [ ] [inspect] The report names each passport write site and confirms it now targets the authentication
+- [x] [test] Profile update, privacy toggle and username change behave as before
+- [x] [inspect] The report names each passport write site and confirms it now targets the authentication
   table

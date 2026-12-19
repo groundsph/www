@@ -15,7 +15,7 @@ whether its build is still supported.
 client that cannot tell it is out of date. Misses the deprecation policy's calendar.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/66
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Every route is served under the version prefix

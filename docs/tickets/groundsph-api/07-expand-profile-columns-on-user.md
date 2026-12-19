@@ -15,7 +15,7 @@ website keeps working because the old table is still written and still populated
 columns are empty. Misses anything about the website's own reads, which the cut-over tickets move.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/51
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Every existing account's profile columns on the authentication table match its profile row

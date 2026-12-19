@@ -16,6 +16,7 @@
 import { mock } from "bun:test"
 import * as realDrizzle from "drizzle-orm"
 import { cafeMenuItems, cafes, menuItemSuggestions } from "@/db/schema/tables"
+import { calculatePriceLevel } from "@/utils/price-level"
 
 export interface FakeSuggestionRow {
     id: string
@@ -355,10 +356,22 @@ function makeDb(store: FakeStore, control: Control) {
         },
     })
 
+    const execute = async () => {
+        for (const cafe of store.cafes) {
+            const prices = store.menuItems
+                .filter((item) => item.cafeId === cafe.id && item.isAvailable)
+                .map((item) => item.price)
+            const next = calculatePriceLevel(prices)
+            if (next) cafe.priceLevel = next
+        }
+        return undefined
+    }
+
     return {
         select,
         insert,
         update,
+        execute,
         async transaction<Result>(callback: (tx: unknown) => Promise<Result>): Promise<Result> {
             const draft = cloneStore(store)
             const result = await callback(makeDb(draft, control))

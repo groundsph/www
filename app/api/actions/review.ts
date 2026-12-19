@@ -206,31 +206,19 @@ export async function toggleReviewLike(reviewId: string) {
         .limit(1)
 
     if (existing[0]) {
-        // Unlike: delete interaction and decrement count
+        // Unlike: delete the interaction; the database trigger recomputes
+        // reviews.likes_count from review_interactions.
         await db.delete(reviewInteractions).where(eq(reviewInteractions.id, existing[0].id))
-
-        await db
-            .update(reviews)
-            .set({
-                likesCount: sql`GREATEST(0, COALESCE(${reviews.likesCount}, 0) - 1)`,
-            })
-            .where(eq(reviews.id, reviewId))
 
         return { liked: false }
     } else {
-        // Like: insert interaction and increment count
+        // Like: insert the interaction; the database trigger recomputes
+        // reviews.likes_count from review_interactions.
         await db.insert(reviewInteractions).values({
             reviewId,
             userId: user.id,
             interactionType: "like",
         })
-
-        await db
-            .update(reviews)
-            .set({
-                likesCount: sql`COALESCE(${reviews.likesCount}, 0) + 1`,
-            })
-            .where(eq(reviews.id, reviewId))
 
         return { liked: true }
     }

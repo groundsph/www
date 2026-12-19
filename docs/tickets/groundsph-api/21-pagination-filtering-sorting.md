@@ -15,7 +15,7 @@ in one round trip.
 screen. Misses query performance.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/65
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Paging through a list while rows are inserted returns every row exactly once

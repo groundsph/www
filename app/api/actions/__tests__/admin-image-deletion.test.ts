@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test"
-import { cafes, profiles } from "@/db/schema"
+import { cafes, profiles, user } from "@/db/schema"
 import { STORAGE_BUCKETS } from "@/utils/storage/types"
 
 type Row = Record<string, unknown>
@@ -37,7 +37,7 @@ const storage = {
 
 const makeSelectChain = (table: unknown) => {
     const rows = () => {
-        if (table === profiles) return Promise.resolve([mockProfile])
+        if (table === profiles || table === user) return Promise.resolve([mockProfile])
         if (table === cafes) return Promise.resolve(mockCafe ? [mockCafe] : [])
         return Promise.resolve([])
     }
