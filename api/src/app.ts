@@ -20,6 +20,7 @@ import {
     manageFeaturedPlugin,
     manageUsersPlugin,
 } from "./manage"
+import { menuPlugin, type MenuOptions } from "./menu"
 import { buildOpenApiDocument } from "./openapi"
 import {
     ownerVerificationPlugin,
@@ -267,12 +268,14 @@ const openApiDocumentSchema = t.Any()
 
 export type CreateAppOptions = ContractOptions &
     MediaOptions &
+    MenuOptions &
     PlatformOptions & {
         databaseUrl?: string
         identity?: IdentityOptions
         account?: AccountOptions
         platform?: PlatformConfig
         rateLimit?: RateLimitPluginOptions
+        menu?: MenuOptions
         discounts?: DiscountsOptions
         explore?: ExploreOptions
         sync?: SyncPluginOptions
@@ -331,6 +334,13 @@ export function createApp(options: CreateAppOptions = {}) {
         .use(blogPlugin())
         .use(manageBadgesPlugin())
         .use(manageFeaturedPlugin())
+        .use(
+            menuPlugin({
+                ...options.menu,
+                storage: options.menu?.storage ?? options.storage,
+                extractMenuItems: options.menu?.extractMenuItems ?? options.extractMenuItems,
+            }),
+        )
 
     registerExploreRoutes(app, options.explore)
 
