@@ -15,8 +15,17 @@ import {
 import { writeAudit } from "../manage/system/audit"
 import { getMediaUpload, type MediaUploadRow } from "../media/repository"
 import { getDefaultMediaStorage, type MediaObjectStorage } from "../media/storage"
+import { normalizeAllergens } from "../menu/allergens"
+import { recalculatePriceLevel } from "../menu/price-level"
+import { normalizeSizeOptions } from "../menu/size-options"
 import { failValidation } from "../query"
 import { queryRows } from "./database"
+import {
+    ANALYTICS_EXPORT_PERIODS,
+    buildCafeAnalyticsCsv,
+    getCafeAnalyticsForCafe,
+    type AnalyticsExportPeriod,
+} from "./owner-analytics"
 
 const UUID_RE =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -181,6 +190,148 @@ const deleteBadgeStampResponseSchema = t.Object({
     success: t.Boolean(),
     deleted: t.Boolean(),
     badge_stamp_url: t.Null(),
+})
+
+const sizeOptionSchema = t.Object({
+    label: t.String(),
+    price: t.Number(),
+})
+const nullableSizeOptions = t.Union([t.Array(sizeOptionSchema), t.Null()])
+
+const menuItemSchema = t.Object({
+    id: t.String(),
+    cafe_id: t.String(),
+    name: t.String(),
+    description: nullableString,
+    category: t.String(),
+    price: t.Number(),
+    image_url: nullableString,
+    is_available: t.Boolean(),
+    is_signature: t.Boolean(),
+    is_showcased: t.Boolean(),
+    is_food: t.Boolean(),
+    is_hot: t.Boolean(),
+    is_cold: t.Boolean(),
+    calories: nullableNumber,
+    is_vegan: t.Boolean(),
+    is_vegetarian: t.Boolean(),
+    allergens: nullableStringArray,
+    size_options: nullableSizeOptions,
+    last_updated_by: nullableString,
+    community_submitted: t.Boolean(),
+    sort_order: t.Number(),
+    created_at: nullableString,
+    updated_at: nullableString,
+})
+
+const menuItemResponseSchema = t.Object({
+    success: t.Boolean(),
+    item: menuItemSchema,
+})
+
+const deleteMenuItemResponseSchema = t.Object({
+    success: t.Boolean(),
+    deleted: t.Boolean(),
+    id: t.String(),
+})
+
+const reviewAuthorSchema = t.Object({
+    id: t.String(),
+    username: t.String(),
+    display_name: t.String(),
+    avatar_url: nullableString,
+})
+
+const ownerResponseSchema = t.Object({
+    id: t.String(),
+    review_id: t.String(),
+    owner_id: t.String(),
+    response: t.String(),
+    is_edited: t.Boolean(),
+    created_at: nullableString,
+    updated_at: nullableString,
+})
+
+const managedReviewSchema = t.Object({
+    id: t.String(),
+    rating: t.Number(),
+    comment: t.String(),
+    created_at: nullableString,
+    is_pinned_by_owner: t.Boolean(),
+    pinned_at: nullableString,
+    author: reviewAuthorSchema,
+    owner_response: t.Union([ownerResponseSchema, t.Null()]),
+})
+
+const managedReviewsResponseSchema = t.Object({
+    reviews: t.Array(managedReviewSchema),
+    data: t.Array(managedReviewSchema),
+    total: t.Number(),
+})
+
+const reviewResponseMutationSchema = t.Object({
+    success: t.Boolean(),
+    review_id: t.String(),
+    response: ownerResponseSchema,
+})
+
+const reviewResponseDeleteSchema = t.Object({
+    success: t.Boolean(),
+    review_id: t.String(),
+    deleted: t.Boolean(),
+})
+
+const reviewPinResponseSchema = t.Object({
+    success: t.Boolean(),
+    review_id: t.String(),
+    is_pinned_by_owner: t.Boolean(),
+    pinned_at: nullableString,
+})
+
+const viewsByDaySchema = t.Object({
+    date: t.String(),
+    views: t.Number(),
+    uniqueVisitors: t.Number(),
+})
+
+const deviceBreakdownSchema = t.Object({
+    mobile: t.Number(),
+    desktop: t.Number(),
+    tablet: t.Number(),
+})
+
+const topReferrerSchema = t.Object({
+    referrer: t.String(),
+    count: t.Number(),
+})
+
+const cafeAnalyticsFields = {
+    totalViews: t.Number(),
+    uniqueVisitors: t.Number(),
+    periodStart: t.String(),
+    periodEnd: t.String(),
+    viewsByDay: t.Array(viewsByDaySchema),
+    deviceBreakdown: deviceBreakdownSchema,
+    topReferrers: t.Array(topReferrerSchema),
+}
+
+const cafeAnalyticsSchema = t.Object(cafeAnalyticsFields)
+
+const cafeAnalyticsResponseSchema = t.Object({
+    ...cafeAnalyticsFields,
+    data: cafeAnalyticsSchema,
+})
+
+const analyticsQuerySchema = t.Object({
+    days: t.Optional(t.String()),
+})
+
+const menuItemIdParamsSchema = t.Object({
+    id: t.String({ minLength: 1, maxLength: 64 }),
+})
+
+const reviewIdParamsSchema = t.Object({
+    id: t.String({ minLength: 1, maxLength: 64 }),
 })
 
 const slugParamsSchema = t.Object({ slug: t.String({ minLength: 1, maxLength: 200 }) })
@@ -449,6 +600,19 @@ function hasKey(record: Record<string, unknown>, keys: string[]): boolean {
     return keys.some((key) => record[key] !== undefined)
 }
 
+function assertCafeRowAccess(viewer: Viewer, cafe: CafeRow): void {
+    const owners = cafe.owner_ids ?? []
+    if (owners.includes(viewer.id)) return
+    if (
+        isStaffRole(viewer.role) &&
+        viewer.role === "moderator" &&
+        !canAccessRegion(viewer, cafe.region)
+    ) {
+        throw new ApiError("not_found")
+    }
+    assertOwnership(viewer, { kind: "cafe", ownerIds: owners })
+}
+
 async function requireCafeAccess(
     context: unknown,
 ): Promise<{ viewer: Viewer; cafe: CafeRow }> {
@@ -458,16 +622,7 @@ async function requireCafeAccess(
     if (!slug) throw new ApiError("not_found")
     const cafe = await loadCafeBySlug(slug)
     if (!cafe) throw new ApiError("not_found")
-    const owners = cafe.owner_ids ?? []
-    if (owners.includes(viewer.id)) return { viewer, cafe }
-    if (
-        isStaffRole(viewer.role) &&
-        viewer.role === "moderator" &&
-        !canAccessRegion(viewer, cafe.region)
-    ) {
-        throw new ApiError("not_found")
-    }
-    assertOwnership(viewer, { kind: "cafe", ownerIds: owners })
+    assertCafeRowAccess(viewer, cafe)
     return { viewer, cafe }
 }
 
@@ -1300,6 +1455,435 @@ function parseStoryContent(body: unknown): string | null {
     return value
 }
 
+interface MenuItemRow {
+    id: string
+    cafe_id: string
+    name: string
+    description: string | null
+    category: string
+    price: number | string
+    image_url: string | null
+    is_available: boolean | null
+    is_signature: boolean | null
+    is_showcased: boolean | null
+    is_food: boolean | null
+    is_hot: boolean | null
+    is_cold: boolean | null
+    calories: number | null
+    is_vegan: boolean | null
+    is_vegetarian: boolean | null
+    allergens: string[] | null
+    size_options: unknown
+    last_updated_by: string | null
+    community_submitted: boolean | null
+    sort_order: number | null
+    created_at: Date | string | null
+    updated_at: Date | string | null
+}
+
+const MENU_ITEM_COLUMNS = `
+    id, cafe_id, name, description, category, price, image_url,
+    is_available, is_signature, is_showcased, is_food, is_hot, is_cold,
+    calories, is_vegan, is_vegetarian, allergens, size_options,
+    last_updated_by, community_submitted, sort_order, created_at, updated_at
+`
+
+const MENU_ITEM_FIELDS = new Set([
+    "name",
+    "description",
+    "category",
+    "price",
+    "image_url",
+    "is_available",
+    "is_signature",
+    "is_showcased",
+    "is_food",
+    "is_hot",
+    "is_cold",
+    "calories",
+    "is_vegan",
+    "is_vegetarian",
+    "allergens",
+    "size_options",
+])
+
+const MENU_ITEM_ALIASES: Record<string, string> = {
+    imageUrl: "image_url",
+    isAvailable: "is_available",
+    isSignature: "is_signature",
+    isShowcased: "is_showcased",
+    isFood: "is_food",
+    isHot: "is_hot",
+    isCold: "is_cold",
+    isVegan: "is_vegan",
+    isVegetarian: "is_vegetarian",
+    sizeOptions: "size_options",
+}
+
+const MENU_BOOLEAN_FIELDS = new Set([
+    "is_available",
+    "is_signature",
+    "is_showcased",
+    "is_food",
+    "is_hot",
+    "is_cold",
+    "is_vegan",
+    "is_vegetarian",
+])
+
+function validateMenuItemValue(field: string, value: unknown): unknown {
+    if (MENU_BOOLEAN_FIELDS.has(field)) {
+        if (typeof value !== "boolean") {
+            failValidation(field, "Must be a boolean.")
+        }
+        return value
+    }
+    if (field === "name" || field === "category") {
+        if (typeof value !== "string" || value.trim().length === 0) {
+            failValidation(field, "Must be a non-empty string.")
+        }
+        if (value.length > 200) {
+            failValidation(field, "Must be at most 200 characters.")
+        }
+        return value.trim()
+    }
+    if (field === "description") {
+        if (value === null) return null
+        if (typeof value !== "string" || value.length > 5000) {
+            failValidation(field, "Must be a string of at most 5000 characters or null.")
+        }
+        return value
+    }
+    if (field === "price") {
+        const parsed =
+            typeof value === "number"
+                ? value
+                : typeof value === "string" && value.trim() !== ""
+                  ? Number(value)
+                  : Number.NaN
+        if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1_000_000) {
+            failValidation(field, "Must be a non-negative number.")
+        }
+        return parsed
+    }
+    if (field === "image_url") {
+        if (value === null) return null
+        if (typeof value !== "string" || value.length > 2048 || !isHttpUrl(value)) {
+            failValidation(field, "Must be a valid HTTP(S) URL or null.")
+        }
+        return value
+    }
+    if (field === "calories") {
+        if (value === null) return null
+        const parsed =
+            typeof value === "number"
+                ? value
+                : typeof value === "string" && value.trim() !== ""
+                  ? Number(value)
+                  : Number.NaN
+        if (!Number.isFinite(parsed) || parsed < 0 || !Number.isInteger(parsed)) {
+            failValidation(field, "Must be a non-negative integer or null.")
+        }
+        return parsed
+    }
+    if (field === "allergens") {
+        if (value === null) return null
+        if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string")) {
+            failValidation(field, "Must be an array of allergen tokens or null.")
+        }
+        const normalized = normalizeAllergens(value as string[])
+        return normalized.length > 0 ? normalized : null
+    }
+    if (field === "size_options") {
+        if (value === null) return null
+        if (!Array.isArray(value)) {
+            failValidation(field, "Must be an array of size options or null.")
+        }
+        const normalized = normalizeSizeOptions(value)
+        return normalized.length > 0 ? normalized : null
+    }
+    return value
+}
+
+function parseMenuItemInput(
+    body: unknown,
+    mode: "create" | "update",
+): Record<string, unknown> {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+        failValidation("body", "An object of menu item fields is required.")
+    }
+    const fields: Record<string, unknown> = {}
+    for (const [rawKey, rawValue] of Object.entries(body as Record<string, unknown>)) {
+        if (rawValue === undefined) continue
+        const key = MENU_ITEM_ALIASES[rawKey] ?? rawKey
+        if (!MENU_ITEM_FIELDS.has(key)) {
+            failValidation(rawKey, `Cannot set ${rawKey}.`)
+        }
+        fields[key] = validateMenuItemValue(key, rawValue)
+    }
+    if (mode === "create") {
+        for (const required of ["name", "category", "price"]) {
+            if (fields[required] === undefined) {
+                failValidation(required, `A ${required} is required.`)
+            }
+        }
+    } else if (Object.keys(fields).length === 0) {
+        failValidation("body", "At least one menu item field is required.")
+    }
+    return fields
+}
+
+function serializeMenuItem(row: MenuItemRow) {
+    return {
+        id: row.id,
+        cafe_id: row.cafe_id,
+        name: row.name,
+        description: row.description,
+        category: row.category,
+        price: Number(row.price),
+        image_url: row.image_url,
+        is_available: row.is_available ?? true,
+        is_signature: row.is_signature ?? false,
+        is_showcased: row.is_showcased ?? false,
+        is_food: row.is_food ?? false,
+        is_hot: row.is_hot ?? false,
+        is_cold: row.is_cold ?? false,
+        calories: row.calories === null || row.calories === undefined ? null : Number(row.calories),
+        is_vegan: row.is_vegan ?? false,
+        is_vegetarian: row.is_vegetarian ?? false,
+        allergens: row.allergens ?? null,
+        size_options: row.size_options ?? null,
+        last_updated_by: row.last_updated_by ?? null,
+        community_submitted: row.community_submitted ?? false,
+        sort_order: row.sort_order ?? 0,
+        created_at: iso(row.created_at),
+        updated_at: iso(row.updated_at),
+    }
+}
+
+async function loadMenuItemById(id: string): Promise<MenuItemRow | null> {
+    if (!UUID_RE.test(id)) return null
+    const rows = await queryRows<MenuItemRow>(
+        `SELECT ${MENU_ITEM_COLUMNS} FROM cafe_menu_items WHERE id = $1 LIMIT 1`,
+        [id],
+    )
+    return rows[0] ?? null
+}
+
+async function insertMenuItem(
+    cafeId: string,
+    fields: Record<string, unknown>,
+    viewerId: string,
+): Promise<MenuItemRow> {
+    if (fields.is_showcased === true) {
+        await queryRows(
+            `UPDATE cafe_menu_items
+                SET is_showcased = false, updated_at = NOW()
+              WHERE cafe_id = $1 AND is_showcased = true`,
+            [cafeId],
+        )
+    }
+    const sortRows = await queryRows<{ next: number | string }>(
+        `SELECT COALESCE(MAX(sort_order), -1) + 1 AS next
+           FROM cafe_menu_items WHERE cafe_id = $1`,
+        [cafeId],
+    )
+    const sortOrder = Number(sortRows[0]?.next ?? 0)
+    const allergens = (fields.allergens as string[] | null | undefined) ?? null
+    const sizeOptions = (fields.size_options as unknown[] | null | undefined) ?? null
+    const rows = await queryRows<MenuItemRow>(
+        `INSERT INTO cafe_menu_items
+            (cafe_id, name, description, category, price, image_url,
+             is_available, is_signature, is_showcased, is_food, is_hot, is_cold,
+             calories, is_vegan, is_vegetarian, allergens, size_options,
+             last_updated_by, community_submitted, sort_order)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
+                 $16::text[], $17::jsonb, $18, true, $19)
+         RETURNING ${MENU_ITEM_COLUMNS}`,
+        [
+            cafeId,
+            fields.name,
+            fields.description ?? null,
+            fields.category,
+            fields.price,
+            fields.image_url ?? null,
+            fields.is_available ?? true,
+            fields.is_signature ?? false,
+            fields.is_showcased ?? false,
+            fields.is_food ?? false,
+            fields.is_hot ?? false,
+            fields.is_cold ?? false,
+            fields.calories ?? null,
+            fields.is_vegan ?? false,
+            fields.is_vegetarian ?? false,
+            allergens,
+            sizeOptions === null ? null : JSON.stringify(sizeOptions),
+            viewerId,
+            sortOrder,
+        ],
+    )
+    return rows[0]!
+}
+
+async function updateMenuItemRow(
+    item: MenuItemRow,
+    fields: Record<string, unknown>,
+    viewerId: string,
+): Promise<MenuItemRow> {
+    if (fields.is_showcased === true) {
+        await queryRows(
+            `UPDATE cafe_menu_items
+                SET is_showcased = false, updated_at = NOW()
+              WHERE cafe_id = $1 AND id <> $2 AND is_showcased = true`,
+            [item.cafe_id, item.id],
+        )
+    }
+    const sets: string[] = []
+    const params: unknown[] = []
+    for (const [field, value] of Object.entries(fields)) {
+        if (field === "allergens") {
+            params.push(value ?? null)
+            sets.push(`allergens = $${params.length}::text[]`)
+        } else if (field === "size_options") {
+            params.push(value === null || value === undefined ? null : JSON.stringify(value))
+            sets.push(`size_options = $${params.length}::jsonb`)
+        } else {
+            params.push(value ?? null)
+            sets.push(`${field} = $${params.length}`)
+        }
+    }
+    params.push(viewerId)
+    sets.push(`last_updated_by = $${params.length}`)
+    sets.push("community_submitted = true")
+    sets.push("updated_at = NOW()")
+    params.push(item.id)
+    const rows = await queryRows<MenuItemRow>(
+        `UPDATE cafe_menu_items
+            SET ${sets.join(", ")}
+          WHERE id = $${params.length}
+          RETURNING ${MENU_ITEM_COLUMNS}`,
+        params,
+    )
+    return rows[0]!
+}
+
+async function requireMenuItemAccess(
+    context: unknown,
+): Promise<{ viewer: Viewer; item: MenuItemRow; cafe: CafeRow }> {
+    const viewer = requireViewer(context)
+    const params = recordOf((context as { params?: unknown }).params)
+    const id = typeof params.id === "string" ? params.id : ""
+    const item = await loadMenuItemById(id)
+    if (!item) throw new ApiError("not_found")
+    const cafe = await loadCafeById(item.cafe_id)
+    if (!cafe) throw new ApiError("not_found")
+    assertCafeRowAccess(viewer, cafe)
+    return { viewer, item, cafe }
+}
+
+interface OwnerResponseRow {
+    id: string
+    review_id: string
+    owner_id: string
+    response: string
+    is_edited: boolean | null
+    created_at: Date | string | null
+    updated_at: Date | string | null
+}
+
+interface ManagedReviewRow {
+    id: string
+    rating: number
+    comment: string
+    created_at: Date | string | null
+    is_pinned_by_owner: boolean | null
+    pinned_at: Date | string | null
+    author_id: string | null
+    author_username: string | null
+    author_display_name: string | null
+    author_avatar_url: string | null
+}
+
+function serializeOwnerResponse(row: OwnerResponseRow) {
+    return {
+        id: row.id,
+        review_id: row.review_id,
+        owner_id: row.owner_id,
+        response: row.response,
+        is_edited: row.is_edited ?? false,
+        created_at: iso(row.created_at),
+        updated_at: iso(row.updated_at),
+    }
+}
+
+async function loadOwnerResponseRow(reviewId: string): Promise<OwnerResponseRow | null> {
+    const rows = await queryRows<OwnerResponseRow>(
+        `SELECT id, review_id, owner_id, response, is_edited, created_at, updated_at
+           FROM owner_review_responses WHERE review_id = $1 LIMIT 1`,
+        [reviewId],
+    )
+    return rows[0] ?? null
+}
+
+async function requireReviewAccess(
+    context: unknown,
+): Promise<{ viewer: Viewer; reviewId: string; cafe: CafeRow }> {
+    const viewer = requireViewer(context)
+    const params = recordOf((context as { params?: unknown }).params)
+    const id = typeof params.id === "string" ? params.id : ""
+    if (!UUID_RE.test(id)) throw new ApiError("not_found")
+    const rows = await queryRows<{ id: string; cafe_id: string }>(
+        "SELECT id, cafe_id FROM reviews WHERE id = $1 LIMIT 1",
+        [id],
+    )
+    const review = rows[0]
+    if (!review) throw new ApiError("not_found")
+    const cafe = await loadCafeById(review.cafe_id)
+    if (!cafe) throw new ApiError("not_found")
+    assertCafeRowAccess(viewer, cafe)
+    return { viewer, reviewId: review.id, cafe }
+}
+
+function parseAnalyticsDays(query: unknown): number {
+    const raw = recordOf(query).days
+    if (raw === undefined || raw === null || raw === "") return 30
+    if (typeof raw !== "string" || !/^\d+$/.test(raw.trim())) {
+        failValidation("days", "Days must be an integer between 1 and 3650.")
+    }
+    const days = Number(raw.trim())
+    if (!Number.isInteger(days) || days < 1 || days > 3650) {
+        failValidation("days", "Days must be an integer between 1 and 3650.")
+    }
+    return days
+}
+
+function parseExportDays(query: unknown): AnalyticsExportPeriod {
+    const raw = recordOf(query).days
+    if (raw === undefined || raw === null || raw === "") return 30
+    if (typeof raw !== "string" || !/^\d+$/.test(raw.trim())) {
+        failValidation("days", "Period must be 7, 30 or 90 days.")
+    }
+    const days = Number(raw.trim())
+    if (!(ANALYTICS_EXPORT_PERIODS as readonly number[]).includes(days)) {
+        failValidation("days", "Period must be 7, 30 or 90 days.")
+    }
+    return days as AnalyticsExportPeriod
+}
+
+async function loadReviewPinState(reviewId: string): Promise<{
+    is_pinned_by_owner: boolean | null
+    pinned_at: Date | string | null
+} | null> {
+    const rows = await queryRows<{
+        is_pinned_by_owner: boolean | null
+        pinned_at: Date | string | null
+    }>(
+        "SELECT is_pinned_by_owner, pinned_at FROM reviews WHERE id = $1 LIMIT 1",
+        [reviewId],
+    )
+    return rows[0] ?? null
+}
+
 export interface CafeOwnerOptions {
     storage?: MediaObjectStorage
 }
@@ -1781,6 +2365,412 @@ export function cafeOwnerPlugin(options: CafeOwnerOptions = {}) {
                     tags: ["cafes"],
                     summary:
                         "Remove a cafe's badge stamp and its stored object as its owner or staff",
+                },
+            } as any,
+        )
+        .post(
+            "/v1/cafes/:slug/menu/items",
+            async (context: any) => {
+                const { viewer, cafe } = await requireCafeAccess(context)
+                const fields = parseMenuItemInput(context.body, "create")
+                const item = await insertMenuItem(cafe.id, fields, viewer.id)
+                await recalculatePriceLevel(cafe.id)
+                await writeAudit({
+                    userId: viewer.id,
+                    action: "create",
+                    entityType: "menu_item",
+                    entityId: item.id,
+                    before: null,
+                    after: serializeMenuItem(item),
+                    metadata: {
+                        cafe_id: cafe.id,
+                        source: isStaffRole(viewer.role) ? "staff_edit" : "owner_edit",
+                    },
+                })
+                context.set.status = 201
+                return { success: true, item: serializeMenuItem(item) }
+            },
+            {
+                params: slugParamsSchema,
+                body: t.Optional(t.Any()),
+                response: { 201: menuItemResponseSchema },
+                auth: "session",
+                detail: {
+                    tags: ["menu"],
+                    summary:
+                        "Add a menu item to a cafe directly as its owner or staff",
+                },
+            } as any,
+        )
+        .patch(
+            "/v1/menu/items/:id",
+            async (context: any) => {
+                const { viewer, item, cafe } = await requireMenuItemAccess(context)
+                const fields = parseMenuItemInput(context.body, "update")
+                const updated = await updateMenuItemRow(item, fields, viewer.id)
+                await recalculatePriceLevel(cafe.id)
+                await writeAudit({
+                    userId: viewer.id,
+                    action: "update",
+                    entityType: "menu_item",
+                    entityId: item.id,
+                    before: serializeMenuItem(item),
+                    after: serializeMenuItem(updated),
+                    metadata: {
+                        cafe_id: cafe.id,
+                        source: isStaffRole(viewer.role) ? "staff_edit" : "owner_edit",
+                        changed_fields: Object.keys(fields),
+                    },
+                })
+                return { success: true, item: serializeMenuItem(updated) }
+            },
+            {
+                params: menuItemIdParamsSchema,
+                body: t.Optional(t.Any()),
+                response: { 200: menuItemResponseSchema },
+                auth: "session",
+                detail: {
+                    tags: ["menu"],
+                    summary: "Edit a menu item as its cafe's owner or staff",
+                },
+            } as any,
+        )
+        .delete(
+            "/v1/menu/items/:id",
+            async (context: any) => {
+                const { viewer, item, cafe } = await requireMenuItemAccess(context)
+                await queryRows("DELETE FROM cafe_menu_items WHERE id = $1", [item.id])
+                await recalculatePriceLevel(cafe.id)
+                await writeAudit({
+                    userId: viewer.id,
+                    action: "delete",
+                    entityType: "menu_item",
+                    entityId: item.id,
+                    before: serializeMenuItem(item),
+                    after: null,
+                    metadata: { cafe_id: cafe.id },
+                })
+                return { success: true, deleted: true, id: item.id }
+            },
+            {
+                params: menuItemIdParamsSchema,
+                response: { 200: deleteMenuItemResponseSchema },
+                auth: "session",
+                detail: {
+                    tags: ["menu"],
+                    summary: "Remove a menu item as its cafe's owner or staff",
+                },
+            } as any,
+        )
+        .get(
+            "/v1/cafes/:slug/reviews/manage",
+            async (context: any) => {
+                const { cafe } = await requireCafeAccess(context)
+                const rows = await queryRows<ManagedReviewRow>(
+                    `SELECT r.id, r.rating, r.comment, r.created_at,
+                            r.is_pinned_by_owner, r.pinned_at,
+                            u.id AS author_id,
+                            u.username AS author_username,
+                            u.name AS author_display_name,
+                            u.image AS author_avatar_url
+                       FROM reviews r
+                       LEFT JOIN "user" u ON u.id = r.user_id
+                      WHERE r.cafe_id = $1 AND r.status = 'published'
+                      ORDER BY r.is_pinned_by_owner DESC, r.created_at DESC`,
+                    [cafe.id],
+                )
+                const responseRows =
+                    rows.length > 0
+                        ? await queryRows<OwnerResponseRow>(
+                              `SELECT id, review_id, owner_id, response, is_edited,
+                                      created_at, updated_at
+                                 FROM owner_review_responses
+                                WHERE review_id = ANY($1::uuid[])`,
+                              [rows.map((row) => row.id)],
+                          )
+                        : []
+                const responseByReview = new Map(
+                    responseRows.map((row) => [row.review_id, row]),
+                )
+                const reviews = rows.map((row) => {
+                    const response = responseByReview.get(row.id)
+                    return {
+                        id: row.id,
+                        rating: Number(row.rating),
+                        comment: row.comment,
+                        created_at: iso(row.created_at),
+                        is_pinned_by_owner: row.is_pinned_by_owner ?? false,
+                        pinned_at: iso(row.pinned_at),
+                        author: {
+                            id: row.author_id ?? "",
+                            username: row.author_username ?? "",
+                            display_name: row.author_display_name ?? "",
+                            avatar_url: row.author_avatar_url ?? null,
+                        },
+                        owner_response: response
+                            ? serializeOwnerResponse(response)
+                            : null,
+                    }
+                })
+                return { reviews, data: reviews, total: reviews.length }
+            },
+            {
+                params: slugParamsSchema,
+                response: { 200: managedReviewsResponseSchema },
+                auth: "session",
+                detail: {
+                    tags: ["cafes"],
+                    summary:
+                        "Read a cafe's reviews with owner responses and pin state as its owner or staff",
+                },
+            } as any,
+        )
+        .post(
+            "/v1/reviews/:id/response",
+            async (context: any) => {
+                const { viewer, reviewId, cafe } = await requireReviewAccess(context)
+                const body = recordOf(context.body)
+                const raw = body.response ?? body.content
+                if (typeof raw !== "string" || raw.trim().length === 0) {
+                    failValidation("response", "A non-empty response is required.")
+                }
+                if (raw.trim().length > 5000) {
+                    failValidation("response", "Response must be at most 5000 characters.")
+                }
+                const text = raw.trim()
+                const existing = await loadOwnerResponseRow(reviewId)
+                let stored: OwnerResponseRow
+                if (existing) {
+                    const rows = await queryRows<OwnerResponseRow>(
+                        `UPDATE owner_review_responses
+                            SET response = $1, is_edited = true, updated_at = NOW()
+                          WHERE review_id = $2
+                          RETURNING id, review_id, owner_id, response, is_edited,
+                                    created_at, updated_at`,
+                        [text, reviewId],
+                    )
+                    stored = rows[0]!
+                } else {
+                    const rows = await queryRows<OwnerResponseRow>(
+                        `INSERT INTO owner_review_responses (review_id, owner_id, response)
+                         VALUES ($1, $2, $3)
+                         RETURNING id, review_id, owner_id, response, is_edited,
+                                   created_at, updated_at`,
+                        [reviewId, viewer.id, text],
+                    )
+                    stored = rows[0]!
+                }
+                await writeAudit({
+                    userId: viewer.id,
+                    action: existing ? "update" : "create",
+                    entityType: "review",
+                    entityId: reviewId,
+                    before: existing ? serializeOwnerResponse(existing) : null,
+                    after: serializeOwnerResponse(stored),
+                    metadata: { cafe_id: cafe.id, kind: "owner_response" },
+                })
+                return {
+                    success: true,
+                    review_id: reviewId,
+                    response: serializeOwnerResponse(stored),
+                }
+            },
+            {
+                params: reviewIdParamsSchema,
+                body: t.Optional(t.Any()),
+                response: { 200: reviewResponseMutationSchema },
+                auth: "session",
+                detail: {
+                    tags: ["reviews"],
+                    summary: "Respond to a review as the cafe's owner or staff",
+                },
+            } as any,
+        )
+        .delete(
+            "/v1/reviews/:id/response",
+            async (context: any) => {
+                const { viewer, reviewId, cafe } = await requireReviewAccess(context)
+                const existing = await loadOwnerResponseRow(reviewId)
+                const deleted = await queryRows<{ id: string }>(
+                    "DELETE FROM owner_review_responses WHERE review_id = $1 RETURNING id",
+                    [reviewId],
+                )
+                if (deleted.length > 0) {
+                    await writeAudit({
+                        userId: viewer.id,
+                        action: "delete",
+                        entityType: "review",
+                        entityId: reviewId,
+                        before: existing ? serializeOwnerResponse(existing) : null,
+                        after: null,
+                        metadata: { cafe_id: cafe.id, kind: "owner_response" },
+                    })
+                }
+                return {
+                    success: true,
+                    review_id: reviewId,
+                    deleted: deleted.length > 0,
+                }
+            },
+            {
+                params: reviewIdParamsSchema,
+                response: { 200: reviewResponseDeleteSchema },
+                auth: "session",
+                detail: {
+                    tags: ["reviews"],
+                    summary: "Remove a review's owner response",
+                },
+            } as any,
+        )
+        .post(
+            "/v1/reviews/:id/pin",
+            async (context: any) => {
+                const { viewer, reviewId, cafe } = await requireReviewAccess(context)
+                const current = await loadReviewPinState(reviewId)
+                if (!current?.is_pinned_by_owner) {
+                    const countRows = await queryRows<{ count: number | string }>(
+                        `SELECT count(*)::int AS count
+                           FROM reviews
+                          WHERE cafe_id = $1 AND is_pinned_by_owner = true`,
+                        [cafe.id],
+                    )
+                    if (Number(countRows[0]?.count ?? 0) >= 3) {
+                        throw new ApiError("validation_failed", {
+                            message: "Maximum 3 reviews can be pinned",
+                            details: { field: "pin" },
+                        })
+                    }
+                    await queryRows(
+                        `UPDATE reviews
+                            SET is_pinned_by_owner = true, pinned_at = NOW(), updated_at = NOW()
+                          WHERE id = $1`,
+                        [reviewId],
+                    )
+                    await writeAudit({
+                        userId: viewer.id,
+                        action: "update",
+                        entityType: "review",
+                        entityId: reviewId,
+                        before: { is_pinned_by_owner: false },
+                        after: { is_pinned_by_owner: true },
+                        metadata: { cafe_id: cafe.id, kind: "pin" },
+                    })
+                }
+                const updated = await loadReviewPinState(reviewId)
+                return {
+                    success: true,
+                    review_id: reviewId,
+                    is_pinned_by_owner: true,
+                    pinned_at: iso(updated?.pinned_at),
+                }
+            },
+            {
+                params: reviewIdParamsSchema,
+                response: { 200: reviewPinResponseSchema },
+                auth: "session",
+                detail: {
+                    tags: ["reviews"],
+                    summary: "Pin a review on a cafe as its owner or staff",
+                },
+            } as any,
+        )
+        .delete(
+            "/v1/reviews/:id/pin",
+            async (context: any) => {
+                const { viewer, reviewId, cafe } = await requireReviewAccess(context)
+                const current = await loadReviewPinState(reviewId)
+                if (current?.is_pinned_by_owner) {
+                    await queryRows(
+                        `UPDATE reviews
+                            SET is_pinned_by_owner = false, pinned_at = NULL, updated_at = NOW()
+                          WHERE id = $1`,
+                        [reviewId],
+                    )
+                    await writeAudit({
+                        userId: viewer.id,
+                        action: "update",
+                        entityType: "review",
+                        entityId: reviewId,
+                        before: { is_pinned_by_owner: true },
+                        after: { is_pinned_by_owner: false },
+                        metadata: { cafe_id: cafe.id, kind: "unpin" },
+                    })
+                }
+                return {
+                    success: true,
+                    review_id: reviewId,
+                    is_pinned_by_owner: false,
+                    pinned_at: null,
+                }
+            },
+            {
+                params: reviewIdParamsSchema,
+                response: { 200: reviewPinResponseSchema },
+                auth: "session",
+                detail: {
+                    tags: ["reviews"],
+                    summary: "Unpin a review on a cafe as its owner or staff",
+                },
+            } as any,
+        )
+        .get(
+            "/v1/cafes/:slug/analytics",
+            async (context: any) => {
+                const { cafe } = await requireCafeAccess(context)
+                const days = parseAnalyticsDays(context.query)
+                const analytics = await getCafeAnalyticsForCafe(cafe.id, days)
+                return { ...analytics, data: analytics }
+            },
+            {
+                params: slugParamsSchema,
+                query: analyticsQuerySchema,
+                response: { 200: cafeAnalyticsResponseSchema },
+                auth: "session",
+                detail: {
+                    tags: ["cafes"],
+                    summary:
+                        "Read a cafe's page-view analytics as its owner or staff",
+                },
+            } as any,
+        )
+        .get(
+            "/v1/cafes/:slug/analytics/export",
+            async (context: any) => {
+                const { cafe } = await requireCafeAccess(context)
+                const days = parseExportDays(context.query)
+                const analytics = await getCafeAnalyticsForCafe(cafe.id, days)
+                const csv = buildCafeAnalyticsCsv(analytics, days)
+                const filename = `analytics-${cafe.id}-${days}d-${new Date()
+                    .toISOString()
+                    .split("T")[0]}.csv`
+                const headers = new Headers()
+                for (const [key, value] of Object.entries(
+                    context.set.headers ?? {},
+                )) {
+                    if (value !== undefined) headers.set(key, String(value))
+                }
+                headers.set("content-type", "text/csv; charset=utf-8")
+                headers.set(
+                    "content-disposition",
+                    `attachment; filename="${filename}"`,
+                )
+                headers.set("cache-control", "private, no-store")
+                const vary = headers.get("vary")
+                headers.set(
+                    "vary",
+                    vary ? `${vary}, Authorization` : "Authorization",
+                )
+                return new Response(csv, { status: 200, headers })
+            },
+            {
+                params: slugParamsSchema,
+                query: analyticsQuerySchema,
+                response: { 200: t.String() },
+                auth: "session",
+                detail: {
+                    tags: ["cafes"],
+                    summary:
+                        "Export a cafe's daily page-view analytics as CSV",
                 },
             } as any,
         )
