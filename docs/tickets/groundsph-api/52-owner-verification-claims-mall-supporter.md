@@ -16,7 +16,7 @@ by any signed-in account, a supporter claim made with someone else's address, an
 by someone who should not see it. Misses the review queues.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/93
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Submitting a mall verification requires a document and queues the request; it does not set

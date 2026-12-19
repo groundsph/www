@@ -15,7 +15,7 @@ belonging to a different cafe, and a scan that writes straight to a menu for a s
 model's accuracy.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/76
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] A suggestion whose target item belongs to a different cafe is refused

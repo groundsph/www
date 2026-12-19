@@ -14,7 +14,7 @@ analytics, flags, system), `GLOSSARY.md`, ADR-0001.
 that runs twice. Misses the flag's effect on a client.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/100
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Only an admin reaches every endpoint in this ticket

@@ -14,7 +14,7 @@ featured, users), `GLOSSARY.md`.
 badge-earning rules.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/97
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Only an admin reaches every endpoint in this ticket

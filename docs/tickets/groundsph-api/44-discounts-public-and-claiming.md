@@ -13,7 +13,7 @@ a campaign or by entering a code.
 and a retry that claims twice. Misses the owner's redemption path.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/88
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] A visitor lists a cafe's public campaigns and reads one campaign's public fields

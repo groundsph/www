@@ -14,7 +14,7 @@ person submits a community event, which is queued unless they are staff.
 past moderation. Misses the moderation queue.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/86
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] A visitor lists events filtered by month, region, cafe and national scope

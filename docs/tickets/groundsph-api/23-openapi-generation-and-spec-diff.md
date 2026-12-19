@@ -14,7 +14,7 @@ generated client fails the build.
 the runtime, and an accidental breaking change. Misses behaviour the schemas do not describe.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/74
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Every registered route appears in the document with its request, response and error schemas

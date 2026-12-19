@@ -16,7 +16,7 @@ catalogue but survives offline, and a client applying a pack it does not underst
 storage.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/102
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] The catalogue snapshot returns every published cafe and excludes **Test cafes**

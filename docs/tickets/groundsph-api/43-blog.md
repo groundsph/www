@@ -14,7 +14,7 @@ ADR-0002.
 anonymous write. Misses the editorial workflow.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/87
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Only published posts appear in the list, the featured list and the single-post response

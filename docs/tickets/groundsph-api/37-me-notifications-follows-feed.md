@@ -14,7 +14,7 @@ caller-supplied identifier, and a follow that bypasses a private profile. Misses
 delivery path.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/81
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] A person reads only their own notifications; no endpoint accepts a user identifier for them

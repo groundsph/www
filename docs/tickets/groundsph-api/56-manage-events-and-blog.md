@@ -14,7 +14,7 @@ Constraints), `GLOSSARY.md`.
 writer reaching an editorial action they are not allowed. Misses the notifications a decision sends.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/96
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Publishing and cancelling an event are staff actions; an author cannot publish their own

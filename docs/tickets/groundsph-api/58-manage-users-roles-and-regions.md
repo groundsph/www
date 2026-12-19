@@ -15,7 +15,7 @@ four allowed values, and a deletion without confirmation. Misses the account-del
 the iOS ticket owns.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/98
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Only an admin reaches every endpoint in this ticket

@@ -14,7 +14,7 @@ in-app purchase.
 that cannot be tied to an account. Misses the store's own behaviour.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/106
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] An entitlement records its source, its product, its expiry and its revocation

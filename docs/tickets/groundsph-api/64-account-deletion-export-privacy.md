@@ -14,7 +14,7 @@ privacy), `GLOSSARY.md`.
 or a push token alive, and a deletion performed by a stolen session. Misses the hard-delete schedule.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/104
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Deleting an account requires re-authentication

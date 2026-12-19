@@ -14,7 +14,7 @@ people's.
 collection and a like that double-counts. Misses the cafe-membership rules.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/85
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] A visitor pages through public collections and crawls with sort and search

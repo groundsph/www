@@ -15,7 +15,7 @@ ADR-0001, ADR-0002.
 **Test cafe** appearing in a ranking. Misses the geocoding provider's accuracy.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/83
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Nearby and map results exclude **Test cafes** and unpublished cafes

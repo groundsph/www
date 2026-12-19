@@ -15,7 +15,7 @@ a sensitive action before it happens.
 and a confirmation reused for a different action. Misses the actions the confirmation protects.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/79
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] A person reads and edits their own profile, including username, and the username

@@ -14,7 +14,7 @@ cacheable tool endpoints that return compact data rather than markup.
 includes a **Test cafe**. Misses the model's reasoning.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/105
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] Every tool endpoint caps its result count and its response size, and the report states both

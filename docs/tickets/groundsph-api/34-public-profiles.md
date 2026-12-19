@@ -14,7 +14,7 @@ a private profile is indistinguishable from one that does not exist.
 existence, and a caller asserting who they are. Misses the follow rules.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/78
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] A visitor reads a person's profile, reviews, collections, crawls, visits, badges and
