@@ -8,6 +8,7 @@ export function cafesPlugin() {
 }
 
 export { registerCafeRoutes } from "./plugin"
+export { cafeOwnerPlugin, type CafeOwnerOptions } from "./owner-plugin"
 export {
     CAFE_BULK_MAX_IDENTIFIERS,
     CAFE_DETAIL_INCLUDES,
