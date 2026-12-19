@@ -20,6 +20,7 @@ import {
     manageFeaturedPlugin,
     manageUsersPlugin,
 } from "./manage"
+import { manageModerationPlugin } from "./manage/moderation"
 import { menuPlugin, type MenuOptions } from "./menu"
 import { buildOpenApiDocument } from "./openapi"
 import {
@@ -335,6 +336,7 @@ export function createApp(options: CreateAppOptions = {}) {
         .use(blogPlugin())
         .use(manageBadgesPlugin())
         .use(manageFeaturedPlugin())
+        .use(manageModerationPlugin())
         .use(
             menuPlugin({
                 ...options.menu,
