@@ -1,5 +1,5 @@
 import { db } from "@/db"
-import { profiles, badgeDefinitions, userBadges } from "@/db/schema"
+import { user, badgeDefinitions, userBadges } from "@/db/schema"
 import { eq, lt, and, isNotNull } from "drizzle-orm"
 
 export interface CheckSubscriptionsResult {
@@ -28,16 +28,16 @@ export async function checkSubscriptions(): Promise<CheckSubscriptionsResult> {
     // Find supporters whose expiry has passed (null = lifetime, never expires)
     const expiredSupporters = await db
         .select({
-            id: profiles.id,
-            displayName: profiles.displayName,
-            supporterExpiresAt: profiles.supporterExpiresAt,
+            id: user.id,
+            displayName: user.name,
+            supporterExpiresAt: user.supporterExpiresAt,
         })
-        .from(profiles)
+        .from(user)
         .where(
             and(
-                eq(profiles.isSupporter, true),
-                isNotNull(profiles.supporterExpiresAt),
-                lt(profiles.supporterExpiresAt, now)
+                eq(user.isSupporter, true),
+                isNotNull(user.supporterExpiresAt),
+                lt(user.supporterExpiresAt, now)
             )
         )
 
@@ -57,9 +57,9 @@ export async function checkSubscriptions(): Promise<CheckSubscriptionsResult> {
             try {
                 // Remove supporter status
                 await db
-                    .update(profiles)
+                    .update(user)
                     .set({ isSupporter: false })
-                    .where(eq(profiles.id, supporter.id))
+                    .where(eq(user.id, supporter.id))
 
                 // Remove the supporter badge if exists
                 if (supporterBadgeId) {

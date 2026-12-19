@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test"
 import { NextRequest } from "next/server"
-import { profiles } from "@/db/schema"
+import { user } from "@/db/schema"
 
 let authenticatedUser: { id: string } | null = null
 let completedProfile: boolean | null = false
@@ -19,7 +19,7 @@ mock.module("@/db", () => ({
     db: {
         select: () => ({
             from: (table: unknown) => {
-                if (table === profiles) {
+                if (table === user) {
                     return {
                         where: () => ({
                             limit: async () =>
