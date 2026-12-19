@@ -36,28 +36,6 @@ const tsvector = customType<{ data: string }>({
 // USER RELATED TABLES
 // ============================================================================
 
-export const profiles = pgTable("profiles", {
-    id: uuid("id").primaryKey(),
-    username: text("username").notNull().unique(),
-    displayName: text("display_name").notNull(),
-    avatarUrl: text("avatar_url"),
-    bio: text("bio"),
-    role: enums.userRoleEnum("role").default("user"),
-    isSupporter: boolean("is_supporter").default(false),
-    supportSince: timestamp("support_since", { withTimezone: true }),
-    supporterExpiresAt: timestamp("supporter_expires_at", { withTimezone: true }),
-    totalContribution: real("total_contribution").default(0),
-    profileCompleted: boolean("profile_completed").default(false),
-    isPrivate: boolean("is_private").default(false),
-    passport: jsonb("passport"),
-    stats: jsonb("stats"),
-    moderatorRegions: text("moderator_regions").array(),
-    // Allergen tokens from utils/allergens.ts the person prefers to avoid.
-    dietaryAllergens: text("dietary_allergens").array(),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
-})
-
 export const avatarDeletionQueue = pgTable("avatar_deletion_queue", {
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id").notNull(),

@@ -1,5 +1,6 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test"
-import { user as authUser, profiles } from "@/db/schema"
+import { getTableName } from "drizzle-orm"
+import { user as authUser } from "@/db/schema"
 
 type Row = Record<string, unknown>
 
@@ -52,19 +53,17 @@ describe("canWriteMenuDirectly", () => {
     it("resolves a non-staff session role from the authentication table's role column", async () => {
         rowsFor = (table) => {
             if (table === authUser) return [{ role: "admin" }]
-            if (table === profiles) return [{ role: "user" }]
             return []
         }
 
         expect(await canWriteMenuDirectly("cafe-1")).toBe(true)
         expect(queriedTables.includes(authUser)).toBe(true)
-        expect(queriedTables.some((table) => table === profiles)).toBe(false)
+        expect(queriedTables.map((table) => getTableName(table as never))).not.toContain("profiles")
     })
 
     it("does not grant admin from an old-table role", async () => {
         rowsFor = (table) => {
             if (table === authUser) return [{ role: "user" }]
-            if (table === profiles) return [{ role: "admin" }]
             return []
         }
 

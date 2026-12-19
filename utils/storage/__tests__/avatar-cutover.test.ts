@@ -1,5 +1,6 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test"
-import { user as authUser, profiles } from "@/db/schema"
+import { getTableName } from "drizzle-orm"
+import { user as authUser } from "@/db/schema"
 import { STORAGE_BUCKETS } from "@/utils/storage/types"
 
 type Row = Record<string, unknown>
@@ -113,16 +114,14 @@ describe("avatar actions cutover", () => {
         expect(updateCalls[0].values).toEqual(
             expect.objectContaining({ image: result.url })
         )
-        expect(updateCalls.some((call) => call.table === profiles)).toBe(false)
+        expect(updateCalls.map((call) => getTableName(call.table as never))).not.toContain("profiles")
     })
 
     it("removes the stored avatar resolved from the authentication table", async () => {
         rowsFor = (table) =>
             table === authUser
                 ? [{ avatarUrl: "https://cdn.test/avatars/user-1/old.jpg?t=1" }]
-                : table === profiles
-                  ? [{ avatarUrl: "https://cdn.test/avatars/user-1/wrong.jpg" }]
-                  : []
+                : []
 
         const result = await actions.removeAvatarAction()
 
@@ -134,13 +133,12 @@ describe("avatar actions cutover", () => {
         expect(updateCalls[0].table === authUser).toBe(true)
         expect(updateCalls[0].values).toEqual(expect.objectContaining({ image: null }))
         expect(queriedTables.includes(authUser)).toBe(true)
-        expect(queriedTables.some((table) => table === profiles)).toBe(false)
+        expect(queriedTables.map((table) => getTableName(table as never))).not.toContain("profiles")
     })
 
     it("checks the admin role on the authentication table", async () => {
         rowsFor = (table) => {
             if (table === authUser) return [{ role: "user" }]
-            if (table === profiles) return [{ role: "admin" }]
             return []
         }
 
@@ -148,6 +146,6 @@ describe("avatar actions cutover", () => {
 
         expect(result).toEqual({ success: false, error: "Admin access required" })
         expect(queriedTables.includes(authUser)).toBe(true)
-        expect(queriedTables.some((table) => table === profiles)).toBe(false)
+        expect(queriedTables.map((table) => getTableName(table as never))).not.toContain("profiles")
     })
 })

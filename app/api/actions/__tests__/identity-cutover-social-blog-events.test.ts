@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, mock } from "bun:test"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { getTableName } from "drizzle-orm"
-import { profiles } from "@/db/schema"
 import { user as authUser } from "@/db/schema/auth"
 
 type FixtureRow = Record<string, unknown>
@@ -125,7 +124,6 @@ function tablesUsed() {
 function expectNoProfileTable() {
     const names = tablesUsed().map((table) => getTableName(table as never))
     expect(names).not.toContain("profiles")
-    expect(tablesUsed()).not.toContain(profiles)
     expect(tablesUsed()).toContain(authUser)
 }
 
