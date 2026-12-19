@@ -1,7 +1,7 @@
 import { MetadataRoute } from 'next'
 import { db } from '@/db'
-import { cafes, blogPosts, cafeMenuItems, collections, cafeCrawls, profiles } from '@/db/schema'
-import { eq, and } from 'drizzle-orm'
+import { cafes, blogPosts, cafeMenuItems, collections, cafeCrawls, user } from '@/db/schema'
+import { eq, and, isNotNull } from 'drizzle-orm'
 import { buildSitemapEntries } from '@/utils/seo/sitemap'
 import { publicCafeConditions } from '@/utils/filters'
 
@@ -49,14 +49,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         .from(cafeCrawls)
         .where(and(eq(cafeCrawls.isPublic, true), eq(cafeCrawls.status, 'published')))
 
-    const profileResults = await db
-        .select({ username: profiles.username, updatedAt: profiles.updatedAt })
-        .from(profiles)
+    const profileRows = await db
+        .select({ username: user.username, updatedAt: user.updatedAt })
+        .from(user)
         .where(and(
-            eq(profiles.profileCompleted, true),
-            eq(profiles.isPrivate, false)
+            eq(user.profileCompleted, true),
+            eq(user.isPrivate, false),
+            isNotNull(user.username)
         ))
         .limit(500)
+
+    const profileResults = profileRows.filter(
+        (row): row is { username: string; updatedAt: Date } => row.username !== null
+    )
 
     // City landing pages for every (province, city) pair that has public cafes.
     const locationRows = await db

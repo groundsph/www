@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og"
 import { db } from "@/db"
-import { collections, profiles } from "@/db/schema/tables"
+import { collections, user } from "@/db/schema"
 import { eq } from "drizzle-orm"
 
 export const alt = "Collection"
@@ -28,12 +28,12 @@ async function getCollection(slug: string) {
             viewsCount: collections.viewsCount,
             likesCount: collections.likesCount,
             createdAt: collections.createdAt,
-            authorDisplayName: profiles.displayName,
-            authorUsername: profiles.username,
-            authorAvatarUrl: profiles.avatarUrl,
+            authorDisplayName: user.name,
+            authorUsername: user.username,
+            authorAvatarUrl: user.image,
         })
         .from(collections)
-        .leftJoin(profiles, eq(collections.userId, profiles.id))
+        .leftJoin(user, eq(collections.userId, user.id))
         .where(eq(collections.slug, slug))
         .limit(1)
 

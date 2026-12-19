@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { db } from "@/db"
-import { session, user, profiles } from "@/db/schema"
+import { session, user } from "@/db/schema"
 import { eq } from "drizzle-orm"
 
 // Routes that require authentication (exact match)
@@ -62,9 +62,9 @@ async function getAuthUser(token: string) {
 async function hasCompletedProfile(userId: string): Promise<boolean> {
     try {
         const profileResult = await db
-            .select({ profileCompleted: profiles.profileCompleted })
-            .from(profiles)
-            .where(eq(profiles.id, userId))
+            .select({ profileCompleted: user.profileCompleted })
+            .from(user)
+            .where(eq(user.id, userId))
             .limit(1)
 
         return !!profileResult[0]?.profileCompleted

@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og"
 import { db } from "@/db"
-import { profiles } from "@/db/schema/tables"
+import { user } from "@/db/schema"
 import { eq } from "drizzle-orm"
 
 export const alt = "Profile"
@@ -22,16 +22,16 @@ const colors = {
 async function getProfile(username: string) {
     const result = await db
         .select({
-            displayName: profiles.displayName,
-            username: profiles.username,
-            avatarUrl: profiles.avatarUrl,
-            isSupporter: profiles.isSupporter,
-            stats: profiles.stats,
-            bio: profiles.bio,
-            createdAt: profiles.createdAt,
+            displayName: user.name,
+            username: user.username,
+            avatarUrl: user.image,
+            isSupporter: user.isSupporter,
+            stats: user.stats,
+            bio: user.bio,
+            createdAt: user.createdAt,
         })
-        .from(profiles)
-        .where(eq(profiles.username, username))
+        .from(user)
+        .where(eq(user.username, username))
         .limit(1)
     return result[0] || null
 }

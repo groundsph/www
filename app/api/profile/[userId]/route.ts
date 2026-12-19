@@ -1,5 +1,5 @@
 import { db } from "@/db"
-import { profiles, cafes } from "@/db/schema"
+import { user, cafes } from "@/db/schema"
 import { and, eq, sql } from "drizzle-orm"
 import { NextResponse } from "next/server"
 import { omitTestCafes } from "@/utils/filters"
@@ -12,9 +12,25 @@ export async function GET(
         const { userId } = await params
 
         const result = await db
-            .select()
-            .from(profiles)
-            .where(eq(profiles.id, userId))
+            .select({
+                id: user.id,
+                username: user.username,
+                displayName: user.name,
+                avatarUrl: user.image,
+                bio: user.bio,
+                role: user.role,
+                isSupporter: user.isSupporter,
+                supportSince: user.supportSince,
+                supporterExpiresAt: user.supporterExpiresAt,
+                totalContribution: user.totalContribution,
+                profileCompleted: user.profileCompleted,
+                passport: user.passport,
+                stats: user.stats,
+                createdAt: user.createdAt,
+                updatedAt: user.updatedAt,
+            })
+            .from(user)
+            .where(eq(user.id, userId))
             .limit(1)
 
         const profile = result[0]
