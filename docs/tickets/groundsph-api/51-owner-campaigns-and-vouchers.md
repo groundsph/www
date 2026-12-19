@@ -15,12 +15,12 @@ redeemed twice. Misses the campaign rules themselves.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/92
 **Tracker state:** blocked
-**Status:** ready
+**Status:** done
 
-- [ ] [test] An owner creates, edits and deletes a campaign on their own cafe and is refused another's
-- [ ] [test] Generating vouchers produces unique codes and respects the campaign's limits
-- [ ] [test] Looking up a voucher by code is refused for a code belonging to another cafe
-- [ ] [test] Redeeming a voucher succeeds once and is refused a second time
-- [ ] [test] Cancelling a voucher prevents it being redeemed
-- [ ] [test] The redemption log records who redeemed what and when
-- [ ] [inspect] The report names the ownership check used for voucher operations
+- [x] [test] An owner creates, edits and deletes a campaign on their own cafe and is refused another's
+- [x] [test] Generating vouchers produces unique codes and respects the campaign's limits
+- [x] [test] Looking up a voucher by code is refused for a code belonging to another cafe
+- [x] [test] Redeeming a voucher succeeds once and is refused a second time
+- [x] [test] Cancelling a voucher prevents it being redeemed
+- [x] [test] The redemption log records who redeemed what and when
+- [x] [inspect] The report names the ownership check used for voucher operations
