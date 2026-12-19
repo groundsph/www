@@ -65,6 +65,7 @@ export type RegionResolver = (
 export type AuthRequirement =
     | "public"
     | "public_session"
+    | "session_or_device"
     | "session"
     | { staff: true; region?: RegionResolver }
     | { role: UserRole; region?: RegionResolver }

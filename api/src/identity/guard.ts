@@ -18,7 +18,12 @@ export const DEFAULT_AUTH_REQUIREMENT = "session" as const
 export const AUTH_REQUIREMENT_DETAIL_KEY = "x-auth-requirement"
 
 function describeAuthRequirement(requirement: AuthRequirement): string {
-    if (requirement === "public" || requirement === "session" || requirement === "public_session") {
+    if (
+        requirement === "public" ||
+        requirement === "session" ||
+        requirement === "public_session" ||
+        requirement === "session_or_device"
+    ) {
         return requirement
     }
     if (typeof requirement === "object" && requirement !== null) {
@@ -191,6 +196,13 @@ export function authGuardPlugin(options: GuardPluginOptions = {}) {
             if (requirement === "public" || requirement === "public_session") return
 
             const viewer = context.viewer
+            if (requirement === "session_or_device") {
+                if (context.authSession && viewer) return
+                const deviceId = request.headers.get("x-device-id")?.trim()
+                if (deviceId) return
+                throw new ApiError("unauthenticated")
+            }
+
             if (!context.authSession || !viewer) {
                 throw new ApiError("unauthenticated")
             }

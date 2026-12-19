@@ -76,6 +76,7 @@ import {
 } from "./identity"
 import { registerMeRoutes } from "./me"
 import { visitsPlugin, type VisitsOptions } from "./visits"
+import { aiPlugin, type AiOptions } from "./ai"
 
 export const READINESS_TIMEOUT_MS = 2000
 
@@ -294,6 +295,7 @@ export type CreateAppOptions = ContractOptions &
         proofStorage?: ProofStorage
         entitlements?: EntitlementPluginOptions
         visits?: VisitsOptions
+        ai?: AiOptions
     }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -373,6 +375,17 @@ export function createApp(options: CreateAppOptions = {}) {
                 ...options.menu,
                 storage: options.menu?.storage ?? options.storage,
                 extractMenuItems: options.menu?.extractMenuItems ?? options.extractMenuItems,
+            }),
+        )
+        .use(
+            aiPlugin({
+                ...options.ai,
+                databaseUrl: options.ai?.databaseUrl ?? options.databaseUrl,
+                storage: options.ai?.storage ?? options.storage,
+                extractMenuItems:
+                    options.ai?.extractMenuItems ??
+                    options.menu?.extractMenuItems ??
+                    options.extractMenuItems,
             }),
         )
 

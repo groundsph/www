@@ -239,6 +239,13 @@
       "when": 1797673000000,
       "tag": "0036_visits_and_presence",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797674000000,
+      "tag": "0037_ai_durable_chat",
+      "breakpoints": true
     }
   ]
 }

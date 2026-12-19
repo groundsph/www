@@ -210,6 +210,15 @@ export async function deleteUserAccount(
                 }
             }
 
+            if (await tableExists(client, "ai_ocr_jobs")) {
+                await client.query("DELETE FROM ai_ocr_jobs WHERE user_id = $1", [userId])
+            }
+            if (await tableExists(client, "chat_usage_counters")) {
+                await client.query(
+                    "DELETE FROM chat_usage_counters WHERE subject_type = 'user' AND subject_id = $1",
+                    [userId],
+                )
+            }
             if (await tableExists(client, "profiles")) {
                 await client.query("DELETE FROM profiles WHERE id = $1", [userId])
             }
