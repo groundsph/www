@@ -7,6 +7,7 @@ import {
     listErrorCodes,
     type ContractOptions,
 } from "./contract"
+import { inboundRoutes } from "./inbound/kofi"
 import { mediaPlugin, type MediaOptions } from "./media"
 import {
     recordClientError,
@@ -170,6 +171,7 @@ export function createApp(options: CreateAppOptions = {}) {
             })
         )
         .use(rateLimitPlugin(options.rateLimit))
+        .use(inboundRoutes)
         .use(
             entitlementRoutes({
                 ...options.entitlements,

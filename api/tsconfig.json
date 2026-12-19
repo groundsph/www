@@ -5,17 +5,17 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "baseUrl": "..",
-    "paths": {
-      "@/*": ["*"],
-      "drizzle-orm": ["./api/node_modules/drizzle-orm"],
-      "drizzle-orm/*": ["./api/node_modules/drizzle-orm/*"]
-    },
     "types": ["bun-types"],
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
     "isolatedModules": true,
     "resolveJsonModule": true,
+    "paths": {
+      "@/*": ["*"],
+      "drizzle-orm": ["./api/node_modules/drizzle-orm"],
+      "drizzle-orm/*": ["./api/node_modules/drizzle-orm/*"]
+    },
     "esModuleInterop": true,
     "allowJs": true,
     "verbatimModuleSyntax": true
