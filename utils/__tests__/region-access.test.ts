@@ -1,5 +1,6 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test"
-import { user as authUser, profiles } from "@/db/schema"
+import { getTableName } from "drizzle-orm"
+import { user as authUser } from "@/db/schema"
 
 type Row = Record<string, unknown>
 
@@ -73,15 +74,12 @@ describe("getModeratorRegionsForCurrentUser", () => {
             if (table === authUser) {
                 return [{ role: "moderator", regions: [" Region I ", "Region I", "Region II"] }]
             }
-            if (table === profiles) {
-                return [{ role: "user", regions: ["Old Table Region"] }]
-            }
             return []
         }
 
         expect(await getModeratorRegionsForCurrentUser()).toEqual(["Region I", "Region II"])
         expect(queriedTables.includes(authUser)).toBe(true)
-        expect(queriedTables.includes(profiles)).toBe(false)
+        expect(queriedTables.map((table) => getTableName(table as never))).not.toContain("profiles")
     })
 
     it("grants unrestricted access to admins and plain users", async () => {
@@ -91,14 +89,13 @@ describe("getModeratorRegionsForCurrentUser", () => {
                 table === authUser ? [{ role, regions: ["Region I"] }] : []
 
             expect(await getModeratorRegionsForCurrentUser()).toEqual([])
-            expect(queriedTables.some((table) => table === profiles)).toBe(false)
+            expect(queriedTables.map((table) => getTableName(table as never))).not.toContain("profiles")
         }
     })
 
     it("ignores an admin role recorded only on the old table", async () => {
         rowsFor = (table) => {
             if (table === authUser) return [{ role: "user", regions: ["Region I"] }]
-            if (table === profiles) return [{ role: "admin", regions: null }]
             return []
         }
 

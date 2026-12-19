@@ -220,7 +220,7 @@ describeDb("one-time data sweep", () => {
 
             const invalidAllergenReviewer = await insertUser(client)
             await client.query(
-                "UPDATE profiles SET dietary_allergens = $1 WHERE id = $2",
+                `UPDATE "user" SET dietary_allergens = $1 WHERE id = $2`,
                 [["milk", "dust"], invalidAllergenReviewer]
             )
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test"
-import { user as authUser, profiles, badgeDefinitions, userBadges } from "@/db/schema"
+import { getTableName } from "drizzle-orm"
+import { user as authUser, badgeDefinitions, userBadges } from "@/db/schema"
 
 type Row = Record<string, unknown>
 
@@ -64,7 +65,6 @@ describe("badge logic cutover", () => {
             if (table === authUser) return [{ isSupporter: true }]
             if (table === badgeDefinitions) return [{ id: "badge-supporter" }]
             if (table === userBadges) return []
-            if (table === profiles) return [{ isSupporter: false }]
             return []
         }
 
@@ -72,7 +72,7 @@ describe("badge logic cutover", () => {
 
         expect(awarded).toEqual([BADGE_NAMES.GROUNDS_SUPPORTER])
         expect(queriedTables.includes(authUser)).toBe(true)
-        expect(queriedTables.some((table) => table === profiles)).toBe(false)
+        expect(queriedTables.map((table) => getTableName(table as never))).not.toContain("profiles")
         expect(insertedRows).toEqual([
             {
                 table: userBadges,
@@ -87,7 +87,6 @@ describe("badge logic cutover", () => {
     it("does not award the supporter badge from an old-table flag", async () => {
         rowsFor = (table) => {
             if (table === authUser) return [{ isSupporter: false }]
-            if (table === profiles) return [{ isSupporter: true }]
             if (table === badgeDefinitions) return [{ id: "badge-supporter" }]
             return []
         }
@@ -103,16 +102,13 @@ describe("badge logic cutover", () => {
             if (table === authUser) {
                 return [{ passport: { visited_ids: ["cafe-legacy"] } }]
             }
-            if (table === profiles) {
-                return [{ passport: { visited_ids: [] } }]
-            }
             if (table === cafesModule.cafes) return [{ region: "Region I" }]
             return []
         }
 
         expect(await getVisitedRegions("user-1")).toEqual(["Region I"])
         expect(queriedTables.includes(authUser)).toBe(true)
-        expect(queriedTables.some((table) => table === profiles)).toBe(false)
+        expect(queriedTables.map((table) => getTableName(table as never))).not.toContain("profiles")
     })
 
     it("enumerates users for the backfill from the authentication table", async () => {
@@ -120,6 +116,6 @@ describe("badge logic cutover", () => {
 
         expect(result.success).toBe(false)
         expect(queriedTables.includes(authUser)).toBe(true)
-        expect(queriedTables.some((table) => table === profiles)).toBe(false)
+        expect(queriedTables.map((table) => getTableName(table as never))).not.toContain("profiles")
     })
 })

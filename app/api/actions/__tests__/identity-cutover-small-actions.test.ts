@@ -8,7 +8,6 @@ import {
     collections,
     contributionLogs,
     menuItemSuggestions,
-    profiles,
     supporterSubscriptions,
     user,
 } from "@/db/schema"
@@ -260,15 +259,13 @@ function resetLogs() {
 function expectNoProfileQueries() {
     for (const query of selects) {
         expect(tableNameOf(query.table)).not.toBe("profiles")
-        expect(query.table).not.toBe(profiles)
         for (const join of query.joins) {
             expect(tableNameOf(join.table)).not.toBe("profiles")
-            expect(join.table).not.toBe(profiles)
         }
     }
-    for (const insert of inserts) expect(insert.table).not.toBe(profiles)
-    for (const update of updates) expect(update.table).not.toBe(profiles)
-    for (const deletion of deletes) expect(deletion.table).not.toBe(profiles)
+    for (const insert of inserts) expect(tableNameOf(insert.table)).not.toBe("profiles")
+    for (const update of updates) expect(tableNameOf(update.table)).not.toBe("profiles")
+    for (const deletion of deletes) expect(tableNameOf(deletion.table)).not.toBe("profiles")
 }
 
 function userQueries(): SelectRecord[] {

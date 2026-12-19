@@ -1,5 +1,6 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test"
-import { user as authUser, profiles, cafes, blogPosts, cafeCrawls } from "@/db/schema"
+import { getTableName } from "drizzle-orm"
+import { user as authUser, cafes, blogPosts, cafeCrawls } from "@/db/schema"
 
 type Row = Record<string, unknown>
 
@@ -36,7 +37,6 @@ beforeEach(() => {
         if (table === blogPosts) return [{ count: 7 }]
         if (table === cafeCrawls) return [{ count: 3 }]
         if (table === authUser) return [{ count: 21 }]
-        if (table === profiles) return [{ count: 999 }]
         return []
     }
 })
@@ -52,6 +52,6 @@ describe("getGroundsInfo", () => {
             totalUsers: 21,
         })
         expect(queriedTables.includes(authUser)).toBe(true)
-        expect(queriedTables.some((table) => table === profiles)).toBe(false)
+        expect(queriedTables.map((table) => getTableName(table as never))).not.toContain("profiles")
     })
 })

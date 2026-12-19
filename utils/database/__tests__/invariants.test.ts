@@ -539,7 +539,6 @@ describeDb("shared database invariants", () => {
                 "public.cafes.trg_cafes_price_level_guard",
                 "public.cafes.set_updated_at_cafes",
                 "public.reviews.set_updated_at_reviews",
-                "public.profiles.set_updated_at_profiles",
                 "public.cafe_menu_items.trigger_cafe_menu_items_updated_at",
                 "public.owner_review_responses.trigger_owner_review_responses_update",
             ]) {

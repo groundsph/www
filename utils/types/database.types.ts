@@ -1445,14 +1445,12 @@ export type Database = {
       }
     }
     Functions: {
-      admin_get_stats: { Args: never; Returns: Json }
       approve_cafe_claim: {
         Args: { admin_id: string; claim_id: string; notes?: string }
         Returns: boolean
       }
       can_add_menu_item: { Args: { p_cafe_id: string }; Returns: boolean }
       count_cafe_menu_items: { Args: { p_cafe_id: string }; Returns: number }
-      get_admin_stats: { Args: never; Returns: Json }
       get_cafes_in_bounds: {
         Args: { ne_lat: number; ne_lng: number; sw_lat: number; sw_lng: number }
         Returns: {

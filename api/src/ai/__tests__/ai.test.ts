@@ -600,6 +600,208 @@ describeDb("AI durable chat, usage and OCR", () => {
         expect(blocked.response.headers.get("retry-after")).toBeTruthy()
     })
 
+    test("the usage endpoint reports limit, used, remaining, window, reset time and the server scope", async () => {
+        const user = await createUser("usage-shape")
+        const fixedNow = new Date("2026-12-19T00:00:00.000Z")
+        const app = buildApp({ ai: { now: () => fixedNow } })
+
+        const usage = await request(app, "GET", "/v1/ai/chat/usage", { user })
+        expect(usage.response.status).toBe(200)
+        expect(usage.json).toMatchObject({
+            limit: 30,
+            used: 0,
+            remaining: 30,
+            window: "rolling_7d",
+            resets_at: "2026-12-26T00:00:00.000Z",
+            reset_at: "2026-12-26T00:00:00.000Z",
+            scope: "server",
+        })
+        expect(usage.json.on_device).toEqual({ unlimited: true, consults_quota: false })
+    })
+
+    test("the scope names the server and an on-device request never decrements the counter", async () => {
+        const user = await createUser("on-device")
+        const app = buildApp({
+            ai: { chatGenerator: controlledGenerator({ chunks: ["ok"] }).generator },
+        })
+
+        const serverStart = await request(app, "POST", "/v1/ai/chat/messages", {
+            user,
+            body: { message: "server question" },
+        })
+        expect(serverStart.response.status).toBe(202)
+        await pollMessages(app, serverStart.json.conversation_id, user)
+        const afterServer = await request(app, "GET", "/v1/ai/chat/usage", { user })
+        expect(afterServer.json.scope).toBe("server")
+        expect(afterServer.json.used).toBe(1)
+        expect(afterServer.json.remaining).toBe(29)
+
+        const onDeviceStart = await request(app, "POST", "/v1/ai/chat/messages", {
+            user,
+            body: { message: "on device", scope: "on-device" },
+        })
+        expect(onDeviceStart.response.status).toBe(202)
+        await pollMessages(app, onDeviceStart.json.conversation_id, user)
+        const afterOnDevice = await request(app, "GET", "/v1/ai/chat/usage", { user })
+        expect(afterOnDevice.json.used).toBe(1)
+        expect(afterOnDevice.json.remaining).toBe(29)
+
+        const exhaustedUser = await createUser("on-device-exhausted")
+        await withClient(async (client) => {
+            await client.query(
+                `INSERT INTO chat_usage_counters
+                    (subject_type, subject_id, feature, window_started_at, window_ends_at, used, "limit", updated_at)
+                 VALUES ('user', $1, 'chat', now(), now() + interval '7 days', 30, 30, now())`,
+                [exhaustedUser],
+            )
+        })
+        const unlimitedOnDevice = await request(app, "POST", "/v1/ai/chat/messages", {
+            user: exhaustedUser,
+            body: { message: "still on device", scope: "on_device" },
+        })
+        expect(unlimitedOnDevice.response.status).toBe(202)
+        await pollMessages(app, unlimitedOnDevice.json.conversation_id, exhaustedUser)
+        const exhaustedUsage = await request(app, "GET", "/v1/ai/chat/usage", {
+            user: exhaustedUser,
+        })
+        expect(exhaustedUsage.json.used).toBe(30)
+        expect(exhaustedUsage.json.remaining).toBe(0)
+    })
+
+    test("an anonymous caller's allowance is keyed on a device, not on a browser session", async () => {
+        const deviceId = `device-${randomUUID()}`
+        const otherDeviceId = `device-${randomUUID()}`
+        createdDeviceIds.push(deviceId, otherDeviceId)
+        const app = buildApp({
+            ai: { chatGenerator: controlledGenerator({ chunks: ["device answer"] }).generator },
+        })
+
+        const started = await request(app, "POST", "/v1/ai/chat/messages", {
+            device: deviceId,
+            headers: { cookie: "better-auth.session_token=browser-session-one" },
+            body: { message: "anonymous question" },
+        })
+        expect(started.response.status).toBe(202)
+        const stream = await request(app, "GET", started.json.stream, { device: deviceId })
+        expect(stream.response.status).toBe(200)
+        expect(stream.text).toContain('"type":"done"')
+
+        const row = await withClient(async (client) => {
+            const result = await client.query(
+                `SELECT subject_type, subject_id, used
+                   FROM chat_usage_counters
+                  WHERE subject_type = 'device' AND subject_id = $1 AND feature = 'chat'`,
+                [deviceId],
+            )
+            return result.rows[0]
+        })
+        expect(row).toEqual({ subject_type: "device", subject_id: deviceId, used: 1 })
+
+        const changedCookie = await request(app, "GET", "/v1/ai/chat/usage", {
+            device: deviceId,
+            headers: { cookie: "better-auth.session_token=browser-session-two" },
+        })
+        expect(changedCookie.response.status).toBe(200)
+        expect(changedCookie.json.used).toBe(1)
+        expect(changedCookie.json.remaining).toBe(29)
+
+        const otherDevice = await request(app, "GET", "/v1/ai/chat/usage", {
+            device: otherDeviceId,
+        })
+        expect(otherDevice.json.used).toBe(0)
+
+        const cookieOnly = await request(app, "GET", "/v1/ai/chat/usage", {
+            headers: { cookie: "better-auth.session_token=browser-session-three" },
+        })
+        expect(cookieOnly.response.status).toBe(401)
+        expect(cookieOnly.json.error.code).toBe("unauthenticated")
+    })
+
+    test("reinstalling does not reset an anonymous allowance", async () => {
+        const deviceId = `device-${randomUUID()}`
+        createdDeviceIds.push(deviceId)
+        const firstInstall = buildApp({
+            ai: { chatGenerator: controlledGenerator({ chunks: ["before reinstall"] }).generator },
+        })
+
+        const started = await request(firstInstall, "POST", "/v1/ai/chat/messages", {
+            device: deviceId,
+            headers: { cookie: "better-auth.session_token=install-one" },
+            body: { message: "before reinstall" },
+        })
+        expect(started.response.status).toBe(202)
+        const stream = await request(firstInstall, "GET", started.json.stream, {
+            device: deviceId,
+        })
+        expect(stream.response.status).toBe(200)
+        expect(stream.text).toContain('"type":"done"')
+        const before = await request(firstInstall, "GET", "/v1/ai/chat/usage", {
+            device: deviceId,
+        })
+        expect(before.json.used).toBe(1)
+
+        const reinstalled = buildApp({
+            ai: { chatGenerator: controlledGenerator({ chunks: ["after reinstall"] }).generator },
+        })
+        const after = await request(reinstalled, "GET", "/v1/ai/chat/usage", {
+            device: deviceId,
+        })
+        expect(after.response.status).toBe(200)
+        expect(after.json.used).toBe(1)
+        expect(after.json.remaining).toBe(29)
+
+        const secondStart = await request(reinstalled, "POST", "/v1/ai/chat/messages", {
+            device: deviceId,
+            body: { message: "after reinstall" },
+        })
+        expect(secondStart.response.status).toBe(202)
+        const secondStream = await request(reinstalled, "GET", secondStart.json.stream, {
+            device: deviceId,
+        })
+        expect(secondStream.response.status).toBe(200)
+        expect(secondStream.text).toContain('"type":"done"')
+        const afterSecond = await request(reinstalled, "GET", "/v1/ai/chat/usage", {
+            device: deviceId,
+        })
+        expect(afterSecond.json.used).toBe(2)
+        expect(afterSecond.json.remaining).toBe(28)
+    })
+
+    test("exhausting the allowance returns quota_exhausted, distinct from rate limiting", async () => {
+        const user = await createUser("exhausted")
+        const app = buildApp({
+            ai: { chatGenerator: controlledGenerator({ chunks: ["never sent"] }).generator },
+        })
+        await withClient(async (client) => {
+            await client.query(
+                `INSERT INTO chat_usage_counters
+                    (subject_type, subject_id, feature, window_started_at, window_ends_at, used, "limit", updated_at)
+                 VALUES ('user', $1, 'chat', now(), now() + interval '7 days', 30, 30, now())`,
+                [user],
+            )
+        })
+
+        const blocked = await request(app, "POST", "/v1/ai/chat/messages", {
+            user,
+            body: { message: "one too many" },
+        })
+        expect(blocked.response.status).toBe(429)
+        expect(blocked.json.error.code).toBe("quota_exhausted")
+        expect(blocked.json.error.code).not.toBe("rate_limited")
+        expect(Number(blocked.response.headers.get("retry-after"))).toBeGreaterThanOrEqual(1)
+
+        const conversations = await request(app, "GET", "/v1/ai/chat/conversations", {
+            user,
+        })
+        expect(conversations.json.conversations).toEqual([])
+
+        const published = await request(app, "GET", "/v1/errors")
+        expect(published.response.status).toBe(200)
+        const codes = published.json.errors.map((entry: any) => entry.code)
+        expect(codes).toContain("quota_exhausted")
+        expect(codes).toContain("rate_limited")
+    })
+
     test("conversations, messages, feedback and models work for a signed-in caller", async () => {
         const user = await createUser("history")
         const app = buildApp({
