@@ -4,6 +4,8 @@ import { t } from "elysia"
 import type { AnyElysia } from "elysia"
 import { authConfig } from "@/lib/auth-config"
 import { ApiError } from "../contract/errors"
+import { parsePagination } from "../manage/events-blog/shared"
+import { listWriterBlogPosts } from "../manage/blog/repository"
 import {
     countApiKeys,
     deleteApiKey,
@@ -38,13 +40,60 @@ import {
     validateUsername,
 } from "./validation"
 
+const nullableString = t.Union([t.String(), t.Null()])
+
+const meBlogPostSchema = t.Object({
+    id: t.String(),
+    title: t.String(),
+    slug: t.String(),
+    excerpt: nullableString,
+    content: t.String(),
+    blocks: t.Any(),
+    rejection_reason: nullableString,
+    rejected_by: nullableString,
+    rejected_at: nullableString,
+    cover_image: nullableString,
+    author_id: t.String(),
+    cafe_id: nullableString,
+    category: t.String(),
+    status: t.String(),
+    tags: t.Union([t.Array(t.String()), t.Null()]),
+    images: t.Union([t.Array(t.String()), t.Null()]),
+    tagged_cafe_ids: t.Union([t.Array(t.String()), t.Null()]),
+    crawl_id: nullableString,
+    featured: t.Boolean(),
+    views_count: t.Number(),
+    published_at: nullableString,
+    created_at: nullableString,
+    updated_at: nullableString,
+})
+
+const meBlogPostsQuerySchema = t.Object({
+    page: t.Optional(t.Numeric({ minimum: 1 })),
+    page_size: t.Optional(t.Numeric({ minimum: 1, maximum: 100 })),
+    limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100 })),
+    pageSize: t.Optional(t.Numeric({ minimum: 1, maximum: 100 })),
+    status: t.Optional(t.String()),
+    category: t.Optional(t.String()),
+    search: t.Optional(t.String()),
+})
+
+const meBlogPostsResponseSchema = t.Object({
+    data: t.Array(meBlogPostSchema),
+    posts: t.Array(meBlogPostSchema),
+    total: t.Number(),
+    page: t.Number(),
+    page_size: t.Number(),
+    pageSize: t.Number(),
+    has_more: t.Boolean(),
+    hasMore: t.Boolean(),
+})
+
 export const USERNAME_AVAILABILITY_RATE_LIMIT = {
     scope: "me-username-available",
     limit: 20,
     windowMs: 60_000,
 } as const
-
-const nullableString = t.Union([t.String(), t.Null()])
 
 const profileSchema = t.Object({
     id: t.String(),
@@ -708,4 +757,35 @@ export function registerMeRoutes(app: AnyElysia): void {
             },
         },
     )
+    app.get(
+        "/v1/me/blog-posts",
+        async ({ viewer, query }) => {
+            if (!viewer) throw new ApiError("unauthenticated")
+            const params = (query ?? {}) as Record<string, unknown>
+            const pagination = parsePagination(params)
+            const result = await listWriterBlogPosts({
+                authorId: viewer.id,
+                ...pagination,
+                status: typeof params.status === "string" ? params.status : undefined,
+                category:
+                    typeof params.category === "string" ? params.category : undefined,
+                search: typeof params.search === "string" ? params.search : undefined,
+            })
+            return {
+                ...result,
+                pageSize: result.page_size,
+                hasMore: result.has_more,
+            }
+        },
+        {
+            auth: "session",
+            query: meBlogPostsQuerySchema,
+            response: { 200: meBlogPostsResponseSchema },
+            detail: {
+                tags: ["me"],
+                summary: "List the caller's own blog posts including drafts",
+            },
+        },
+    )
+
 }

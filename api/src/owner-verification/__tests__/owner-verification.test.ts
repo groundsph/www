@@ -352,7 +352,7 @@ async function getCafeRow(id: string): Promise<Record<string, unknown> | null> {
 async function getUserRow(id: string): Promise<Record<string, unknown> | null> {
     return withClient(async (client) => {
         const result = await client.query(
-            'SELECT email, is_supporter, support_since, supporter_expires_at FROM "user" WHERE id = $1 LIMIT 1',
+            "SELECT email, is_supporter, support_since, supporter_expires_at FROM \"user\" WHERE id = $1 LIMIT 1",
             [id],
         )
         return result.rows[0] ?? null
@@ -423,7 +423,7 @@ afterEach(async () => {
         }
         if (createdUserIds.length > 0) {
             await client.query(
-                'DELETE FROM "user" WHERE id = ANY($1::uuid[])',
+                "DELETE FROM \"user\" WHERE id = ANY($1::uuid[])",
                 [createdUserIds],
             )
         }
@@ -829,7 +829,7 @@ describe("owner verification, claims, mall verification and supporter claim", ()
                     [victimPayment.id],
                 )
                 const userRow = await client.query(
-                    'SELECT is_supporter FROM "user" WHERE id = $1',
+                    "SELECT is_supporter FROM \"user\" WHERE id = $1",
                     [attacker.id],
                 )
                 return {

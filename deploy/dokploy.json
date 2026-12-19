@@ -29,7 +29,8 @@
         "db/**",
         "drizzle/**",
         "drizzle.config.ts",
-        "lib/auth-config.ts"
+        "lib/auth-config.ts",
+        "utils/**"
       ],
       "port": 3001,
       "domain": "api.grounds.ph",

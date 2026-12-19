@@ -8,6 +8,7 @@ import { auth } from "@/lib/auth"
 import { headers } from "next/headers"
 import { revalidatePath } from "next/cache"
 import { publicCafeConditions } from "@/utils/filters"
+import { collectionsColumns } from "./columns"
 
 // Helper to generate a URL-friendly slug from title
 function generateSlug(title: string): string {
@@ -374,8 +375,7 @@ export async function getCollectionForEdit(id: string) {
     if (!user) throw new Error("You must be logged in")
 
     const result = await db
-        .select()
-        .from(collections)
+        .select(collectionsColumns).from(collections)
         .where(eq(collections.id, id))
         .limit(1)
 

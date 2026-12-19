@@ -189,7 +189,7 @@ describe.skipIf(!live)("POST /v1/inbound/webhooks/kofi", () => {
             fixture.userId,
         ])
         await client.query("DELETE FROM user_badges WHERE user_id = $1", [fixture.userId])
-        await client.query('DELETE FROM "user" WHERE id = $1', [fixture.userId])
+        await client.query("DELETE FROM \"user\" WHERE id = $1", [fixture.userId])
     })
 
     afterAll(async () => {
@@ -306,7 +306,7 @@ describe.skipIf(!live)("POST /v1/inbound/webhooks/kofi", () => {
         expect(firstBody.badgeAwarded).toBe(true)
 
         const userAfterFirst = await client.query(
-            'SELECT supporter_expires_at FROM "user" WHERE id = $1',
+            "SELECT supporter_expires_at FROM \"user\" WHERE id = $1",
             [fixture.userId],
         )
         const expiryAfterFirst = userAfterFirst.rows[0].supporter_expires_at
@@ -328,7 +328,7 @@ describe.skipIf(!live)("POST /v1/inbound/webhooks/kofi", () => {
         expect(badges.rowCount).toBe(1)
 
         const userAfterReplay = await client.query(
-            'SELECT supporter_expires_at FROM "user" WHERE id = $1',
+            "SELECT supporter_expires_at FROM \"user\" WHERE id = $1",
             [fixture.userId],
         )
         expect(userAfterReplay.rows[0].supporter_expires_at).toEqual(expiryAfterFirst)

@@ -180,7 +180,7 @@ afterEach(async () => {
                 "DELETE FROM verification WHERE (value::jsonb ->> 'user_id') = ANY($1::text[])",
                 [userIds],
             )
-            await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [
+            await client.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [
                 userIds,
             ])
         }
@@ -340,7 +340,7 @@ describe("me profile", () => {
         expect(await after.json()).toEqual({ is_private: true })
 
         const [row] = await query<{ is_private: boolean }>(
-            'SELECT is_private FROM "user" WHERE id = $1',
+            "SELECT is_private FROM \"user\" WHERE id = $1",
             [user.id],
         )
         expect(row?.is_private).toBe(true)
@@ -902,7 +902,7 @@ describe("me profile", () => {
         })
         expect([200, 422]).toContain(profileSpoof.status)
         const victimProfile = await query<{ name: string }>(
-            'SELECT name FROM "user" WHERE id = $1',
+            "SELECT name FROM \"user\" WHERE id = $1",
             [victim.id],
         )
         expect(victimProfile[0].name).toBe("Victim")
@@ -919,7 +919,7 @@ describe("me profile", () => {
         })
         expect([200, 422]).toContain(privacySpoof.status)
         const victimPrivacy = await query<{ is_private: boolean }>(
-            'SELECT is_private FROM "user" WHERE id = $1',
+            "SELECT is_private FROM \"user\" WHERE id = $1",
             [victim.id],
         )
         expect(victimPrivacy[0].is_private).toBe(false)

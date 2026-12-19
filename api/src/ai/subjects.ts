@@ -40,10 +40,7 @@ export function resolveAiCaller(
         }
     }
     if (options.allowAnonymousDevice === false) return null
-    const address =
-        request.headers.get("cf-connecting-ip")?.trim() ||
-        request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-        "unknown"
+    const address = request.headers.get("cf-connecting-ip")?.trim() || "unknown"
     return {
         subjectType: "ip",
         subjectId: address.slice(0, 256),

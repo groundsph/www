@@ -50,7 +50,7 @@ async function reachableAdminUrl(): Promise<string | null> {
 }
 
 function quoteIdentifier(value: string): string {
-    return `"${value.replace(/"/g, '""')}"`
+    return `"${value.replace(/"/g, "\"\"")}"`
 }
 
 function databaseUrlFor(adminUrl: string, name: string): string {

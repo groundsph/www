@@ -27,6 +27,7 @@ import type {
   RedeemableVoucher,
   VoucherRedemptionLog,
 } from "@/utils/types/discount"
+import { discountCampaignsColumns, discountVouchersColumns, voucherRedemptionLogsColumns } from "./columns"
 
 // Helper: Check if user owns the cafe
 async function checkCafeOwnership(cafeId: string, userId: string): Promise<boolean> {
@@ -120,8 +121,7 @@ export async function getCampaignsForCafe(
     }
 
     const campaigns = await db
-      .select()
-      .from(discountCampaigns)
+      .select(discountCampaignsColumns).from(discountCampaigns)
       .where(and(...conditions))
       .orderBy(desc(discountCampaigns.createdAt))
 
@@ -189,8 +189,7 @@ export async function getCampaignById(
 
   try {
     const [campaign] = await db
-      .select()
-      .from(discountCampaigns)
+      .select(discountCampaignsColumns).from(discountCampaigns)
       .where(eq(discountCampaigns.id, campaignId))
       .limit(1)
 
@@ -292,7 +291,7 @@ export async function createCampaign(
         termsAndConditions: data.termsAndConditions ?? null,
         createdBy: currentUser.id,
       })
-      .returning()
+      .returning(discountCampaignsColumns)
 
     revalidatePath(`/owner/cafes/${cafeId}/discounts`)
 
@@ -320,8 +319,7 @@ export async function updateCampaign(
 
   try {
     const [existingCampaign] = await db
-      .select()
-      .from(discountCampaigns)
+      .select(discountCampaignsColumns).from(discountCampaigns)
       .where(eq(discountCampaigns.id, campaignId))
       .limit(1)
 
@@ -355,7 +353,7 @@ export async function updateCampaign(
       .update(discountCampaigns)
       .set(updateData)
       .where(eq(discountCampaigns.id, campaignId))
-      .returning()
+      .returning(discountCampaignsColumns)
 
     revalidatePath(`/owner/cafes/${existingCampaign.cafeId}/discounts`)
 
@@ -377,8 +375,7 @@ export async function deleteCampaign(
 
   try {
     const [campaign] = await db
-      .select()
-      .from(discountCampaigns)
+      .select(discountCampaignsColumns).from(discountCampaigns)
       .where(eq(discountCampaigns.id, campaignId))
       .limit(1)
 
@@ -433,8 +430,7 @@ export async function generateVouchers(
 
   try {
     const [campaign] = await db
-      .select()
-      .from(discountCampaigns)
+      .select(discountCampaignsColumns).from(discountCampaigns)
       .where(eq(discountCampaigns.id, input.campaignId))
       .limit(1)
 
@@ -512,8 +508,7 @@ export async function getPublicCampaignsForCafe(
     const now = new Date()
 
     const campaigns = await db
-      .select()
-      .from(discountCampaigns)
+      .select(discountCampaignsColumns).from(discountCampaigns)
       .where(
         and(
           eq(discountCampaigns.cafeId, cafeId),
@@ -551,8 +546,7 @@ export async function claimVoucher(
   try {
     // Find available voucher with this code
     const [voucher] = await db
-      .select()
-      .from(discountVouchers)
+      .select(discountVouchersColumns).from(discountVouchers)
       .where(and(eq(discountVouchers.code, input.code), eq(discountVouchers.status, "available")))
       .limit(1)
 
@@ -560,8 +554,7 @@ export async function claimVoucher(
 
     // Get the campaign
     const [campaign] = await db
-      .select()
-      .from(discountCampaigns)
+      .select(discountCampaignsColumns).from(discountCampaigns)
       .where(eq(discountCampaigns.id, voucher.campaignId))
       .limit(1)
 
@@ -640,8 +633,7 @@ export async function claimVoucherFromCampaign(
 
   try {
     const [campaign] = await db
-      .select()
-      .from(discountCampaigns)
+      .select(discountCampaignsColumns).from(discountCampaigns)
       .where(eq(discountCampaigns.id, input.campaignId))
       .limit(1)
 
@@ -677,8 +669,7 @@ export async function claimVoucherFromCampaign(
 
     // Find an available voucher
     const [availableVoucher] = await db
-      .select()
-      .from(discountVouchers)
+      .select(discountVouchersColumns).from(discountVouchers)
       .where(
         and(
           eq(discountVouchers.campaignId, campaign.id),
@@ -741,8 +732,7 @@ export async function redeemVoucher(
   try {
     // Find the voucher by code
     const [voucher] = await db
-      .select()
-      .from(discountVouchers)
+      .select(discountVouchersColumns).from(discountVouchers)
       .where(eq(discountVouchers.code, input.code))
       .limit(1)
 
@@ -753,8 +743,7 @@ export async function redeemVoucher(
 
     // Get the campaign
     const [campaign] = await db
-      .select()
-      .from(discountCampaigns)
+      .select(discountCampaignsColumns).from(discountCampaigns)
       .where(eq(discountCampaigns.id, voucher.campaignId))
       .limit(1)
 
@@ -943,8 +932,7 @@ export async function getCampaignVouchers(
 
   try {
     const [campaign] = await db
-      .select()
-      .from(discountCampaigns)
+      .select(discountCampaignsColumns).from(discountCampaigns)
       .where(eq(discountCampaigns.id, campaignId))
       .limit(1)
 
@@ -956,8 +944,7 @@ export async function getCampaignVouchers(
     const offset = (page - 1) * pageSize
 
     const vouchers = await db
-      .select()
-      .from(discountVouchers)
+      .select(discountVouchersColumns).from(discountVouchers)
       .where(eq(discountVouchers.campaignId, campaignId))
       .orderBy(desc(discountVouchers.createdAt))
       .limit(pageSize)
@@ -1000,16 +987,14 @@ export async function lookupVoucherByCode(
 
   try {
     const [voucher] = await db
-      .select()
-      .from(discountVouchers)
+      .select(discountVouchersColumns).from(discountVouchers)
       .where(eq(discountVouchers.code, code))
       .limit(1)
 
     if (!voucher) return { success: false, error: "Voucher not found" }
 
     const [campaign] = await db
-      .select()
-      .from(discountCampaigns)
+      .select(discountCampaignsColumns).from(discountCampaigns)
       .where(eq(discountCampaigns.id, voucher.campaignId))
       .limit(1)
 
@@ -1059,16 +1044,14 @@ export async function cancelVoucher(
 
   try {
     const [voucher] = await db
-      .select()
-      .from(discountVouchers)
+      .select(discountVouchersColumns).from(discountVouchers)
       .where(eq(discountVouchers.id, voucherId))
       .limit(1)
 
     if (!voucher) return { success: false, error: "Voucher not found" }
 
     const [campaign] = await db
-      .select()
-      .from(discountCampaigns)
+      .select(discountCampaignsColumns).from(discountCampaigns)
       .where(eq(discountCampaigns.id, voucher.campaignId))
       .limit(1)
 
@@ -1108,8 +1091,7 @@ export async function getRedemptionLogs(
 
   try {
     const [campaign] = await db
-      .select()
-      .from(discountCampaigns)
+      .select(discountCampaignsColumns).from(discountCampaigns)
       .where(eq(discountCampaigns.id, campaignId))
       .limit(1)
 
@@ -1121,8 +1103,7 @@ export async function getRedemptionLogs(
     const offset = (page - 1) * pageSize
 
     const logs = await db
-      .select()
-      .from(voucherRedemptionLogs)
+      .select(voucherRedemptionLogsColumns).from(voucherRedemptionLogs)
       .where(eq(voucherRedemptionLogs.campaignId, campaignId))
       .orderBy(desc(voucherRedemptionLogs.createdAt))
       .limit(pageSize)

@@ -199,7 +199,8 @@ function buildApp(storage: MemoryMediaStorage) {
 async function createUpload(
     app: ReturnType<typeof createApp>,
     userId: string,
-    body: Record<string, unknown> = {}
+    body: Record<string, unknown> = {},
+    extraHeaders: Record<string, string> = {}
 ) {
     const payload = {
         purpose: "cafe_photo",
@@ -214,6 +215,7 @@ async function createUpload(
             headers: {
                 "content-type": "application/json",
                 "x-test-user": userId,
+                ...extraHeaders,
             },
             body: JSON.stringify(payload),
         })
@@ -232,7 +234,7 @@ afterEach(async () => {
         await client.query("DELETE FROM media_uploads WHERE user_id = ANY($1::uuid[])", [
             createdUserIds,
         ])
-        await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [
+        await client.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [
             createdUserIds,
         ])
     })
@@ -623,4 +625,80 @@ describe.skipIf(!hasDatabase)("presigned direct-to-R2 uploads", () => {
         expect(((await huge.json()) as ErrorEnvelope).error.code).toBe("payload_too_large")
         expect(storage.uploadCalls).toHaveLength(1)
     })
+    test("an upload creation retried with the same Idempotency-Key replays the original response without a second presign or row", async () => {
+        const storage = new MemoryMediaStorage()
+        const app = buildApp(storage)
+        const userId = await createTestUser("idempotent-upload")
+        const key = crypto.randomUUID()
+
+        const first = await createUpload(app, userId, {}, { "idempotency-key": key })
+        expect(first.response.status).toBe(201)
+        const second = await createUpload(app, userId, {}, { "idempotency-key": key })
+        expect(second.response.status).toBe(201)
+        expect(second.json).toEqual(first.json)
+        expect(storage.presignCalls).toHaveLength(1)
+
+        const rows = await withClient(async (client) => {
+            const result = await client.query(
+                "SELECT count(*)::int AS count FROM media_uploads WHERE user_id = $1",
+                [userId],
+            )
+            return result.rows[0].count as number
+        })
+        expect(rows).toBe(1)
+
+        const distinctKey = await createUpload(
+            app,
+            userId,
+            {},
+            { "idempotency-key": crypto.randomUUID() },
+        )
+        expect(distinctKey.response.status).toBe(201)
+        expect(distinctKey.json.upload_id).not.toBe(first.json.upload_id)
+        expect(storage.presignCalls).toHaveLength(2)
+    })
+
+    test("an upload completion retried with the same Idempotency-Key replays the stored result without touching storage", async () => {
+        const storage = new MemoryMediaStorage()
+        const app = buildApp(storage)
+        const userId = await createTestUser("idempotent-complete")
+        const created = await createUpload(app, userId)
+        const uploadId = String(created.json.upload_id)
+        const { bucket, path } = objectPathFromKey(String(created.json.object_key))
+        storage.putForTest(bucket, path, PNG_BYTES, "image/png")
+        const key = crypto.randomUUID()
+
+        const complete = () =>
+            app.handle(
+                new Request(`http://localhost/v1/media/uploads/${uploadId}/complete`, {
+                    method: "POST",
+                    headers: {
+                        "x-test-user": userId,
+                        "idempotency-key": key,
+                    },
+                }),
+            )
+
+        const first = await complete()
+        expect(first.status).toBe(200)
+        const firstBody = (await first.json()) as Record<string, unknown>
+        expect(firstBody.status).toBe("ready")
+
+        // Replay must come from the stored response, not from re-reading an
+        // object that may already have been moved or removed.
+        storage.objects.delete(`${bucket}/${path}`)
+        const second = await complete()
+        expect(second.status).toBe(200)
+        expect(await second.json()).toEqual(firstBody)
+
+        const storedKeys = await withClient(async (client) => {
+            const result = await client.query(
+                "SELECT count(*)::int AS count FROM media_upload_idempotency_keys WHERE user_id = $1 AND idempotency_key = $2",
+                [userId, key],
+            )
+            return result.rows[0].count as number
+        })
+        expect(storedKeys).toBe(1)
+    })
+
 })

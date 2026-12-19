@@ -89,8 +89,7 @@ export default function CafeEditor({
         initial: { thumbnail: cafe.thumbnail, gallery: cafe.gallery || [] },
         save: (patch) => updateCafeImages(cafe.id, patch),
         // The save action deletes images the patch removed, resolving keys
-        // from the stored cafe row.
-        removeFile: async () => ({ success: true }),
+        // from the stored cafe row, so the hook has no separate delete pass.
     })
 
     const initialCafeRef = useRef(cafe)

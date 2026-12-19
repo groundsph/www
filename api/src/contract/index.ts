@@ -22,5 +22,6 @@ export {
     DEFAULT_MAX_BODY_BYTES,
     getRequestServerTime,
     parseAllowedOrigins,
+    setRequestAuthScope,
     type ContractOptions,
 } from "./plugin"

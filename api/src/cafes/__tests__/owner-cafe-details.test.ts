@@ -231,7 +231,7 @@ afterEach(async () => {
             await client.query("DELETE FROM system_logs WHERE user_id = ANY($1::uuid[])", [
                 createdUserIds,
             ])
-            await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [
+            await client.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [
                 createdUserIds.splice(0),
             ])
         }

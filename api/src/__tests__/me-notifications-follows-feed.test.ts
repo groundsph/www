@@ -19,7 +19,7 @@ async function reachable(url: string | null): Promise<string | null> {
     try {
         await client.connect()
         await client.query(
-            'SELECT username FROM "user" LIMIT 0',
+            "SELECT username FROM \"user\" LIMIT 0",
         )
         await client.query("SELECT id FROM notifications LIMIT 0")
         await client.query("SELECT id FROM user_follows LIMIT 0")
@@ -210,7 +210,7 @@ beforeEach(() => {
 afterEach(async () => {
     if (!client) return
     if (createdUserIds.length > 0) {
-        await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [createdUserIds])
+        await client.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [createdUserIds])
     }
     if (createdCafeIds.length > 0) {
         await client.query("DELETE FROM cafes WHERE id = ANY($1::uuid[])", [createdCafeIds])

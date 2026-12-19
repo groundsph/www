@@ -35,7 +35,7 @@ const {
     currentMonthKey,
     getLastNMonths,
     getMonthWindow,
-} = await import("../manila-calendar")
+} = await import("../../manila")
 
 const client = dbUrl ? new Client({ connectionString: dbUrl }) : null
 if (client) await client.connect()
@@ -52,7 +52,7 @@ afterEach(async () => {
     }
     if (createdUsers.length > 0) {
         const ids = createdUsers.splice(0)
-        await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [ids])
+        await client.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [ids])
     }
     for (const bucket of createdBuckets.splice(0)) {
         await client.query(

@@ -413,6 +413,23 @@ export async function listPublishedPosts(input: ListPublishedPostsInput) {
     }
 }
 
+export async function listPostsForCafe(
+    cafeId: string,
+    options: { includeUnpublished?: boolean } = {},
+): Promise<BlogPostView[]> {
+    const conditions: (SQL | undefined)[] = [eq(blogPosts.cafeId, cafeId)]
+    if (!options.includeUnpublished) {
+        conditions.push(eq(blogPosts.status, "published"))
+    }
+    conditions.push(excludeTestCafeReferences(blogPosts.cafeId))
+    const rows = (await db
+        .select(postColumns)
+        .from(blogPosts)
+        .where(and(...conditions))
+        .orderBy(desc(blogPosts.createdAt), desc(blogPosts.id))) as PostRow[]
+    return attachRelations(rows)
+}
+
 export async function listFeaturedPosts(limit: number): Promise<BlogPostView[]> {
     const safeLimit = Math.min(Math.max(Math.trunc(limit), 1), 50)
     const rows = (await db

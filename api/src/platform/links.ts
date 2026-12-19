@@ -38,6 +38,64 @@ function target(
     return result
 }
 
+function targetUnknown(path: string): StructuredLinkTarget {
+    return target("unknown", {}, { path })
+}
+
+const SHORT_LINK_PREFIX = "/s/"
+
+function encodeTarget(target: StructuredLinkTarget): string {
+    return Buffer.from(JSON.stringify(target), "utf8").toString("base64url")
+}
+
+function decodeTarget(code: string): StructuredLinkTarget | null {
+    try {
+        const decoded = JSON.parse(
+            Buffer.from(code, "base64url").toString("utf8"),
+        ) as unknown
+        if (!decoded || typeof decoded !== "object" || Array.isArray(decoded)) {
+            return null
+        }
+        const record = decoded as Record<string, unknown>
+        if (typeof record.type !== "string") return null
+        const params: Record<string, string> = {}
+        if (
+            record.params &&
+            typeof record.params === "object" &&
+            !Array.isArray(record.params)
+        ) {
+            for (const [key, value] of Object.entries(
+                record.params as Record<string, unknown>,
+            )) {
+                if (typeof value === "string") params[key] = value
+            }
+        }
+        const result: StructuredLinkTarget = {
+            type: record.type,
+            params,
+        }
+        if (typeof record.slug === "string") result.slug = record.slug
+        if (typeof record.id === "string") result.id = record.id
+        return result
+    } catch {
+        return null
+    }
+}
+
+export function shortenSharedLink(rawUrl: string): {
+    shortUrl: string
+    code: string
+    target: StructuredLinkTarget
+} {
+    const target = resolveSharedLink(rawUrl)
+    const code = encodeTarget(target)
+    return {
+        shortUrl: `https://grounds.ph${SHORT_LINK_PREFIX}${code}`,
+        code,
+        target,
+    }
+}
+
 export function resolveSharedLink(rawUrl: string): StructuredLinkTarget {
     let url: URL
     try {
@@ -68,6 +126,12 @@ export function resolveSharedLink(rawUrl: string): StructuredLinkTarget {
                 throw invalidUrl("The url contains an invalid path segment.")
             }
         })
+
+    if (segments[0] === "s" && segments.length === 2 && segments[1]) {
+        const target = decodeTarget(segments[1])
+        if (target) return target
+        return targetUnknown(url.pathname)
+    }
 
     const withQuery = (params: Record<string, string> = {}) => ({
         ...params,

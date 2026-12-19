@@ -1,6 +1,7 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres"
-import { Client } from "pg"
+
 import * as schema from "../../../db/schema"
+import { withPgConnection } from "../pg"
 
 export type EntitlementsDatabase = NodePgDatabase<typeof schema>
 
@@ -15,12 +16,8 @@ export async function withEntitlementsDatabase<T>(
 ): Promise<T> {
     const url = databaseUrl ?? process.env.DATABASE_URL
     if (!url) throw new Error("DATABASE_URL is not configured")
-    const client = new Client({ connectionString: url })
-    await client.connect()
-    try {
+    return await withPgConnection({ connectionString: url }, async (client) => {
         const db = drizzle(client, { schema })
         return await action(db)
-    } finally {
-        await client.end().catch(() => {})
-    }
+    })
 }

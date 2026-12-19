@@ -23,7 +23,7 @@ async function reachable(url: string | null): Promise<string | null> {
     const client = new Client({ connectionString: url, connectionTimeoutMillis: 2000 })
     try {
         await client.connect()
-        await client.query('SELECT role, moderator_regions FROM "user" LIMIT 0')
+        await client.query("SELECT role, moderator_regions FROM \"user\" LIMIT 0")
         await client.query("SELECT 1 FROM feature_flags LIMIT 0")
         await client.query("SELECT 1 FROM monthly_leaderboard_snapshots LIMIT 0")
         await client.query("SELECT 1 FROM avatar_deletion_queue LIMIT 0")
@@ -80,7 +80,7 @@ async function cleanup(): Promise<void> {
             await client.query("DELETE FROM cafes WHERE id = ANY($1::uuid[])", [cafeIds])
         }
         if (userIds.length > 0) {
-            await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [userIds])
+            await client.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [userIds])
         }
         if (flagKeys.length > 0) {
             await client.query("DELETE FROM feature_flags WHERE key = ANY($1::text[])", [

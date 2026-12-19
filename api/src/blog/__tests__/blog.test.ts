@@ -79,7 +79,7 @@ async function cleanup(): Promise<void> {
             await client.query("DELETE FROM cafes WHERE id = ANY($1::uuid[])", [cafeIds])
         }
         if (userIds.length > 0) {
-            await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [userIds])
+            await client.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [userIds])
         }
         await client.query(
             "DELETE FROM rate_limit_buckets WHERE scope = ANY($1::text[])",
@@ -555,4 +555,104 @@ describeDb("blog surface", () => {
         expect(Number(limitedResponse!.headers.get("retry-after"))).toBeGreaterThanOrEqual(1)
         expect(await countReports(post.id, reporter)).toBe(1)
     })
+    test("a cafe's public blog list returns only published posts and hides unpublished or Test cafes", async () => {
+        const author = await createUser("writer", "cafeauthor")
+        const cafeId = await createCafe({ isTest: false })
+        const testCafeId = await createCafe({ isTest: true })
+        const cafeSlug = await withClient(async (client) => {
+            const result = await client.query("SELECT slug FROM cafes WHERE id = $1", [cafeId])
+            return String(result.rows[0]?.slug)
+        })
+        const testCafeSlug = await withClient(async (client) => {
+            const result = await client.query("SELECT slug FROM cafes WHERE id = $1", [testCafeId])
+            return String(result.rows[0]?.slug)
+        })
+        const published = await createPost({
+            authorId: author,
+            title: "Published cafe post",
+            status: "published",
+            cafeId,
+        })
+        await createPost({
+            authorId: author,
+            title: "Draft cafe post",
+            status: "draft",
+            cafeId,
+        })
+        await createPost({
+            authorId: author,
+            title: "Test cafe post",
+            status: "published",
+            cafeId: testCafeId,
+        })
+        const app = buildApp()
+
+        const publicList = await request(app, "GET", `/v1/cafes/${cafeSlug}/blog-posts`)
+        expect(publicList.response.status).toBe(200)
+        const publicSlugs = (publicList.json.posts as Array<{ slug: string }>).map(
+            (post) => post.slug,
+        )
+        expect(publicSlugs).toEqual([published.slug])
+
+        const testCafeList = await request(app, "GET", `/v1/cafes/${testCafeSlug}/blog-posts`)
+        expect(testCafeList.response.status).toBe(404)
+
+        await withClient(async (client) => {
+            await client.query("UPDATE cafes SET is_published = false WHERE id = $1", [cafeId])
+        })
+        const hiddenCafeList = await request(app, "GET", `/v1/cafes/${cafeSlug}/blog-posts`)
+        expect(hiddenCafeList.response.status).toBe(404)
+
+        await withClient(async (client) => {
+            await client.query(
+                "UPDATE cafes SET is_published = true, owner_ids = $2::uuid[] WHERE id = $1",
+                [cafeId, [author]],
+            )
+        })
+        const ownerList = await request(app, "GET", `/v1/cafes/${cafeSlug}/blog-posts`, {
+            user: author,
+        })
+        expect(ownerList.response.status).toBe(200)
+        const ownerSlugs = (ownerList.json.posts as Array<{ slug: string }>).map(
+            (post) => post.slug,
+        )
+        expect(ownerSlugs).toContain(published.slug)
+        expect(ownerSlugs).toHaveLength(2)
+    })
+
+    test("a signed-in person lists their own blog posts including drafts and unpublished states", async () => {
+        const author = await createUser("user", "selfpost")
+        const other = await createUser("user", "otherpost")
+        const draft = await createPost({
+            authorId: author,
+            title: "My draft",
+            status: "draft",
+        })
+        const published = await createPost({
+            authorId: author,
+            title: "My published",
+            status: "published",
+        })
+        await createPost({
+            authorId: other,
+            title: "Someone else's post",
+            status: "published",
+        })
+        const app = buildApp()
+
+        const anonymous = await request(app, "GET", "/v1/me/blog-posts")
+        expect(anonymous.response.status).toBe(401)
+
+        const mine = await request(app, "GET", "/v1/me/blog-posts?page_size=50", {
+            user: author,
+        })
+        expect(mine.response.status).toBe(200)
+        const slugs = (mine.json.posts as Array<{ slug: string }>).map((post) => post.slug)
+        expect(slugs).toContain(draft.slug)
+        expect(slugs).toContain(published.slug)
+        expect(slugs).toHaveLength(2)
+        expect(mine.json.total).toBe(2)
+        expect(mine.json.hasMore).toBe(false)
+    })
+
 })

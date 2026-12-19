@@ -21,7 +21,7 @@ async function reachable(url: string | null): Promise<string | null> {
     const client = new Client({ connectionString: url, connectionTimeoutMillis: 2000 })
     try {
         await client.connect()
-        await client.query('SELECT role, moderator_regions FROM "user" LIMIT 0')
+        await client.query("SELECT role, moderator_regions FROM \"user\" LIMIT 0")
         await client.query("SELECT 1 FROM system_logs LIMIT 0")
         await client.query("SELECT 1 FROM cafe_page_views LIMIT 0")
         await client.query("SELECT 1 FROM feature_flags LIMIT 0")
@@ -38,6 +38,8 @@ async function reachable(url: string | null): Promise<string | null> {
 const liveDatabaseUrl = await reachable(localDatabaseUrl())
 if (liveDatabaseUrl) process.env.DATABASE_URL = liveDatabaseUrl
 const { createApp } = await import("../../../app")
+const { getSystemLogStats } = await import("../logs")
+const { getSiteAnalytics } = await import("../analytics")
 
 const createdUserIds: string[] = []
 const createdCafeIds: string[] = []
@@ -93,7 +95,7 @@ async function cleanup(): Promise<void> {
             await client.query("DELETE FROM feature_flags WHERE key = ANY($1::text[])", [flagKeys])
         }
         if (userIds.length > 0) {
-            await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [userIds])
+            await client.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [userIds])
         }
     })
 }
@@ -824,7 +826,7 @@ describeDb("manage logs, analytics and system statistics", () => {
 
         async function readCounts() {
             return await withClient(async (client) => {
-                const users = await client.query('SELECT count(*)::int AS count FROM "user"')
+                const users = await client.query("SELECT count(*)::int AS count FROM \"user\"")
                 const cafesTotal = await client.query("SELECT count(*)::int AS count FROM cafes")
                 const cafesVerified = await client.query(
                     "SELECT count(*)::int AS count FROM cafes WHERE is_verified = true",
@@ -905,4 +907,41 @@ describeDb("manage logs, analytics and system statistics", () => {
             },
         })
     })
+    test("analytics and log day buckets follow the Manila calendar, not the host or UTC day", async () => {
+        const admin = await createUser("admin", "manilabucket")
+        const cafe = await createCafe({ name: "Manila Bucket Cafe" })
+        // 17:00 UTC on 1 October is 01:00 Manila on 2 October.
+        await insertPageView({
+            cafeId: cafe,
+            visitorId: "manila-boundary-visitor",
+            viewedAt: new Date("2026-10-01T17:00:00.000Z"),
+            deviceType: "mobile",
+        })
+        await insertLog({
+            userId: admin.id,
+            action: "manila_boundary",
+            entityType: "test",
+            createdAt: new Date("2026-10-01T17:00:00.000Z"),
+        })
+        const fixedNow = new Date("2026-10-02T10:00:00.000Z")
+
+        const site = await getSiteAnalytics(1, fixedNow)
+        expect(site.periodStart).toBe("2026-10-01T10:00:00.000Z")
+        expect(site.periodEnd).toBe("2026-10-02T10:00:00.000Z")
+        expect(
+            site.viewsByDay.find((row) => row.date === "2026-10-02")?.views,
+        ).toBe(1)
+        expect(
+            site.viewsByDay.find((row) => row.date === "2026-10-01")?.views,
+        ).toBe(0)
+
+        const stats = await getSystemLogStats(1, fixedNow)
+        expect(
+            stats.dailyTrend.find((row) => row.date === "2026-10-02")?.count,
+        ).toBeGreaterThanOrEqual(1)
+        expect(
+            stats.dailyTrend.find((row) => row.date === "2026-10-01"),
+        ).toBeUndefined()
+    })
+
 })

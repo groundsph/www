@@ -1,7 +1,7 @@
 import { CAFE_SELECT_SQL, mapCafeRow, type CafeCardRow } from "./cafe-mapper"
 import { queryRows } from "./database"
 import { publicCafeWhere } from "./filters"
-import { getManilaDayOfYear } from "./manila-calendar"
+import { getManilaDayOfYear } from "../manila"
 
 async function loadPublicCafe(cafeId: string) {
     const rows = await queryRows<CafeCardRow>(

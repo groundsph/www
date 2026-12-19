@@ -7,6 +7,43 @@ import {
 } from "@/db/schema"
 import { getDatabase } from "../db"
 
+const deviceColumns = {
+    id: devices.id,
+    userId: devices.userId,
+    deviceId: devices.deviceId,
+    platform: devices.platform,
+    appVersion: devices.appVersion,
+    osVersion: devices.osVersion,
+    locale: devices.locale,
+    timezone: devices.timezone,
+    apnsToken: devices.apnsToken,
+    apnsEnv: devices.apnsEnv,
+    bundleId: devices.bundleId,
+    pushEnabled: devices.pushEnabled,
+    createdAt: devices.createdAt,
+    updatedAt: devices.updatedAt,
+    lastSeenAt: devices.lastSeenAt,
+    invalidatedAt: devices.invalidatedAt,
+} as const
+
+const widgetPushTokenColumns = {
+    id: widgetPushTokens.id,
+    deviceId: widgetPushTokens.deviceId,
+    kind: widgetPushTokens.kind,
+    token: widgetPushTokens.token,
+    environment: widgetPushTokens.environment,
+    createdAt: widgetPushTokens.createdAt,
+    updatedAt: widgetPushTokens.updatedAt,
+} as const
+
+const notificationPreferenceColumns = {
+    userId: notificationPreferences.userId,
+    type: notificationPreferences.type,
+    channel: notificationPreferences.channel,
+    enabled: notificationPreferences.enabled,
+    updatedAt: notificationPreferences.updatedAt,
+} as const
+
 export type ApnsEnvironment = "sandbox" | "production"
 
 export interface DeviceInput {
@@ -198,7 +235,7 @@ export async function upsertDevice(
                 target: [devices.userId, devices.deviceId, devices.bundleId],
                 set: updateSet,
             })
-            .returning()
+            .returning(deviceColumns)
         if (!row) throw new Error("Device upsert returned no row")
         if (input.topics !== undefined) {
             await tx
@@ -261,7 +298,7 @@ export async function updateDevice(
             .update(devices)
             .set(updateSet)
             .where(and(eq(devices.id, deviceId), eq(devices.userId, userId)))
-            .returning()
+            .returning(deviceColumns)
         if (!row) return null
         if (patch.topics !== undefined) {
             await tx
@@ -337,7 +374,7 @@ export async function registerWidgetPushToken(
                 updatedAt: now,
             },
         })
-        .returning()
+        .returning(widgetPushTokenColumns)
     if (!row) return null
     return serializeWidgetToken(row)
 }
@@ -346,7 +383,7 @@ export async function listNotificationPreferences(
     userId: string,
 ): Promise<NotificationPreferenceRecord[]> {
     const rows = await getDatabase()
-        .select()
+        .select(notificationPreferenceColumns)
         .from(notificationPreferences)
         .where(eq(notificationPreferences.userId, userId))
         .orderBy(
@@ -410,7 +447,7 @@ export async function loadActiveDevicesForUser(
 ): Promise<DeviceRecord[]> {
     const db = getDatabase()
     const rows = await db
-        .select()
+        .select(deviceColumns)
         .from(devices)
         .where(
             and(

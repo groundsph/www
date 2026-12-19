@@ -10,6 +10,13 @@ import { CafeWithRatings, ProfilePassport, ProfileStats, ProfileWithBadges, Tabl
 import { applyTieRanking } from "@/utils/leaderboard"
 import { currentMonthKey, formatYearMonthKey, getManilaDayWindow, getMonthWindow, resolveLeaderboardMonth } from "@/utils/date/leaderboard-months"
 import { omitTestCafes, publicCafeConditions } from "@/utils/filters"
+import { userColumns, badgeDefinitionsColumns } from "./columns"
+
+function normalizeUsername<T extends { username: string | null }>(
+    row: T,
+): Omit<T, "username"> & { username: string } {
+    return { ...row, username: row.username ?? "" }
+}
 
 // Types for consolidated profile data
 export interface FullProfileData {
@@ -57,7 +64,7 @@ export async function getFullProfileData(
     if (!canView) return null
 
     // 1. Get profile with badges
-    const profileResult = await db.select().from(userTable).where(eq(userTable.id, userId)).limit(1)
+    const profileResult = await db.select(userColumns).from(userTable).where(eq(userTable.id, userId)).limit(1)
     const profile = profileResult[0]
 
     if (!profile) {
@@ -91,7 +98,7 @@ export async function getFullProfileData(
             .where(eq(userBadges.userId, userId)),
 
         // All badge definitions
-        db.select().from(badgeDefinitions).orderBy(badgeDefinitions.rarity, badgeDefinitions.name),
+        db.select(badgeDefinitionsColumns).from(badgeDefinitions).orderBy(badgeDefinitions.rarity, badgeDefinitions.name),
 
         // User reviews with cafe info
         db.select({
@@ -339,7 +346,7 @@ export async function getPublicProfileData(profile: ProfileWithBadges, viewerId?
         collectionsResult,
     ] = await Promise.all([
         // All badge definitions
-        db.select().from(badgeDefinitions),
+        db.select(badgeDefinitionsColumns).from(badgeDefinitions),
 
         // User reviews with cafe info and like status
         (async () => {
@@ -518,7 +525,7 @@ export async function checkUsernameAvailability(
 export async function getProfileWithBadges(userId: string): Promise<ProfileWithBadges | null> {
     // Fetch profile
     const profileResult = await db
-        .select()
+        .select(userColumns)
         .from(userTable)
         .where(eq(userTable.id, userId))
         .limit(1)
@@ -584,7 +591,7 @@ export async function getProfileWithBadges(userId: string): Promise<ProfileWithB
  */
 export async function getAllBadges(): Promise<Tables<"badge_definitions">[]> {
     const result = await db
-        .select()
+        .select(badgeDefinitionsColumns)
         .from(badgeDefinitions)
         .orderBy(badgeDefinitions.rarity, badgeDefinitions.name)
 
@@ -761,7 +768,7 @@ export async function getProfileByUsername(
     viewerId?: string
 ): Promise<ProfileWithBadges | null> {
     const profileResult = await db
-        .select()
+        .select(userColumns)
         .from(userTable)
         .where(eq(userTable.username, username))
         .limit(1)
@@ -1376,10 +1383,7 @@ export async function getTodayCheckIn(cafeId: string): Promise<{
                 .from(userTable)
                 .where(inArray(userTable.id, companionIds))
                 
-            companionsData = profilesResult.map((companion) => ({
-                ...companion,
-                username: companion.username ?? "",
-            }))
+            companionsData = profilesResult.map(normalizeUsername)
         }
 
         return {
@@ -1684,7 +1688,7 @@ export async function getTodayVisitors(cafeId: string): Promise<{
             .orderBy(desc(cafeVisits.visitedAt))
 
         const filtered = []
-        for (const r of result) {
+        for (const r of result.map(normalizeUsername)) {
             if (!r.isPrivate) {
                 filtered.push(r)
                 continue
@@ -1707,7 +1711,7 @@ export async function getTodayVisitors(cafeId: string): Promise<{
         return {
             visitors: filtered.map((r) => ({
                 userId: r.userId,
-                username: r.username ?? "",
+                username: r.username,
                 displayName: r.displayName,
                 avatarUrl: r.avatarUrl,
                 visitedAt: r.visitedAt?.toISOString() ?? new Date().toISOString(),
@@ -1895,7 +1899,7 @@ async function computeUserLeaderboardLive(
         .innerJoin(userTable, eq(userVisits.userId, userTable.id))
         .leftJoin(userReviews, eq(userReviews.userId, userVisits.userId))
 
-    const scoredResults = results.map((r) => {
+    const scoredResults = results.map(normalizeUsername).map((r) => {
         const cafesVisited = Number(r.cafesVisited) || 0
         const visitDays = Number(r.visitDays) || 0
         const regionDiversity = Number(r.regionDiversity) || 0
@@ -1914,7 +1918,7 @@ async function computeUserLeaderboardLive(
 
         return {
             userId: r.userId,
-            username: r.username ?? "",
+            username: r.username,
             displayName: r.displayName,
             avatarUrl: r.avatarUrl,
             visitCount: visitDays,
@@ -1927,7 +1931,7 @@ async function computeUserLeaderboardLive(
 
     scoredResults.sort((a, b) => {
         if (b.score !== a.score) return b.score - a.score
-        return (a.username ?? "").localeCompare(b.username ?? "")
+        return a.username.localeCompare(b.username)
     })
 
     // rank on the sorted key: this used to rank on visitCount while sorting on
@@ -1939,7 +1943,7 @@ async function computeUserLeaderboardLive(
     return rankedResults.map((r) => ({
         rank: r.rank,
         userId: r.userId as string,
-        username: r.username as string,
+        username: r.username,
         displayName: r.displayName as string,
         avatarUrl: r.avatarUrl as string | null,
         visitCount: r.visitCount as number,
@@ -2011,10 +2015,10 @@ export async function getMonthlyLeaderboard(
             // instead of showing an empty board for a month that has data. Reads
             // never write: the cron owns snapshot creation.
             if (snapshotResults.length > 0) {
-                const leaderboard = snapshotResults.map((r) => ({
+                const leaderboard = snapshotResults.map(normalizeUsername).map((r) => ({
                     rank: r.rank,
                     userId: r.userId!,
-                    username: r.username ?? "",
+                    username: r.username,
                     displayName: r.displayName,
                     avatarUrl: r.avatarUrl,
                     visitCount: r.visitCount || 0,

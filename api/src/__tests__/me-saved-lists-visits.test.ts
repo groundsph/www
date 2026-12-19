@@ -19,7 +19,7 @@ async function reachable(url: string | null): Promise<string | null> {
         await client.connect()
         await client.query("SELECT id FROM cafes LIMIT 0")
         await client.query("SELECT id FROM cafe_visits LIMIT 0")
-        await client.query('SELECT passport FROM "user" LIMIT 0')
+        await client.query("SELECT passport FROM \"user\" LIMIT 0")
         return url
     } catch {
         return null
@@ -172,7 +172,7 @@ beforeEach(() => {
 afterEach(async () => {
     if (!client) return
     if (createdUserIds.length > 0) {
-        await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [createdUserIds])
+        await client.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [createdUserIds])
     }
     if (createdCafeIds.length > 0) {
         await client.query("DELETE FROM cafes WHERE id = ANY($1::uuid[])", [createdCafeIds])
@@ -270,7 +270,7 @@ describe("me saved lists", () => {
                         favorite_ids?: string[]
                         visited_ids?: string[]
                     } | null
-                }>('SELECT passport FROM "user" WHERE id = $1', [alice.id])
+                }>("SELECT passport FROM \"user\" WHERE id = $1", [alice.id])
             ).rows
             expect(passportRow?.passport?.wishlist_ids ?? []).toEqual([])
             expect(passportRow?.passport?.favorite_ids ?? []).toEqual([])

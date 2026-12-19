@@ -36,6 +36,7 @@ import { recalculatePriceLevel } from "./price-level"
 import { isOwnerEditableField } from "@/utils/owner/owner-editable-fields"
 import { isCafeOwner } from "@/utils/owner/cafe-ownership"
 import { deleteCafeImagesRemovedByPatch } from "@/utils/storage/deletion"
+import { cafesColumns, cafeRatingStatsColumns, ownerReviewResponsesColumns, cafeMenuItemsColumns } from "./columns"
 
 // ============================================
 // Permission Checks
@@ -160,8 +161,7 @@ export async function getCafeForOwnerManagement(cafeId: string): Promise<CafeWit
     if (!isOwner) return null
 
     const cafeResult = await db
-        .select()
-        .from(cafes)
+        .select(cafesColumns).from(cafes)
         .where(eq(cafes.id, cafeId))
         .limit(1)
 
@@ -170,8 +170,7 @@ export async function getCafeForOwnerManagement(cafeId: string): Promise<CafeWit
 
     // Get rating stats
     const ratingsResult = await db
-        .select()
-        .from(cafeRatingStats)
+        .select(cafeRatingStatsColumns).from(cafeRatingStats)
         .where(eq(cafeRatingStats.cafeId, cafeId))
         .limit(1)
 
@@ -709,8 +708,7 @@ export async function getCafeReviewsForOwner(cafeId: string): Promise<{
     // Get owner responses for these reviews
     const reviewIds = reviewsResult.map(r => r.id)
     const responsesResult = await db
-        .select()
-        .from(ownerReviewResponses)
+        .select(ownerReviewResponsesColumns).from(ownerReviewResponses)
         .where(inArray(ownerReviewResponses.reviewId, reviewIds))
 
     const responseMap = new Map(responsesResult.map(r => [r.reviewId, r]))
@@ -925,8 +923,7 @@ export async function unpinReview(
  */
 export async function getCafeMenuItems(cafeId: string): Promise<CafeMenuItem[]> {
     const result = await db
-        .select()
-        .from(cafeMenuItems)
+        .select(cafeMenuItemsColumns).from(cafeMenuItems)
         .where(eq(cafeMenuItems.cafeId, cafeId))
         .orderBy(cafeMenuItems.category, cafeMenuItems.sortOrder)
 
@@ -1021,7 +1018,7 @@ export async function addMenuItem(
             allergens: normalizeAllergens(item.allergens),
             sizeOptions: item.size_options ?? [],
             sortOrder,
-        }).returning()
+        }).returning(cafeMenuItemsColumns)
 
         // Recalculate price level after adding menu item
         await recalculatePriceLevel(cafeId)

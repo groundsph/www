@@ -209,7 +209,7 @@ afterEach(async () => {
             ])
         }
         if (createdUserIds.length > 0) {
-            await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [
+            await client.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [
                 createdUserIds.splice(0),
             ])
         }

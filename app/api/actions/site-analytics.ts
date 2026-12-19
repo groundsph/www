@@ -5,6 +5,7 @@ import { cafePageViews, cafes, user as userTable } from "@/db/schema"
 import { eq, gte, lte, and, inArray } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import { parse } from "tldts"
+import { cafePageViewsColumns } from "./columns"
 
 export interface SiteAnalytics {
     // Overview stats
@@ -88,8 +89,7 @@ export async function getSiteAnalytics(days: number = 30): Promise<SiteAnalytics
 
     // Get all page views in the period
     const pageViews = await db
-        .select()
-        .from(cafePageViews)
+        .select(cafePageViewsColumns).from(cafePageViews)
         .where(and(
             gte(cafePageViews.viewedAt, startDate),
             lte(cafePageViews.viewedAt, endDate)

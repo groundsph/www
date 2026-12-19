@@ -1,14 +1,18 @@
 import { describe, expect, test } from "bun:test"
 import {
+    addManilaDays,
     currentMonthKey,
     formatYearMonthKey,
+    getManilaDateKey,
     getManilaDayOfYear,
     getManilaWeekdayKey,
     getMonthWindow,
     isFutureMonth,
+    listManilaDateKeysBetween,
     parseYearMonth,
     resolveLeaderboardMonth,
-} from "../manila-calendar"
+    subtractManilaDays,
+} from "../manila"
 
 describe("Manila calendar arithmetic", () => {
     test("a Manila month window is bounded by Manila midnights, not UTC midnights", () => {
@@ -54,4 +58,21 @@ describe("Manila calendar arithmetic", () => {
         expect(resolveLeaderboardMonth("2026-11", now)).toEqual({ year: 2026, month: 11 })
         expect(resolveLeaderboardMonth(undefined, now)).toEqual({ year: 2026, month: 12 })
     })
+    test("Manila date keys and date ranges use explicit UTC+8 arithmetic", () => {
+        expect(getManilaDateKey(new Date("2026-10-01T15:59:59.000Z"))).toBe("2026-10-01")
+        expect(getManilaDateKey(new Date("2026-10-01T16:00:00.000Z"))).toBe("2026-10-02")
+        const start = new Date("2026-10-01T17:00:00.000Z")
+        const end = new Date("2026-10-03T01:00:00.000Z")
+        expect(listManilaDateKeysBetween(start, end)).toEqual([
+            "2026-10-02",
+            "2026-10-03",
+        ])
+        expect(subtractManilaDays(new Date("2026-10-02T10:00:00.000Z"), 2).toISOString()).toBe(
+            "2026-09-30T10:00:00.000Z",
+        )
+        expect(addManilaDays(new Date("2026-10-02T10:00:00.000Z"), 2).toISOString()).toBe(
+            "2026-10-04T10:00:00.000Z",
+        )
+    })
+
 })

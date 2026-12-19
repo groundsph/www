@@ -1,6 +1,7 @@
 import { resolve } from "node:path"
 import { readMigrationFiles, type MigrationMeta } from "drizzle-orm/migrator"
-import { Client } from "pg"
+import type { Client } from "pg"
+import { withPgConnection } from "./pg"
 import {
     effectSatisfied,
     evaluateNetState,
@@ -123,8 +124,7 @@ export async function runMigrations({
     migrationsFolder = DEFAULT_MIGRATIONS_FOLDER,
     lockKey = MIGRATION_LOCK_KEY,
 }: RunMigrationsOptions): Promise<MigrationRunResult> {
-    const client = new Client({ connectionString: databaseUrl })
-    await client.connect()
+    return withPgConnection({ connectionString: databaseUrl }, async (client) => {
     let acquired = false
     try {
         await client.query("SELECT pg_advisory_lock($1::bigint)", [lockKey])
@@ -186,6 +186,6 @@ export async function runMigrations({
                 .query("SELECT pg_advisory_unlock($1::bigint)", [lockKey])
                 .catch(() => {})
         }
-        await client.end().catch(() => {})
     }
+    })
 }

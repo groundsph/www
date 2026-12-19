@@ -30,7 +30,22 @@ import {
 import { auditValues } from "./audit-log"
 import { UUID_RE } from "./badges-repository"
 
-export const SLOT_TYPES = [
+export const featuredScheduleColumns = {
+    id: featuredSchedules.id,
+    cafeId: featuredSchedules.cafeId,
+    startDate: featuredSchedules.startDate,
+    endDate: featuredSchedules.endDate,
+    priority: featuredSchedules.priority,
+    slotType: featuredSchedules.slotType,
+    regionContext: featuredSchedules.regionContext,
+    customTitle: featuredSchedules.customTitle,
+    customDescription: featuredSchedules.customDescription,
+    customImage: featuredSchedules.customImage,
+    isActive: featuredSchedules.isActive,
+    createdAt: featuredSchedules.createdAt,
+} as const
+
+const SLOT_TYPES = [
     "hero",
     "sidebar",
     "collection",
@@ -497,7 +512,7 @@ export async function createFeaturedSchedule(
                 ),
                 customImage: optionalString(input.custom_image, "custom_image"),
             })
-            .returning()
+            .returning(featuredScheduleColumns)
         if (!inserted) throw new Error("Featured schedule insert returned no row")
 
         await writeAudit(tx, {
@@ -550,7 +565,7 @@ export async function updateFeaturedSchedule(
     return db.transaction(async (tx) => {
         const executor = asDb(tx)
         const [existing] = await tx
-            .select()
+            .select(featuredScheduleColumns)
             .from(featuredSchedules)
             .where(eq(featuredSchedules.id, scheduleId))
             .limit(1)
@@ -639,7 +654,7 @@ export async function updateFeaturedSchedule(
             .update(featuredSchedules)
             .set(updates)
             .where(eq(featuredSchedules.id, scheduleId))
-            .returning()
+            .returning(featuredScheduleColumns)
         if (!updated) return null
 
         const cafe =
@@ -692,7 +707,7 @@ export async function deleteFeaturedSchedule(
 ): Promise<{ id: string } | null> {
     return db.transaction(async (tx) => {
         const [existing] = await tx
-            .select()
+            .select(featuredScheduleColumns)
             .from(featuredSchedules)
             .where(eq(featuredSchedules.id, scheduleId))
             .limit(1)

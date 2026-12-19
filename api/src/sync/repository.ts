@@ -1,5 +1,6 @@
-import { Client, type PoolClient } from "pg"
+import type { Client, PoolClient } from "pg"
 import { ApiError } from "../contract/errors"
+import { withPgConnection } from "../pg"
 import { shouldShowTestCafes } from "@/utils/filters"
 import {
     applyCollectionOps,
@@ -23,17 +24,14 @@ async function withClient<T>(
     databaseUrl: string | undefined,
     fn: (client: Client) => Promise<T>,
 ): Promise<T> {
-    const client = new Client({
-        connectionString: connectionString(databaseUrl),
-        connectionTimeoutMillis: SYNC_DATABASE_TIMEOUT_MS,
-        query_timeout: SYNC_DATABASE_TIMEOUT_MS,
-    })
-    await client.connect()
-    try {
-        return await fn(client)
-    } finally {
-        await client.end().catch(() => {})
-    }
+    return withPgConnection(
+        {
+            connectionString: connectionString(databaseUrl),
+            connectionTimeoutMillis: SYNC_DATABASE_TIMEOUT_MS,
+            query_timeout: SYNC_DATABASE_TIMEOUT_MS,
+        },
+        fn,
+    )
 }
 
 interface CatalogueQueryRow {

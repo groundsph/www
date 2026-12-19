@@ -34,6 +34,25 @@ import {
 import { auditValues } from "./audit-log"
 import { earnedBadgeNames } from "./badge-rules"
 
+const badgeDefinitionColumns = {
+    id: badgeDefinitions.id,
+    name: badgeDefinitions.name,
+    description: badgeDefinitions.description,
+    imageUrl: badgeDefinitions.imageUrl,
+    category: badgeDefinitions.category,
+    rarity: badgeDefinitions.rarity,
+    metadata: badgeDefinitions.metadata,
+    createdAt: badgeDefinitions.createdAt,
+} as const
+
+const userBadgeColumns = {
+    id: userBadges.id,
+    userId: userBadges.userId,
+    badgeId: userBadges.badgeId,
+    awardedAt: userBadges.awardedAt,
+    evidenceUrl: userBadges.evidenceUrl,
+} as const
+
 export const BADGE_CATEGORIES = ["achievement", "monetary", "social"] as const
 export const BADGE_RARITIES = ["common", "rare", "legendary"] as const
 export type BadgeCategory = (typeof BADGE_CATEGORIES)[number]
@@ -220,7 +239,7 @@ export async function createBadge(
                 rarity: input.rarity,
                 metadata: input.metadata ?? null,
             })
-            .returning()
+            .returning(badgeDefinitionColumns)
         if (!inserted) throw new Error("Badge insert returned no row")
 
         await writeAudit(tx, {
@@ -261,7 +280,7 @@ export async function updateBadge(
 ): Promise<BadgeDefinitionRow | null> {
     return db.transaction(async (tx) => {
         const [existing] = await tx
-            .select()
+            .select(badgeDefinitionColumns)
             .from(badgeDefinitions)
             .where(eq(badgeDefinitions.id, badgeId))
             .limit(1)
@@ -295,7 +314,7 @@ export async function updateBadge(
             .update(badgeDefinitions)
             .set(updates)
             .where(eq(badgeDefinitions.id, badgeId))
-            .returning()
+            .returning(badgeDefinitionColumns)
         if (!updated) return null
 
         await writeAudit(tx, {
@@ -333,7 +352,7 @@ export async function deleteBadge(
 ): Promise<{ id: string } | null> {
     return db.transaction(async (tx) => {
         const [existing] = await tx
-            .select()
+            .select(badgeDefinitionColumns)
             .from(badgeDefinitions)
             .where(eq(badgeDefinitions.id, badgeId))
             .limit(1)
@@ -434,13 +453,13 @@ export async function awardBadge(input: {
             .onConflictDoNothing({
                 target: [userBadges.userId, userBadges.badgeId],
             })
-            .returning()
+            .returning(userBadgeColumns)
 
         const inserted = insertedRows.length > 0
         let row = insertedRows[0]
         if (!row) {
             const [existing] = await tx
-                .select()
+                .select(userBadgeColumns)
                 .from(userBadges)
                 .where(
                     and(
@@ -511,7 +530,7 @@ export async function revokeBadge(input: {
                     eq(userBadges.badgeId, input.badgeId),
                 ),
             )
-            .returning()
+            .returning(userBadgeColumns)
 
         const revoked = deleted.length > 0
         if (revoked) {

@@ -1,6 +1,6 @@
 import { CAFE_SELECT_SQL, mapCafeRow, type CafeCardRow } from "../explore/cafe-mapper"
 import { publicCafeWhere } from "../explore/filters"
-import { getManilaDayWindow, getManilaWeekdayKey } from "../explore/manila-calendar"
+import { getManilaDayWindow, getManilaWeekdayKey } from "../manila"
 import {
     buildPage,
     defineList,

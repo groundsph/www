@@ -8,7 +8,7 @@ import {
     getManilaParts,
     getMonthWindow,
     parseYearMonth,
-} from "../explore/manila-calendar"
+} from "../manila"
 import { isCafeOpenNow } from "../tools/time"
 import {
     WIDGET_ACTIVITY_LIMIT,

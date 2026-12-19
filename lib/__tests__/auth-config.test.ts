@@ -61,6 +61,26 @@ describe("shared auth configuration", () => {
         }
     })
 
+    it("configures Apple sign-in, the four admin-plugin roles and the native OAuth provider", () => {
+        const config = authConfig as {
+            socialProviders?: { apple?: { clientId?: string; clientSecret?: string } }
+            plugins?: Array<{ id?: string }>
+        }
+        expect(config.socialProviders?.apple).toBeDefined()
+        expect(config.socialProviders?.apple?.clientId).toBe("")
+        expect(config.socialProviders?.apple?.clientSecret).toBe("")
+        const pluginIds = (config.plugins ?? []).map((plugin) => plugin.id)
+        expect(pluginIds).toContain("admin")
+        expect(pluginIds).toContain("oidc")
+        const source = readFileSync(resolve(import.meta.dir, "../auth-config.ts"), "utf8")
+        expect(source).toContain("defaultRole: \"user\"")
+        expect(source).toContain("adminRoles: [\"admin\", \"moderator\"]")
+        expect(source).toContain("requirePKCE: true")
+        expect(source).toContain("allowPlainCodeChallengeMethod: false")
+        expect(source).toContain("crossSubDomainCookies")
+        expect(source).toContain("\"grounds.ph\"")
+    })
+
     it("imports no framework-specific module", () => {
         const source = readFileSync(resolve(import.meta.dir, "../auth-config.ts"), "utf8")
         const imports = [...source.matchAll(/from\s+["']([^"']+)["']/g)].map((match) => match[1])

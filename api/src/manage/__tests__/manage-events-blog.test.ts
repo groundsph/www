@@ -332,7 +332,7 @@ afterAll(async () => {
             allUserIds,
         ])
         await client.query("DELETE FROM cafes WHERE id = $1", [cafeId])
-        await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [allUserIds])
+        await client.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [allUserIds])
     })
 })
 

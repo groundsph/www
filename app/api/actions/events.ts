@@ -9,6 +9,7 @@ import { excludeTestCafeReferences, shouldShowTestCafes } from "@/utils/filters"
 import { getCurrentUser } from "@/lib/auth"
 import { logSystemAction } from "./system-logs"
 import { Event, EventWithCafe, EventFilters, EventStatus } from "@/utils/types/extra"
+import { eventsColumns } from "./columns"
 
 // Event input type for create/update operations
 export interface EventInput {
@@ -497,7 +498,7 @@ export async function createEvent(input: EventInput): Promise<EventActionResult>
         isNational: input.is_national ?? false,
         status: input.status || "draft",
         createdBy: userId,
-    }).returning()
+    }).returning(eventsColumns)
 
     if (!inserted) return { success: false, error: "Failed to create event" }
 
@@ -509,7 +510,7 @@ export async function createEvent(input: EventInput): Promise<EventActionResult>
  * Update an existing event
  */
 export async function updateEvent(eventId: string, input: Partial<EventInput>): Promise<EventActionResult> {
-    const eventResult = await db.select().from(events).where(eq(events.id, eventId)).limit(1)
+    const eventResult = await db.select(eventsColumns).from(events).where(eq(events.id, eventId)).limit(1)
     const existingEvent = eventResult[0]
 
     if (!existingEvent) return { success: false, error: "Event not found" }
@@ -570,7 +571,7 @@ export async function updateEvent(eventId: string, input: Partial<EventInput>): 
  * Delete an event
  */
 export async function deleteEvent(eventId: string): Promise<EventActionResult> {
-    const eventResult = await db.select().from(events).where(eq(events.id, eventId)).limit(1)
+    const eventResult = await db.select(eventsColumns).from(events).where(eq(events.id, eventId)).limit(1)
     const existingEvent = eventResult[0]
 
     if (!existingEvent) return { success: false, error: "Event not found" }
@@ -742,7 +743,7 @@ export async function submitCommunityEvent(input: CommunityEventInput): Promise<
         isNational: false,
         status,
         createdBy: userId,
-    }).returning()
+    }).returning(eventsColumns)
 
     if (!inserted) return { success: false, error: "Failed to submit event" }
 
@@ -803,7 +804,7 @@ export async function approveCommunityEvent(eventId: string): Promise<EventActio
         return { success: false, error: "You don't have permission to approve events" }
     }
 
-    const eventResult = await db.select().from(events).where(eq(events.id, eventId)).limit(1)
+    const eventResult = await db.select(eventsColumns).from(events).where(eq(events.id, eventId)).limit(1)
     const existingEvent = eventResult[0]
 
     if (!existingEvent) return { success: false, error: "Event not found" }
@@ -860,7 +861,7 @@ export async function rejectCommunityEvent(eventId: string, reason?: string): Pr
         return { success: false, error: "You don't have permission to reject events" }
     }
 
-    const eventResult = await db.select().from(events).where(eq(events.id, eventId)).limit(1)
+    const eventResult = await db.select(eventsColumns).from(events).where(eq(events.id, eventId)).limit(1)
     const existingEvent = eventResult[0]
 
     if (!existingEvent) return { success: false, error: "Event not found" }

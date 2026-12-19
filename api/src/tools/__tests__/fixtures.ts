@@ -207,7 +207,7 @@ export async function createToolsFixture(databaseUrl: string): Promise<ToolsFixt
             }
             if (userIds.length > 0) {
                 await cleanupClient.query(
-                    'DELETE FROM "user" WHERE id = ANY($1::uuid[])',
+                    "DELETE FROM \"user\" WHERE id = ANY($1::uuid[])",
                     [userIds],
                 )
             }

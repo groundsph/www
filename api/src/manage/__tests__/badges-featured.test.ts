@@ -54,7 +54,7 @@ async function databaseReady(): Promise<boolean> {
     if (!databaseUrl) return false
     try {
         await withDatabase(async (client) => {
-            await client.query('SELECT 1 FROM "user" LIMIT 0')
+            await client.query("SELECT 1 FROM \"user\" LIMIT 0")
             await client.query("SELECT 1 FROM badge_definitions LIMIT 0")
             await client.query("SELECT 1 FROM user_badges LIMIT 0")
             await client.query("SELECT 1 FROM featured_schedules LIMIT 0")
@@ -354,7 +354,7 @@ async function cleanup(): Promise<void> {
             )
         }
         if (createdUserIds.length > 0) {
-            await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [
+            await client.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [
                 createdUserIds,
             ])
         }

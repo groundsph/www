@@ -1,4 +1,5 @@
-import { Pool, type QueryResultRow } from "pg"
+import type { Pool, QueryResultRow } from "pg"
+import { getPgPool } from "../pg"
 import type { RateLimitSubjectType } from "./subject"
 
 export interface RateLimitConsumeInput {
@@ -54,17 +55,11 @@ export class DatabaseRateLimitStore implements RateLimitStore {
     }
 
     private getPool(): Pool {
-        if (this.pool) return this.pool
-        const connectionString = this.connectionString ?? process.env.DATABASE_URL
-        if (!connectionString) {
-            throw new Error("DATABASE_URL is required for rate limiting")
+        if (!this.pool) {
+            this.pool = getPgPool({
+                connectionString: this.connectionString ?? process.env.DATABASE_URL,
+            })
         }
-        this.pool = new Pool({
-            connectionString,
-            allowExitOnIdle: true,
-            idleTimeoutMillis: 10_000,
-            connectionTimeoutMillis: 5_000,
-        })
         return this.pool
     }
 
@@ -142,7 +137,7 @@ export class DatabaseRateLimitStore implements RateLimitStore {
         if (this.ownsPool && this.pool) {
             const pool = this.pool
             this.pool = null
-            await pool.end()
+            await pool.end().catch(() => {})
         }
     }
 }

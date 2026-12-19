@@ -1,8 +1,9 @@
 import { createHash, randomBytes } from "node:crypto"
-import { Pool, type PoolClient } from "pg"
+import type { PoolClient } from "pg"
+import { getPgPool as getPool } from "../pg"
 import { ApiError } from "../contract/errors"
 import { publicCafeWhere } from "../explore/filters"
-import { getManilaDayWindow } from "../explore/manila-calendar"
+import { getManilaDayWindow } from "../manila"
 
 /** Visit tokens are short-lived: presence is a judgement about now. */
 export const VISIT_TOKEN_TTL_MS = 5 * 60 * 1000
@@ -75,23 +76,6 @@ interface VisitRow {
     cafe_id: string
     visited_at: Date
     companions: string[] | null
-}
-
-let pool: Pool | null = null
-
-function getPool(): Pool {
-    if (!pool) {
-        const connectionString = process.env.DATABASE_URL
-        if (!connectionString) {
-            throw new Error("DATABASE_URL is required for visits")
-        }
-        pool = new Pool({
-            connectionString,
-            allowExitOnIdle: true,
-            idleTimeoutMillis: 10_000,
-        })
-    }
-    return pool
 }
 
 function iso(value: Date | string | null | undefined): string | null {

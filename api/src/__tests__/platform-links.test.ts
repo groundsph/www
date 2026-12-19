@@ -100,4 +100,77 @@ describe("shared link resolution", () => {
         const body = (await response.json()) as { error: { code: string } }
         expect(body.error.code).toBe("validation_failed")
     })
+    test("a signed-in caller shortens a shared link and the short address resolves back to the same target", async () => {
+        const appWithSession = createApp({
+            identity: {
+            resolveSession: async (request) => {
+                const id = request.headers.get("x-test-user")
+                if (!id) return null
+                return {
+                    id: `session-${id}`,
+                    userId: id,
+                    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+                    user: { id, email: `${id}@example.test`, name: "Test" },
+                }
+            },
+            loadProfile: async (id) =>
+                id
+                    ? {
+                          id,
+                          username: "tester",
+                          role: "user",
+                          isPrivate: false,
+                          profileCompleted: true,
+                          moderatorRegions: [],
+                      }
+                    : null,
+            },
+        })
+
+        const anonymous = await appWithSession.handle(
+            new Request("http://localhost/v1/platform/links", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                    url: "https://grounds.ph/cafes/kapihan-ni-kuya?utm_source=share",
+                }),
+            }),
+        )
+        expect(anonymous.status).toBe(401)
+
+        const shortened = await appWithSession.handle(
+            new Request("http://localhost/v1/platform/links", {
+                method: "POST",
+                headers: {
+                    "content-type": "application/json",
+                    "x-test-user": "sharer",
+                },
+                body: JSON.stringify({
+                    url: "https://grounds.ph/cafes/kapihan-ni-kuya?utm_source=share",
+                }),
+            }),
+        )
+        expect(shortened.status).toBe(200)
+        const body = (await shortened.json()) as {
+            short_url: string
+            url: string
+            target: Record<string, unknown>
+        }
+        expect(body.url).toBe(body.short_url)
+        expect(body.short_url.startsWith("https://grounds.ph/s/")).toBe(true)
+        expect(body.target).toEqual({
+            type: "cafe",
+            slug: "kapihan-ni-kuya",
+            params: {},
+        })
+
+        const resolved = await appWithSession.handle(
+            new Request(
+                `http://localhost/v1/platform/links/resolve?url=${encodeURIComponent(body.short_url)}`,
+            ),
+        )
+        expect(resolved.status).toBe(200)
+        expect(await resolved.json()).toEqual(body.target)
+    })
+
 })

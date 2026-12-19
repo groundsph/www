@@ -19,7 +19,7 @@ async function reachable(url: string | null): Promise<string | null> {
     try {
         await client.connect()
         await client.query(
-            'SELECT role, profile_completed, is_private, moderator_regions, username FROM "user" LIMIT 0',
+            "SELECT role, profile_completed, is_private, moderator_regions, username FROM \"user\" LIMIT 0",
         )
         return url
     } catch {
@@ -143,7 +143,7 @@ describe("profile read from the database", () => {
                 expect(staffAfter.status).toBe(404)
             } finally {
                 await withClient(url, async (client) => {
-                    await client.query('DELETE FROM "user" WHERE id = $1', [userId])
+                    await client.query("DELETE FROM \"user\" WHERE id = $1", [userId])
                 })
             }
         },

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
-import { Pool } from "pg"
+import type { Pool } from "pg"
+import { getPgPool as getPool } from "../pg"
 import { normalizeAllergens } from "@/utils/allergens"
 import { toPublicProfile } from "./profile-projection"
 import type {
@@ -30,23 +31,6 @@ const PROFILE_COLUMNS = `
     created_at,
     updated_at
 `
-
-let pool: Pool | null = null
-
-function getPool(): Pool {
-    if (!pool) {
-        const connectionString = process.env.DATABASE_URL
-        if (!connectionString) {
-            throw new Error("DATABASE_URL is required for identity settings")
-        }
-        pool = new Pool({
-            connectionString,
-            allowExitOnIdle: true,
-            idleTimeoutMillis: 10_000,
-        })
-    }
-    return pool
-}
 
 function iso(value: unknown): string | null {
     if (value === null || value === undefined) return null
@@ -167,7 +151,7 @@ export async function updateProfile(
 
 export async function loadPrivacy(userId: string): Promise<boolean> {
     const result = await getPool().query(
-        'SELECT is_private FROM "user" WHERE id = $1 LIMIT 1',
+        "SELECT is_private FROM \"user\" WHERE id = $1 LIMIT 1",
         [userId],
     )
     return Boolean(result.rows[0]?.is_private)

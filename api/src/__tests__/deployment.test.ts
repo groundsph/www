@@ -129,4 +129,32 @@ describe("Dokploy deployment manifest", () => {
         expect(manifest.tunnel.targetApplication).toBe("groundsph-api")
         expect(manifest.tunnel.targetPort).toBe(api.port)
     })
+    test("the API image and watch paths include every shared root module the API imports", () => {
+        const manifest = readManifest()
+        const api = manifest.applications["groundsph-api"]
+        const dockerfile = fs.readFileSync(
+            path.join(repoRoot, "api", "Dockerfile"),
+            "utf8",
+        )
+        const sharedFiles = [
+            "utils/allergens.ts",
+            "utils/auth/profile-provisioning.ts",
+            "utils/owner/owner-editable-fields.ts",
+            "utils/payment-methods.ts",
+            "utils/types/blog-blocks.ts",
+            "utils/storage/types.ts",
+            "utils/storage/helpers.ts",
+            "utils/storage/factory.ts",
+            "utils/storage/providers/cloudflare-r2.ts",
+            "utils/leaderboard.ts",
+            "utils/filters.ts",
+            "utils/ph-regions.ts",
+            "utils/date/leaderboard-months.ts",
+        ]
+        for (const file of sharedFiles) {
+            expect(dockerfile).toContain(`COPY ${file} ./${file}`)
+        }
+        expect(shouldDeploy(api, ["utils/allergens.ts"])).toBe(true)
+    })
+
 })

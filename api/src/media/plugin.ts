@@ -1,4 +1,5 @@
 import { Elysia, t } from "elysia"
+import type { PoolClient } from "pg"
 import { ApiError } from "../contract/errors"
 import {
     BUCKET_CONFIGS,
@@ -30,6 +31,7 @@ import {
     deleteMediaUpload,
     getMediaUpload,
     markMediaUploadReady,
+    withMediaIdempotency,
 } from "./repository"
 
 export interface SessionUser {
@@ -104,13 +106,33 @@ function validationError(field: string, reason: string): never {
     throw new ApiError("validation_failed", { details: { field, reason } })
 }
 
+function readIdempotencyKey(request: Request): string | null {
+    const raw = request.headers.get("idempotency-key")
+    if (raw === null) return null
+    const key = raw.trim()
+    if (key.length === 0 || key.length > 255) {
+        throw new ApiError("validation_failed", {
+            details: {
+                issues: [
+                    {
+                        path: "idempotency-key",
+                        message:
+                            "Idempotency key must be between 1 and 255 characters.",
+                    },
+                ],
+            },
+        })
+    }
+    return key
+}
+
 function fullObjectKey(bucket: string, path: string): string {
     return `${bucket}/${path}`
 }
 
-async function loadUploadRow(id: string) {
+async function loadUploadRow(id: string, client?: PoolClient) {
     if (!UUID_RE.test(id)) throw new ApiError("not_found")
-    const row = await getMediaUpload(id)
+    const row = await getMediaUpload(id, client)
     if (!row) throw new ApiError("not_found")
     return row
 }
@@ -224,48 +246,66 @@ export function mediaPlugin(options: MediaOptions = {}) {
                     size: body.size,
                 })
                 const path = buildObjectPath(user.id, body.filename.trim(), body.cafe_id)
-                const expiresAt = new Date(
-                    Date.now() + PRESIGNED_UPLOAD_TTL_SECONDS * 1000
-                )
-                const store = await storage()
-                const presigned = await store.createPresignedUploadUrl(
-                    checked.bucket,
-                    path,
+                const idempotencyKey = readIdempotencyKey(request)
+                const outcome = await withMediaIdempotency(
                     {
-                        contentType: checked.contentType,
-                        expiresIn: PRESIGNED_UPLOAD_TTL_SECONDS,
-                    }
-                )
-                if (!presigned.success || !presigned.signedUrl) {
-                    throw new ApiError("internal_error")
-                }
-
-                const row = await createMediaUpload({
-                    userId: user.id,
-                    purpose: checked.purpose,
-                    bucket: checked.bucket,
-                    objectPath: path,
-                    filename: body.filename.trim(),
-                    declaredContentType: checked.contentType,
-                    declaredSize: body.size,
-                    checksumSha256: body.checksum_sha256 ?? null,
-                    status: "pending",
-                    expiresAt,
-                })
-
-                set.status = 201
-                return {
-                    upload_id: row.id,
-                    method: "PUT",
-                    url: presigned.signedUrl,
-                    headers: presigned.headers ?? {
-                        "content-type": checked.contentType,
+                        userId: user.id,
+                        operation: "create_upload",
+                        idempotencyKey,
                     },
-                    object_key: fullObjectKey(checked.bucket, path),
-                    expires_at: expiresAt.toISOString(),
-                    max_bytes: checked.maxBytes,
-                    accepted_content_types: checked.acceptedTypes,
-                }
+                    async (client) => {
+                        const expiresAt = new Date(
+                            Date.now() + PRESIGNED_UPLOAD_TTL_SECONDS * 1000
+                        )
+                        const store = await storage()
+                        const presigned = await store.createPresignedUploadUrl(
+                            checked.bucket,
+                            path,
+                            {
+                                contentType: checked.contentType,
+                                expiresIn: PRESIGNED_UPLOAD_TTL_SECONDS,
+                            }
+                        )
+                        if (!presigned.success || !presigned.signedUrl) {
+                            throw new ApiError("internal_error")
+                        }
+
+                        const row = await createMediaUpload(
+                            {
+                                userId: user.id,
+                                purpose: checked.purpose,
+                                bucket: checked.bucket,
+                                objectPath: path,
+                                filename: body.filename.trim(),
+                                declaredContentType: checked.contentType,
+                                declaredSize: body.size,
+                                checksumSha256: body.checksum_sha256 ?? null,
+                                status: "pending",
+                                expiresAt,
+                            },
+                            client,
+                        )
+
+                        return {
+                            status: 201,
+                            body: {
+                                upload_id: row.id,
+                                method: "PUT",
+                                url: presigned.signedUrl,
+                                headers: presigned.headers ?? {
+                                    "content-type": checked.contentType,
+                                },
+                                object_key: fullObjectKey(checked.bucket, path),
+                                expires_at: expiresAt.toISOString(),
+                                max_bytes: checked.maxBytes,
+                                accepted_content_types: checked.acceptedTypes,
+                            },
+                        }
+                    },
+                )
+
+                set.status = outcome.status
+                return outcome.body
             },
             {
                 body: createUploadBody,
@@ -278,68 +318,91 @@ export function mediaPlugin(options: MediaOptions = {}) {
         )
         .post(
             "/v1/media/uploads/:id/complete",
-            async ({ params, request }) => {
+            async ({ params, request, set }) => {
                 const user = requireSession(await resolveSession(request))
-                const row = await loadUploadRow(params.id)
-                if (row.userId !== user.id) throw new ApiError("forbidden")
+                const idempotencyKey = readIdempotencyKey(request)
+                const outcome = await withMediaIdempotency(
+                    {
+                        userId: user.id,
+                        operation: `complete_upload:${params.id}`,
+                        idempotencyKey,
+                    },
+                    async (client) => {
+                        const row = await loadUploadRow(params.id, client)
+                        if (row.userId !== user.id) throw new ApiError("forbidden")
 
-                if (row.status === "ready") {
-                    return completedResponse(row)
-                }
-                if (row.status !== "pending") {
-                    throw new ApiError("not_found")
-                }
+                        if (row.status === "ready") {
+                            return { status: 200, body: completedResponse(row) }
+                        }
+                        if (row.status !== "pending") {
+                            throw new ApiError("not_found")
+                        }
 
-                const store = await storage()
-                const head = await store.head(
-                    row.bucket as StorageBucket,
-                    row.objectPath
+                        const store = await storage()
+                        const head = await store.head(
+                            row.bucket as StorageBucket,
+                            row.objectPath
+                        )
+                        if (!head.success) throw new ApiError("internal_error")
+                        if (!head.exists) {
+                            validationError(
+                                "object",
+                                "Uploaded object was not found in storage"
+                            )
+                        }
+
+                        const prefix = await store.readPrefix(
+                            row.bucket as StorageBucket,
+                            row.objectPath,
+                            OBJECT_PREFIX_BYTES
+                        )
+                        if (!prefix.success || !prefix.bytes) {
+                            throw new ApiError("internal_error")
+                        }
+
+                        const validation = validateStoredObject({
+                            bucket: row.bucket as StorageBucket,
+                            filename: row.filename,
+                            declaredContentType: row.declaredContentType,
+                            declaredSize: row.declaredSize,
+                            actualSize: head.size ?? -1,
+                            actualContentType: head.contentType ?? "",
+                            headBytes: prefix.bytes,
+                        })
+                        if (!validation.valid) {
+                            validationError(validation.field, validation.error)
+                        }
+
+                        const config = BUCKET_CONFIGS[row.bucket as StorageBucket]
+                        const publicUrl = config.isPublic
+                            ? store.getPublicUrl(row.bucket as StorageBucket, row.objectPath)
+                            : null
+                        const completedAt = new Date()
+                        await markMediaUploadReady(
+                            row.id,
+                            {
+                                actualContentType: validation.contentType,
+                                actualSize: head.size ?? row.declaredSize,
+                                publicUrl,
+                                completedAt,
+                            },
+                            client,
+                        )
+
+                        return {
+                            status: 200,
+                            body: completedResponse({
+                                ...row,
+                                actualContentType: validation.contentType,
+                                actualSize: head.size ?? row.declaredSize,
+                                publicUrl,
+                            }),
+                        }
+                    },
                 )
-                if (!head.success) throw new ApiError("internal_error")
-                if (!head.exists) {
-                    validationError("object", "Uploaded object was not found in storage")
-                }
 
-                const prefix = await store.readPrefix(
-                    row.bucket as StorageBucket,
-                    row.objectPath,
-                    OBJECT_PREFIX_BYTES
-                )
-                if (!prefix.success || !prefix.bytes) {
-                    throw new ApiError("internal_error")
-                }
-
-                const validation = validateStoredObject({
-                    bucket: row.bucket as StorageBucket,
-                    filename: row.filename,
-                    declaredContentType: row.declaredContentType,
-                    declaredSize: row.declaredSize,
-                    actualSize: head.size ?? -1,
-                    actualContentType: head.contentType ?? "",
-                    headBytes: prefix.bytes,
-                })
-                if (!validation.valid) {
-                    validationError(validation.field, validation.error)
-                }
-
-                const config = BUCKET_CONFIGS[row.bucket as StorageBucket]
-                const publicUrl = config.isPublic
-                    ? store.getPublicUrl(row.bucket as StorageBucket, row.objectPath)
-                    : null
-                const completedAt = new Date()
-                await markMediaUploadReady(row.id, {
-                    actualContentType: validation.contentType,
-                    actualSize: head.size ?? row.declaredSize,
-                    publicUrl,
-                    completedAt,
-                })
-
-                return completedResponse({
-                    ...row,
-                    actualContentType: validation.contentType,
-                    actualSize: head.size ?? row.declaredSize,
-                    publicUrl,
-                })
+                set.status = outcome.status
+                return outcome.body
             },
             {
                 params: t.Object({ id: t.String() }),

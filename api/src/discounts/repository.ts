@@ -1,4 +1,5 @@
-import { Pool, type PoolClient } from "pg"
+import type { PoolClient } from "pg"
+import { closePgPools, getPgPool as getPool } from "../pg"
 
 export type DiscountType = "percentage" | "fixed_amount" | "free_item"
 
@@ -25,23 +26,6 @@ export interface PublicCampaign {
     end_date: string
     terms_and_conditions: string | null
     image_url: string | null
-}
-
-let pool: Pool | null = null
-
-function getPool(): Pool {
-    if (!pool) {
-        const connectionString = process.env.DATABASE_URL
-        if (!connectionString) {
-            throw new Error("DATABASE_URL is required for discounts")
-        }
-        pool = new Pool({
-            connectionString,
-            allowExitOnIdle: true,
-            idleTimeoutMillis: 10_000,
-        })
-    }
-    return pool
 }
 
 const PUBLIC_CAMPAIGN_SELECT = `
@@ -526,8 +510,5 @@ export async function claimVoucherByCode(input: {
 }
 
 export async function closeDiscountsPool(): Promise<void> {
-    if (!pool) return
-    const current = pool
-    pool = null
-    await current.end().catch(() => {})
+    await closePgPools(process.env.DATABASE_URL)
 }

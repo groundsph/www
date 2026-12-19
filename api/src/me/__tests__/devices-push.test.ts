@@ -132,7 +132,7 @@ afterEach(async () => {
     if (!databaseUrl) return
     const database = await db()
     if (createdUsers.length > 0) {
-        await database.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [
+        await database.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [
             createdUsers,
         ])
     }
@@ -464,7 +464,7 @@ describe("devices and push", () => {
             })
             expect(payload.grounds.deep_link).toEqual(payload.deep_link)
             expect(typeof payload.deep_link).toBe("object")
-            expect(JSON.stringify(payload)).not.toContain('"deep_link":"')
+            expect(JSON.stringify(payload)).not.toContain("\"deep_link\":\"")
 
             // Another user cannot touch this device.
             const other = await createUser()

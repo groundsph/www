@@ -24,8 +24,11 @@ interface UseCafeImagesOptions {
     cafeId: string
     initial: { thumbnail: string | null; gallery: string[] }
     save: (patch: CafeImagesPatch) => Promise<ActionResult>
-    /** Deletes the stored object. Only ever called after a successful save. */
-    removeFile: (url: string) => Promise<ActionResult>
+    /**
+     * Deletes a replaced stored object after a successful save. Omit when the
+     * save action itself already deletes objects the patch removed.
+     */
+    removeFile?: (url: string) => Promise<ActionResult>
     debounceMs?: number
     maxGallery?: number
 }
@@ -91,10 +94,12 @@ export function useCafeImages(options: UseCafeImagesOptions) {
                 // orphaned-image sweep already covers.
                 const replaced = replacedCoversRef.current
                 replacedCoversRef.current = []
-                for (const url of replaced) {
-                    const deletion = await removeFile(url)
-                    if (!deletion.success) {
-                        console.warn("Replaced cafe cover still in storage:", url, deletion.error)
+                if (removeFile) {
+                    for (const url of replaced) {
+                        const deletion = await removeFile(url)
+                        if (!deletion.success) {
+                            console.warn("Replaced cafe cover still in storage:", url, deletion.error)
+                        }
                     }
                 }
             } else {
@@ -188,9 +193,11 @@ export function useCafeImages(options: UseCafeImagesOptions) {
         setSaveState({ dirty: false, saving: false, lastSavedAt: new Date(), error: null })
 
         // Only now is it safe to drop the bytes: nothing references them any more.
-        const deletion = await removeFile(removed)
-        if (!deletion.success) {
-            console.warn("Cafe image removed from the database but not from storage:", removed, deletion.error)
+        if (removeFile) {
+            const deletion = await removeFile(removed)
+            if (!deletion.success) {
+                console.warn("Cafe image removed from the database but not from storage:", removed, deletion.error)
+            }
         }
     }, [gallery, removeFile, save])
 
@@ -213,7 +220,7 @@ export function useCafeImages(options: UseCafeImagesOptions) {
 
         setSaveState({ dirty: false, saving: false, lastSavedAt: new Date(), error: null })
 
-        if (previous) {
+        if (previous && removeFile) {
             const deletion = await removeFile(previous)
             if (!deletion.success) {
                 console.warn("Cafe cover removed from the database but not from storage:", previous, deletion.error)
