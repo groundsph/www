@@ -7,6 +7,7 @@ import {
     listErrorCodes,
     type ContractOptions,
 } from "./contract"
+import { inboundRoutes } from "./inbound/kofi"
 import { mediaPlugin, type MediaOptions } from "./media"
 import {
     recordClientError,
@@ -176,6 +177,7 @@ export function createApp(options: CreateAppOptions = {}) {
                 ...options.sync,
             }),
         )
+        .use(inboundRoutes)
 
     app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
 
