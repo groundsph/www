@@ -17,14 +17,14 @@ by someone who should not see it. Misses the review queues.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/93
 **Tracker state:** blocked
-**Status:** ready
+**Status:** done
 
-- [ ] [test] Submitting a mall verification requires a document and queues the request; it does not set
+- [x] [test] Submitting a mall verification requires a document and queues the request; it does not set
   the mall flag directly
-- [ ] [test] A claim on a cafe the caller does not own is refused, and the proof document is not readable
+- [x] [test] A claim on a cafe the caller does not own is refused, and the proof document is not readable
   by the claimant
-- [ ] [test] A verification request is queued and does not mark the cafe verified
-- [ ] [test] Claiming supporter status requires proof the caller owns the payment; supplying another
+- [x] [test] A verification request is queued and does not mark the cafe verified
+- [x] [test] Claiming supporter status requires proof the caller owns the payment; supplying another
   person's address is refused
-- [ ] [test] Proof documents are readable only through a short-lived signed address issued to staff
-- [ ] [inspect] The report names what proof a supporter claim requires
+- [x] [test] Proof documents are readable only through a short-lived signed address issued to staff
+- [x] [inspect] The report names what proof a supporter claim requires
