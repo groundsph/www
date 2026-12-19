@@ -48,6 +48,10 @@ import {
     readClientVersion,
     versioningPlugin,
 } from "./platform"
+import {
+    entitlementRoutes,
+    type EntitlementPluginOptions,
+} from "./entitlements"
 import { rateLimitPlugin, type RateLimitPluginOptions } from "./rate-limit"
 import { registerCommunityEvents } from "./community"
 import { registerExploreRoutes, type ExploreOptions } from "./explore"
@@ -273,6 +277,7 @@ export type CreateAppOptions = ContractOptions &
         explore?: ExploreOptions
         sync?: SyncPluginOptions
         proofStorage?: ProofStorage
+        entitlements?: EntitlementPluginOptions
     }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -317,6 +322,12 @@ export function createApp(options: CreateAppOptions = {}) {
         )
         .use(manageUsersPlugin())
         .use(inboundRoutes)
+        .use(
+            entitlementRoutes({
+                ...options.entitlements,
+                databaseUrl: options.databaseUrl,
+            }),
+        )
         .use(blogPlugin())
         .use(manageBadgesPlugin())
         .use(manageFeaturedPlugin())
