@@ -12,6 +12,7 @@ import {
     type ContractOptions,
 } from "./contract"
 import { blogPlugin } from "./blog"
+import { submissionsPlugin, type SubmissionsOptions } from "./submissions"
 import { discountsPlugin, type DiscountsOptions } from "./discounts"
 import { inboundRoutes } from "./inbound/kofi"
 import { mediaPlugin, type MediaOptions } from "./media"
@@ -301,6 +302,7 @@ export type CreateAppOptions = ContractOptions &
         entitlements?: EntitlementPluginOptions
         visits?: VisitsOptions
         ai?: AiOptions
+        submissions?: SubmissionsOptions
     }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -367,6 +369,7 @@ export function createApp(options: CreateAppOptions = {}) {
         )
         .use(blogPlugin())
         .use(visitsPlugin(options.visits))
+        .use(submissionsPlugin(options.submissions))
         .use(manageBadgesPlugin())
         .use(manageFeaturedPlugin())
         .use(manageModerationPlugin())

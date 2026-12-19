@@ -3,6 +3,7 @@ import { blogOperations } from "./blog"
 import { communityOperations } from "./community-operations"
 import { exploreOperations } from "./explore"
 import { savedListOperations } from "./saved-lists"
+import { submissionOperations } from "./submissions"
 
 function limitFromInput(input: unknown): number {
     if (
@@ -68,6 +69,7 @@ export const operations: DifferentialOperation[] = [
     ...communityOperations,
     ...exploreOperations,
     ...savedListOperations,
+    ...submissionOperations,
     {
         name: "community:events:list",
         kind: "read",

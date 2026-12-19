@@ -15,14 +15,14 @@ unbounded contact form. Misses the review queue.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/90
 **Tracker state:** blocked
-**Status:** ready
+**Status:** done
 
-- [ ] [test] A signed-in person submits a cafe with photos and staged menu items, and duplicate detection
+- [x] [test] A signed-in person submits a cafe with photos and staged menu items, and duplicate detection
   by name and proximity still applies
-- [ ] [test] A submission whose menu reaches five available items creates the cafe with a price level
+- [x] [test] A submission whose menu reaches five available items creates the cafe with a price level
   derived from its items (the submitter's selection is the fallback below five items)
-- [ ] [test] A submitted cafe is queued for review and does not appear publicly
-- [ ] [test] A retry with the same idempotency key does not create a second submission
-- [ ] [test] The contact form is rate limited and does not require a session
-- [ ] [test] A submission's uploaded objects are validated before the submission is accepted
-- [ ] [inspect] The differential harness reports a submission as leaving equivalent stored state
+- [x] [test] A submitted cafe is queued for review and does not appear publicly
+- [x] [test] A retry with the same idempotency key does not create a second submission
+- [x] [test] The contact form is rate limited and does not require a session
+- [x] [test] A submission's uploaded objects are validated before the submission is accepted
+- [x] [inspect] The differential harness reports a submission as leaving equivalent stored state

@@ -25,6 +25,9 @@
       "name": "community"
     },
     {
+      "name": "contact"
+    },
+    {
       "name": "discounts"
     },
     {
@@ -53,6 +56,9 @@
     },
     {
       "name": "search"
+    },
+    {
+      "name": "submissions"
     },
     {
       "name": "tools"
@@ -13491,6 +13497,145 @@
           },
           "404": {
             "description": "not_found — The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/contact": {
+      "post": {
+        "operationId": "postV1Contact",
+        "tags": [
+          "contact"
+        ],
+        "summary": "Send an unauthenticated contact message",
+        "x-auth-requirement": "public",
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "email",
+                  "subject",
+                  "message"
+                ],
+                "properties": {
+                  "name": {
+                    "minLength": 2,
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "email": {
+                    "minLength": 3,
+                    "maxLength": 320,
+                    "type": "string"
+                  },
+                  "subject": {
+                    "minLength": 3,
+                    "maxLength": 300,
+                    "type": "string"
+                  },
+                  "message": {
+                    "minLength": 10,
+                    "maxLength": 10000,
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "malformed_request — The request could not be parsed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "payload_too_large — The request payload is too large.",
             "content": {
               "application/json": {
                 "schema": {
@@ -64551,6 +64696,542 @@
           },
           "403": {
             "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/submissions/cafes": {
+      "post": {
+        "operationId": "postV1SubmissionsCafes",
+        "tags": [
+          "submissions"
+        ],
+        "summary": "Submit a new cafe for review",
+        "x-auth-requirement": "session",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "region",
+                  "province",
+                  "city_municipality",
+                  "lat",
+                  "lng",
+                  "price_level"
+                ],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "description": {
+                    "maxLength": 300,
+                    "type": "string"
+                  },
+                  "region": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "province": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "city_municipality": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "area": {
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "address_display": {
+                    "maxLength": 300,
+                    "type": "string"
+                  },
+                  "lat": {
+                    "anyOf": [
+                      {
+                        "minimum": -90,
+                        "maximum": 90,
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "lng": {
+                    "anyOf": [
+                      {
+                        "minimum": -180,
+                        "maximum": 180,
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "price_level": {
+                    "anyOf": [
+                      {
+                        "const": "budget",
+                        "type": "string"
+                      },
+                      {
+                        "const": "mid",
+                        "type": "string"
+                      },
+                      {
+                        "const": "premium",
+                        "type": "string"
+                      },
+                      {
+                        "const": "luxury",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "coffee_style": {
+                    "anyOf": [
+                      {
+                        "const": "classic",
+                        "type": "string"
+                      },
+                      {
+                        "const": "artisan",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "payment_methods": {
+                    "maxLength": 500,
+                    "type": "string"
+                  },
+                  "has_wifi": {
+                    "type": "boolean"
+                  },
+                  "has_smoking": {
+                    "type": "boolean"
+                  },
+                  "has_sockets": {
+                    "type": "boolean"
+                  },
+                  "has_parking": {
+                    "type": "boolean"
+                  },
+                  "has_aircon": {
+                    "type": "boolean"
+                  },
+                  "is_pet_friendly": {
+                    "type": "boolean"
+                  },
+                  "has_outdoor_seating": {
+                    "type": "boolean"
+                  },
+                  "has_indoor_seating": {
+                    "type": "boolean"
+                  },
+                  "has_restroom": {
+                    "type": "boolean"
+                  },
+                  "has_bidet": {
+                    "type": "boolean"
+                  },
+                  "has_non_dairy": {
+                    "type": "boolean"
+                  },
+                  "has_decaf": {
+                    "type": "boolean"
+                  },
+                  "milk_options": {
+                    "type": "array",
+                    "items": {
+                      "maxLength": 100,
+                      "type": "string"
+                    }
+                  },
+                  "serves_food": {
+                    "type": "boolean"
+                  },
+                  "is_work_friendly": {
+                    "type": "boolean"
+                  },
+                  "operating_hours": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^(.*)$": {}
+                      }
+                    }
+                  },
+                  "socials": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^(.*)$": {}
+                      }
+                    }
+                  },
+                  "website_url": {
+                    "maxLength": 2048,
+                    "type": "string"
+                  },
+                  "phone": {
+                    "maxLength": 50,
+                    "type": "string"
+                  },
+                  "email": {
+                    "maxLength": 320,
+                    "type": "string"
+                  },
+                  "specialty": {
+                    "type": "array",
+                    "items": {
+                      "maxLength": 100,
+                      "type": "string"
+                    }
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "maxLength": 100,
+                      "type": "string"
+                    }
+                  },
+                  "brew_methods": {
+                    "type": "array",
+                    "items": {
+                      "maxLength": 100,
+                      "type": "string"
+                    }
+                  },
+                  "roaster": {
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "is_hidden_gem": {
+                    "type": "boolean"
+                  },
+                  "finding_hint": {
+                    "maxLength": 1000,
+                    "type": "string"
+                  },
+                  "is_chain": {
+                    "type": "boolean"
+                  },
+                  "is_halal_certified": {
+                    "type": "boolean"
+                  },
+                  "straw_type": {
+                    "maxLength": 50,
+                    "type": "string"
+                  },
+                  "straw_type_other": {
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "thumbnail_upload_id": {
+                    "maxLength": 64,
+                    "type": "string"
+                  },
+                  "thumbnail_url": {
+                    "maxLength": 2048,
+                    "type": "string"
+                  },
+                  "gallery_upload_ids": {
+                    "maxItems": 12,
+                    "type": "array",
+                    "items": {
+                      "maxLength": 64,
+                      "type": "string"
+                    }
+                  },
+                  "gallery_urls": {
+                    "maxItems": 12,
+                    "type": "array",
+                    "items": {
+                      "maxLength": 2048,
+                      "type": "string"
+                    }
+                  },
+                  "menu_items": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "category",
+                        "price"
+                      ],
+                      "properties": {
+                        "name": {
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "type": "string"
+                        },
+                        "category": {
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "type": "string"
+                        },
+                        "price": {
+                          "minimum": 0,
+                          "maximum": 100000,
+                          "type": "number"
+                        },
+                        "description": {
+                          "maxLength": 1000,
+                          "type": "string"
+                        },
+                        "image_upload_id": {
+                          "maxLength": 64,
+                          "type": "string"
+                        },
+                        "image_url": {
+                          "maxLength": 2048,
+                          "type": "string"
+                        },
+                        "is_available": {
+                          "type": "boolean"
+                        },
+                        "is_signature": {
+                          "type": "boolean"
+                        },
+                        "is_food": {
+                          "type": "boolean"
+                        },
+                        "is_hot": {
+                          "type": "boolean"
+                        },
+                        "is_cold": {
+                          "type": "boolean"
+                        },
+                        "is_vegan": {
+                          "type": "boolean"
+                        },
+                        "is_vegetarian": {
+                          "type": "boolean"
+                        },
+                        "allergens": {
+                          "type": "array",
+                          "items": {
+                            "maxLength": 64,
+                            "type": "string"
+                          }
+                        },
+                        "calories": {
+                          "anyOf": [
+                            {
+                              "minimum": 0,
+                              "maximum": 100000,
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "minimum": 0,
+                                  "maximum": 100000,
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "size_options": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "label",
+                              "price"
+                            ],
+                            "properties": {
+                              "label": {
+                                "minLength": 1,
+                                "maxLength": 100,
+                                "type": "string"
+                              },
+                              "price": {
+                                "minimum": 0,
+                                "maximum": 100000,
+                                "type": "number"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "id",
+                    "cafe_id",
+                    "slug",
+                    "status",
+                    "is_published",
+                    "warnings"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "cafe_id": {
+                      "type": "string"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": "pending",
+                      "type": "string"
+                    },
+                    "is_published": {
+                      "const": false,
+                      "type": "boolean"
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "malformed_request — The request could not be parsed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "payload_too_large — The request payload is too large.",
             "content": {
               "application/json": {
                 "schema": {
