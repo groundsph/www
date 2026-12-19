@@ -32,6 +32,7 @@ import {
     versioningPlugin,
 } from "./platform"
 import { rateLimitPlugin, type RateLimitPluginOptions } from "./rate-limit"
+import { syncPlugin, type SyncPluginOptions } from "./sync"
 import {
     AUTH_MOUNT_PATH,
     authGuardPlugin,
@@ -140,6 +141,7 @@ export type CreateAppOptions = ContractOptions &
         identity?: IdentityOptions
         platform?: PlatformConfig
         rateLimit?: RateLimitPluginOptions
+        sync?: SyncPluginOptions
     }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -165,6 +167,15 @@ export function createApp(options: CreateAppOptions = {}) {
             })
         )
         .use(rateLimitPlugin(options.rateLimit))
+        .use(
+            syncPlugin({
+                databaseUrl: options.databaseUrl,
+                platform,
+                resolveSession:
+                    options.identity?.resolveSession ?? options.resolveSession,
+                ...options.sync,
+            }),
+        )
 
     app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
 

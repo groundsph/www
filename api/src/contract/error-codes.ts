@@ -30,6 +30,11 @@ export const ERROR_CODE_DEFINITIONS = {
         retryable: false,
         message: "The requested resource was not found.",
     },
+    conflict: {
+        status: 409,
+        retryable: false,
+        message: "The resource changed since it was read.",
+    },
     payload_too_large: {
         status: 413,
         retryable: false,
