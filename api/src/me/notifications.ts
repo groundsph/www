@@ -1,6 +1,6 @@
-import { db } from "@/db"
-import { and, count, eq, keysetAfter, keysetOrderBy } from "./drizzle"
+import { and, count, eq } from "drizzle-orm"
 import { notifications } from "@/db/schema"
+import { getDatabase } from "../db"
 import { ApiError } from "../contract/errors"
 import type { Viewer } from "../identity"
 import { apiPath } from "../platform"
@@ -8,6 +8,8 @@ import {
     buildPage,
     defineList,
     defineSorts,
+    keysetAfter,
+    keysetOrderBy,
     listQuerySchema,
     parseListQuery,
 } from "../query"
@@ -59,6 +61,7 @@ export async function listNotifications(
     userId: string,
     query: Record<string, unknown>,
 ) {
+    const db = getDatabase()
     const parsed = parseListQuery(query, NOTIFICATION_LIST)
     const cursorCondition = parsed.cursor
         ? keysetAfter(notifications.createdAt, notifications.id, parsed.cursor)
@@ -93,6 +96,7 @@ export async function listNotifications(
 }
 
 export async function unreadNotificationCount(userId: string): Promise<number> {
+    const db = getDatabase()
     const [row] = await db
         .select({ count: count() })
         .from(notifications)
@@ -110,6 +114,7 @@ export async function markNotificationRead(
     notificationId: string,
 ) {
     if (!UUID_RE.test(notificationId)) throw new ApiError("not_found")
+    const db = getDatabase()
     const [updated] = await db
         .update(notifications)
         .set({ read: true })
@@ -125,6 +130,7 @@ export async function markNotificationRead(
 }
 
 export async function markAllNotificationsRead(userId: string) {
+    const db = getDatabase()
     const updated = await db
         .update(notifications)
         .set({ read: true })

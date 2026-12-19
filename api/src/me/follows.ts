@@ -1,6 +1,6 @@
-import { db } from "@/db"
-import { and, count, eq, keysetAfter, keysetOrderBy } from "./drizzle"
+import { and, count, eq } from "drizzle-orm"
 import { followRequests, user, userFollows } from "@/db/schema"
+import { getDatabase } from "../db"
 import { ApiError } from "../contract/errors"
 import type { Viewer } from "../identity"
 import { apiPath } from "../platform"
@@ -8,6 +8,8 @@ import {
     buildPage,
     defineList,
     defineSorts,
+    keysetAfter,
+    keysetOrderBy,
     listQuerySchema,
     parseListQuery,
 } from "../query"
@@ -40,6 +42,7 @@ interface TargetUser {
 }
 
 async function resolveTargetUser(username: string): Promise<TargetUser> {
+    const db = getDatabase()
     const [row] = await db
         .select({
             id: user.id,
@@ -82,6 +85,7 @@ export async function followUserByUsername(
     viewer: Viewer,
     username: string,
 ) {
+    const db = getDatabase()
     const target = await resolveTargetUser(username)
     if (viewer.id === target.id) {
         throw new ApiError("validation_failed", {
@@ -167,6 +171,7 @@ export async function unfollowUserByUsername(
     viewer: Viewer,
     username: string,
 ) {
+    const db = getDatabase()
     const target = await resolveTargetUser(username)
     await db
         .delete(userFollows)
@@ -205,6 +210,7 @@ export async function listFollowRequests(
     userId: string,
     query: Record<string, unknown>,
 ) {
+    const db = getDatabase()
     const parsed = parseListQuery(query, FOLLOW_REQUEST_LIST)
     const cursorCondition = parsed.cursor
         ? keysetAfter(followRequests.createdAt, followRequests.id, parsed.cursor)
@@ -251,6 +257,7 @@ export async function listFollowRequests(
 export async function pendingFollowRequestCount(
     userId: string,
 ): Promise<number> {
+    const db = getDatabase()
     const [row] = await db
         .select({ count: count() })
         .from(followRequests)
@@ -268,6 +275,7 @@ export async function acceptFollowRequest(
     requestId: string,
 ) {
     if (!UUID_RE.test(requestId)) throw new ApiError("not_found")
+    const db = getDatabase()
     const accepted = await db.transaction(async (tx) => {
         const [request] = await tx
             .select({
@@ -307,6 +315,7 @@ export async function declineFollowRequest(
     requestId: string,
 ) {
     if (!UUID_RE.test(requestId)) throw new ApiError("not_found")
+    const db = getDatabase()
     const updated = await db
         .update(followRequests)
         .set({ status: "declined", updatedAt: new Date() })
@@ -323,6 +332,7 @@ export async function declineFollowRequest(
 }
 
 export async function followCountsForUsername(username: string) {
+    const db = getDatabase()
     const target = await resolveTargetUser(username)
     const [[followersRow], [followingRow]] = await Promise.all([
         db
@@ -344,6 +354,7 @@ export async function followRelationshipForUsername(
     viewer: Viewer,
     username: string,
 ) {
+    const db = getDatabase()
     const target = await resolveTargetUser(username)
     const empty = {
         is_following: false,

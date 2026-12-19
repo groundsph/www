@@ -1,7 +1,7 @@
 import { t } from "elysia"
-import { db } from "@/db"
-import { and, desc, eq, inArray } from "./drizzle"
+import { and, desc, eq, inArray } from "drizzle-orm"
 import { cafeVisits, cafes, user, userFollows } from "@/db/schema"
+import { getDatabase } from "../db"
 import { ApiError } from "../contract/errors"
 import type { Viewer } from "../identity"
 import { apiPath } from "../platform"
@@ -140,6 +140,7 @@ function serializeGroup(group: GroupedCafeFeed) {
 }
 
 export async function followedUsersFeed(userId: string, limit: number) {
+    const db = getDatabase()
     const followingRows = await db
         .select({ followingId: userFollows.followingId })
         .from(userFollows)
