@@ -32,6 +32,7 @@ import {
     versioningPlugin,
 } from "./platform"
 import { rateLimitPlugin, type RateLimitPluginOptions } from "./rate-limit"
+import { registerMeRoutes } from "./me"
 import {
     AUTH_MOUNT_PATH,
     authGuardPlugin,
@@ -361,6 +362,8 @@ export function createApp(options: CreateAppOptions = {}) {
             summary: "Published error codes",
         },
     })
+
+    registerMeRoutes(app)
 
     return app
 }
