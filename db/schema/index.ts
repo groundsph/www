@@ -9,6 +9,7 @@ export * from "./platform"
 export * from "./rate-limit"
 export * from "./sync"
 export * from "./entitlements"
+export * from "./devices"
 
 // Explicit exports for social tables
 export { followRequests } from "./tables"
