@@ -246,6 +246,13 @@
       "when": 1797674000000,
       "tag": "0037_ai_durable_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797680000000,
+      "tag": "0038_devices_push_preferences",
+      "breakpoints": true
     }
   ]
 }

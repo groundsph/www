@@ -9,6 +9,16 @@ export interface RouteRegistrar {
         handler: (context: never) => unknown,
         options?: Record<string, unknown>,
     ): unknown
+    patch(
+        path: string,
+        handler: (context: never) => unknown,
+        options?: Record<string, unknown>,
+    ): unknown
+    put(
+        path: string,
+        handler: (context: never) => unknown,
+        options?: Record<string, unknown>,
+    ): unknown
     delete(
         path: string,
         handler: (context: never) => unknown,

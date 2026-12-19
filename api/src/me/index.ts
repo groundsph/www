@@ -2,6 +2,8 @@ import type { AnyElysia } from "elysia"
 import { registerFeedRoutes } from "./feed"
 import { registerFollowRoutes } from "./follows"
 import { registerNotificationRoutes } from "./notifications"
+import { registerDeviceRoutes } from "./devices"
+import { registerNotificationPreferenceRoutes } from "./notification-preferences"
 import { registerRecordRoutes } from "./records"
 import { registerSavedListRoutes } from "./saved-lists"
 import { registerMeRoutes as registerMeIdentityRoutes } from "./routes"
@@ -11,6 +13,8 @@ export function registerMeRoutes(app: unknown): void {
     const routes = app as AnyElysia
     const registrar = app as RouteRegistrar
     registerMeIdentityRoutes(routes)
+    registerDeviceRoutes(registrar)
+    registerNotificationPreferenceRoutes(registrar)
     registerNotificationRoutes(registrar)
     registerFollowRoutes(registrar)
     registerFeedRoutes(registrar)
@@ -41,3 +45,39 @@ export type {
     MeSession,
     PublicProfile,
 } from "./types"
+export {
+    collapseIdentifierFor,
+    buildPushPayload,
+    deliverPushNotification,
+    isEnvironmentMismatch,
+    isInvalidTokenResult,
+    type ApnsPayload,
+    type ApnsPushRequest,
+    type DeliverPushOptions,
+    type DeliverPushResult,
+    type PrunedToken,
+    type PushDeliveryAttempt,
+    type PushNotificationInput,
+    type PushTransport,
+    type PushTransportMessage,
+    type PushTransportResult,
+    type StructuredDeepLink,
+} from "./push"
+export { pruneInvalidToken } from "./devices"
+export {
+    isNotificationEnabled,
+    listNotificationPreferences,
+    loadActiveDevicesForUser,
+    pruneInvalidPushToken,
+    saveNotificationPreferences,
+    upsertDevice,
+    updateDevice,
+    deleteDevice,
+    registerWidgetPushToken,
+    type ApnsEnvironment,
+    type DeviceInput,
+    type DevicePatch,
+    type DeviceRecord,
+    type NotificationPreferenceRecord,
+    type WidgetPushTokenRecord,
+} from "./device-repository"

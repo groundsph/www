@@ -15,13 +15,13 @@ change and a token that should have been pruned. Misses the push service's own d
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/103
 **Tracker state:** blocked
-**Status:** ready
+**Status:** done
 
-- [ ] [test] Registering the same device with a new token updates the record rather than creating a second
-- [ ] [test] A widget push token is registered separately from the notification token
-- [ ] [test] A person reads and changes their notification preferences, and a disabled type is not sent
-- [ ] [test] Deleting a device removes its tokens
-- [ ] [test] An invalid token reported by the push service is pruned
-- [ ] [test] A notification payload carries a structured deep link, never a URL for the client to parse
-- [ ] [inspect] The report names the collapse identifier used so a burst of events becomes one
+- [x] [test] Registering the same device with a new token updates the record rather than creating a second
+- [x] [test] A widget push token is registered separately from the notification token
+- [x] [test] A person reads and changes their notification preferences, and a disabled type is not sent
+- [x] [test] Deleting a device removes its tokens
+- [x] [test] An invalid token reported by the push service is pruned
+- [x] [test] A notification payload carries a structured deep link, never a URL for the client to parse
+- [x] [inspect] The report names the collapse identifier used so a burst of events becomes one
   notification
