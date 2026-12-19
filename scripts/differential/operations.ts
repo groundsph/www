@@ -1,5 +1,6 @@
 import type { DifferentialOperation } from "@/utils/differential"
 import { blogOperations } from "./blog"
+import { communityOperations } from "./community-operations"
 import { exploreOperations } from "./explore"
 
 function limitFromInput(input: unknown): number {
@@ -33,6 +34,7 @@ function sortEventsById(value: unknown): unknown {
  */
 export const operations: DifferentialOperation[] = [
     ...blogOperations,
+    ...communityOperations,
     ...exploreOperations,
     {
         name: "community:events:list",

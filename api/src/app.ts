@@ -55,6 +55,7 @@ import {
 } from "./entitlements"
 import { rateLimitPlugin, type RateLimitPluginOptions } from "./rate-limit"
 import { registerCommunityEvents } from "./community"
+import { registerCommunityCuration } from "./community/curation"
 import { registerExploreRoutes, type ExploreOptions } from "./explore"
 import { createToolsHandlers } from "./tools"
 import { syncPlugin, type SyncPluginOptions } from "./sync"
@@ -642,6 +643,10 @@ export function createApp(options: CreateAppOptions = {}) {
     registerMeRoutes(app)
 
     registerCommunityEvents(app)
+
+    registerCommunityCuration(app, {
+        resolveSession: options.identity?.resolveSession ?? options.resolveSession,
+    })
 
     registerAccountRoutes(app, {
         ...options.account,
