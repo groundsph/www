@@ -116,6 +116,7 @@ function buildRateLimitApp(options: {
         },
     })
     app.get("/v1/rate-limit-test", () => ({ ok: true }), {
+        auth: "public",
         rateLimit: {
             scope: options.scope,
             limit: options.limit ?? 1,
@@ -240,6 +241,7 @@ describe("database rate limiting", () => {
 import { startServer } from ${JSON.stringify(serverModule)}
 const app = createApp()
 app.get("/v1/rate-limit-shared", () => ({ ok: true }), {
+    auth: "public",
     rateLimit: {
         scope: process.env.RATE_LIMIT_SCOPE!,
         limit: 2,

@@ -5,7 +5,7 @@ import { API_PREFIX, apiPath } from ".."
 describe("versioned HTTP surface", () => {
     test("API routes are served under /v1 and not from the unprefixed path", async () => {
         const app = createApp()
-        app.get(apiPath("/probe"), () => ({ ok: true }))
+        app.get(apiPath("/probe"), () => ({ ok: true }), { auth: "public" })
 
         const versioned = await app.handle(new Request("http://localhost/v1/probe"))
         expect(versioned.status).toBe(200)
@@ -109,7 +109,7 @@ describe("deprecation", () => {
                 },
             ],
         })
-        app.get("/v1/legacy/declared", () => ({ legacy: true }))
+        app.get("/v1/legacy/declared", () => ({ legacy: true }), { auth: "public" })
 
         const legacy = await app.handle(
             new Request("http://localhost/v1/legacy/declared"),
@@ -146,6 +146,7 @@ describe("deprecation", () => {
     test("a route declared with the deprecated macro is announced and listed", async () => {
         const app = createApp()
         app.get("/v1/legacy/macro", () => ({ legacy: true }), {
+            auth: "public",
             deprecated: {
                 deprecated_at: "2026-12-11T00:00:00.000Z",
                 sunset_at: sunset,
@@ -184,7 +185,7 @@ describe("client version gate", () => {
             minimumClientVersion: "2.0.0",
             latestClientVersion: "2.4.0",
         })
-        app.get("/v1/gated", () => ({ ok: true }))
+        app.get("/v1/gated", () => ({ ok: true }), { auth: "public" })
 
         const response = await app.handle(
             new Request("http://localhost/v1/gated", {
@@ -221,7 +222,7 @@ describe("client version gate", () => {
             minimumClientVersion: "2.0.0",
             latestClientVersion: "2.4.0",
         })
-        app.get("/v1/gated", () => ({ ok: true }))
+        app.get("/v1/gated", () => ({ ok: true }), { auth: "public" })
 
         const headerSets: Array<Record<string, string>> = [
             { "x-client-version": "2.0.0" },

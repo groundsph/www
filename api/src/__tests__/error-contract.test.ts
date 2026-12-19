@@ -53,23 +53,24 @@ function buildErrorApp() {
 
     app.post("/test/validation", ({ body }) => ({ body }), {
         body: t.Object({ name: t.String() }),
+        auth: "public",
     })
     app.get("/test/not-found", () => {
         throw new ApiError("not_found")
-    })
+    }, { auth: "public" })
     app.get("/test/forbidden", () => {
         throw new ApiError("forbidden")
-    })
+    }, { auth: "public" })
     app.get("/test/unauthenticated", () => {
         throw new ApiError("unauthenticated")
-    })
+    }, { auth: "public" })
     app.get("/test/rate-limited", () => {
         throw new ApiError("rate_limited", { retryAfterSeconds: 30 })
-    })
-    app.post("/test/echo", ({ body }) => ({ body }))
+    }, { auth: "public" })
+    app.post("/test/echo", ({ body }) => ({ body }), { auth: "public" })
     app.get("/test/unhandled", () => {
         throw new Error("INTERNAL_SECRET_SHOULD_NOT_LEAK")
-    })
+    }, { auth: "public" })
     return app
 }
 
@@ -93,6 +94,7 @@ describe("request and response contract", () => {
         const app = buildErrorApp()
         app.post("/test/json", ({ body }) => ({ body }), {
             body: t.Object({ value: t.String() }),
+            auth: "public",
         })
         const response = await app.handle(
             new Request("http://localhost/test/json", {
@@ -171,7 +173,7 @@ describe("request and response contract", () => {
                 const error = new Error("DB_PASSWORD_IS_HUNTER2")
                 error.stack = "Error: DB_PASSWORD_IS_HUNTER2\n at secret-file.ts:42:7"
                 throw error
-            })
+            }, { auth: "public" })
 
             const response = await app.handle(new Request("http://localhost/test/secret-boom"))
             const raw = await response.text()
@@ -192,6 +194,7 @@ describe("request and response contract", () => {
         const app = createApp()
         app.get("/test/bad-response", () => ({ count: "definitely-not-a-number" as unknown as number }), {
             response: t.Object({ count: t.Number() }),
+            auth: "public",
         })
 
         const response = await app.handle(new Request("http://localhost/test/bad-response"))
@@ -258,6 +261,7 @@ describe("request and response contract", () => {
         const schemaViolationApp = createApp()
         schemaViolationApp.get("/test/bad-response", () => ({ count: "nope" as unknown as number }), {
             response: t.Object({ count: t.Number() }),
+            auth: "public",
         })
         const schemaResponse = await schemaViolationApp.handle(
             new Request("http://localhost/test/bad-response"),
@@ -278,9 +282,10 @@ describe("request and response contract", () => {
 
     test("a numeric path parameter is routed without a server error", async () => {
         const app = createApp()
-        app.get("/v1/smoke/:id", ({ params }) => ({ id: params.id }))
+        app.get("/v1/smoke/:id", ({ params }) => ({ id: params.id }), { auth: "public" })
         app.get("/v1/numeric/:id", ({ params }) => ({ id: params.id, kind: typeof params.id }), {
             params: t.Object({ id: t.Numeric() }),
+            auth: "public",
         })
 
         const smoke = await app.handle(new Request("http://localhost/v1/smoke/12345"))

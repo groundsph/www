@@ -235,9 +235,9 @@ function buildConformanceApp(fixture: Fixture, access: "public" | "admin" = "pub
     })
 
     if (access === "public") {
-        app.get("/v1/__conformance/items", handler, { query: querySchema })
+        app.get("/v1/__conformance/items", handler, { query: querySchema, auth: "public" })
     } else {
-        app.get("/v1/__conformance/admin/items", handler, { query: querySchema })
+        app.get("/v1/__conformance/admin/items", handler, { query: querySchema, auth: "public" })
     }
 
     app.get(
@@ -273,7 +273,7 @@ function buildConformanceApp(fixture: Fixture, access: "public" | "admin" = "pub
                 },
             })
         },
-        { query: t.Object({ include: t.Optional(t.String()) }) },
+        { query: t.Object({ include: t.Optional(t.String()) }), auth: "public" },
     )
 
     return app

@@ -32,6 +32,12 @@ import {
     versioningPlugin,
 } from "./platform"
 import { rateLimitPlugin, type RateLimitPluginOptions } from "./rate-limit"
+import {
+    AUTH_MOUNT_PATH,
+    authGuardPlugin,
+    handleAuthRequest,
+    type IdentityOptions,
+} from "./identity"
 
 export const READINESS_TIMEOUT_MS = 2000
 
@@ -131,15 +137,27 @@ export type CreateAppOptions = ContractOptions &
     MediaOptions &
     PlatformOptions & {
         databaseUrl?: string
+        identity?: IdentityOptions
         platform?: PlatformConfig
         rateLimit?: RateLimitPluginOptions
     }
 
 export function createApp(options: CreateAppOptions = {}) {
     const platform = options.platform ?? loadPlatformConfig(process.env, options)
+    const allowedOrigins = options.allowedOrigins
+        ? [...options.allowedOrigins]
+        : undefined
     const app = new Elysia({ systemRouter: false })
         .use(contractPlugin(options))
         .use(versioningPlugin(platform))
+        .use(
+            authGuardPlugin({
+                ...options.identity,
+                resolveSession: options.identity?.resolveSession ?? options.resolveSession,
+                allowedOrigins,
+                authMountPath: AUTH_MOUNT_PATH,
+            }),
+        )
         .use(
             mediaPlugin({
                 resolveSession: options.resolveSession,
@@ -147,6 +165,8 @@ export function createApp(options: CreateAppOptions = {}) {
             })
         )
         .use(rateLimitPlugin(options.rateLimit))
+
+    app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
 
     const health = () => ({ status: "ok" })
     const ready = async ({ set }: { set: { status?: number | string } }) => {
@@ -173,27 +193,31 @@ export function createApp(options: CreateAppOptions = {}) {
         latest_app_version: platform.latestAppVersion,
     })
 
-    app.get("/healthz", health)
-    app.get("/readyz", ready)
+    app.get("/healthz", health, { auth: "public" })
+    app.get("/readyz", ready, { auth: "public" })
     app.get(apiPath("/platform/health"), health, {
+        auth: "public",
         detail: {
             tags: ["platform"],
             summary: "Liveness check",
         },
     })
     app.get(apiPath("/platform/readyz"), ready, {
+        auth: "public",
         detail: {
             tags: ["platform"],
             summary: "Readiness check",
         },
     })
     app.get(apiPath("/health"), health, {
+        auth: "public",
         detail: {
             tags: ["platform"],
             summary: "Liveness check",
         },
     })
     app.get(apiPath("/readyz"), ready, {
+        auth: "public",
         detail: {
             tags: ["platform"],
             summary: "Readiness check",
@@ -201,6 +225,7 @@ export function createApp(options: CreateAppOptions = {}) {
     })
     app.get(apiPath("/platform/meta"), meta, {
         response: { 200: metaSchema },
+        auth: "public",
         detail: {
             tags: ["platform"],
             summary: "API metadata and connectivity probe",
@@ -208,6 +233,7 @@ export function createApp(options: CreateAppOptions = {}) {
     })
     app.get(apiPath("/meta"), meta, {
         response: { 200: metaSchema },
+        auth: "public",
         detail: {
             tags: ["platform"],
             summary: "API metadata and connectivity probe",
@@ -215,6 +241,7 @@ export function createApp(options: CreateAppOptions = {}) {
     })
     app.get(apiPath("/platform/version"), version, {
         response: { 200: versionSchema },
+        auth: "public",
         detail: {
             tags: ["platform"],
             summary: "Current API version and supported client versions",
@@ -222,13 +249,16 @@ export function createApp(options: CreateAppOptions = {}) {
     })
     app.get(apiPath("/version"), version, {
         response: { 200: versionSchema },
+        auth: "public",
         detail: {
             tags: ["platform"],
             summary: "Current API version and supported client versions",
         },
     })
-    app.get(apiPath("/platform/status"), async () =>
-        buildStatusReport(options.databaseUrl, platform),
+    app.get(
+        apiPath("/platform/status"),
+        async () => buildStatusReport(options.databaseUrl, platform),
+        { auth: "public" },
     )
     app.get(apiPath("/platform/flags"), async ({ request, set }) => {
         const appVersion = readClientVersion(request.headers)
@@ -254,7 +284,7 @@ export function createApp(options: CreateAppOptions = {}) {
             },
             server_time: new Date().toISOString(),
         }
-    })
+    }, { auth: "public" })
     app.post(
         apiPath("/platform/client-errors"),
         async ({ request, body, set }) => {
@@ -297,7 +327,7 @@ export function createApp(options: CreateAppOptions = {}) {
             set.status = 202
             return { accepted: true, report_id: reportId }
         },
-        { body: clientErrorBodySchema },
+        { body: clientErrorBodySchema, auth: "public" },
     )
     app.get(
         apiPath("/platform/links/resolve"),
@@ -305,10 +335,11 @@ export function createApp(options: CreateAppOptions = {}) {
             set.headers["cache-control"] = "public, max-age=300"
             return resolveSharedLink(query.url)
         },
-        { query: linkResolveQuerySchema },
+        { query: linkResolveQuerySchema, auth: "public" },
     )
     app.get(apiPath("/platform/deprecations"), deprecations, {
         response: { 200: deprecationListSchema },
+        auth: "public",
         detail: {
             tags: ["platform"],
             summary: "Machine-readable deprecation list",
@@ -316,6 +347,7 @@ export function createApp(options: CreateAppOptions = {}) {
     })
     app.get(apiPath("/meta/deprecations"), deprecations, {
         response: { 200: deprecationListSchema },
+        auth: "public",
         detail: {
             tags: ["platform"],
             summary: "Machine-readable deprecation list",
@@ -323,6 +355,7 @@ export function createApp(options: CreateAppOptions = {}) {
     })
     app.get(apiPath("/errors"), () => ({ errors: listErrorCodes() }), {
         response: { 200: errorCodeListSchema },
+        auth: "public",
         detail: {
             tags: ["platform"],
             summary: "Published error codes",
