@@ -6,7 +6,9 @@ import {
     integer,
     real,
     boolean,
+    jsonb,
     index,
+    primaryKey,
 } from "drizzle-orm/pg-core"
 
 import { cafes } from "./tables"
@@ -125,5 +127,30 @@ export const voucherRedemptionLogs = pgTable(
         userIdIdx: index("voucher_redemption_logs_user_id_idx").on(table.userId),
         cafeIdIdx: index("voucher_redemption_logs_cafe_id_idx").on(table.cafeId),
         createdAtIdx: index("voucher_redemption_logs_created_at_idx").on(table.createdAt),
+    })
+)
+
+// ============================================================================
+// DISCOUNT CLAIM IDEMPOTENCY TABLE
+// ============================================================================
+
+export const discountClaimIdempotencyKeys = pgTable(
+    "discount_claim_idempotency_keys",
+    {
+        userId: uuid("user_id")
+            .notNull()
+            .references(() => user.id, { onDelete: "cascade" }),
+        operation: text("operation").notNull(),
+        idempotencyKey: text("idempotency_key").notNull(),
+        responseStatus: integer("response_status").notNull().default(200),
+        responseBody: jsonb("response_body").notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true })
+            .defaultNow()
+            .notNull(),
+    },
+    (table) => ({
+        pk: primaryKey({
+            columns: [table.userId, table.operation, table.idempotencyKey],
+        }),
     })
 )

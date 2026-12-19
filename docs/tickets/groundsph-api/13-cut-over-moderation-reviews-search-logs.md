@@ -14,7 +14,7 @@ per-person counts read a person's record from the authentication table.
 moderation rules.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/59
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] No action in this batch references the profile table

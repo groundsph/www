@@ -15,11 +15,11 @@ delivery path.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/81
 **Tracker state:** blocked
-**Status:** ready
+**Status:** done
 
-- [ ] [test] A person reads only their own notifications; no endpoint accepts a user identifier for them
-- [ ] [test] Marking one notification read and marking all read both work, and the unread count agrees
-- [ ] [test] Following a private profile creates a request rather than a follow
-- [ ] [test] A person accepts and declines a follow request, and the counts agree
-- [ ] [test] The feed contains check-ins from followed people only and excludes **Test cafes**
-- [ ] [inspect] The report names how the feed groups check-ins and confirms it matches the website
+- [x] [test] A person reads only their own notifications; no endpoint accepts a user identifier for them
+- [x] [test] Marking one notification read and marking all read both work, and the unread count agrees
+- [x] [test] Following a private profile creates a request rather than a follow
+- [x] [test] A person accepts and declines a follow request, and the counts agree
+- [x] [test] The feed contains check-ins from followed people only and excludes **Test cafes**
+- [x] [inspect] The report names how the feed groups check-ins and confirms it matches the website

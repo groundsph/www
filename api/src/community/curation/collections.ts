@@ -300,7 +300,8 @@ export async function createCollection(
         .leftJoin(user, eq(collections.userId, user.id))
         .where(eq(collections.id, inserted.id))
         .limit(1)) as CollectionListRow[]
-    return row ? mapCollectionListItem(row) : { id: inserted.id, slug: inserted.slug, title }
+    if (!row) throw new ApiError("internal_error")
+    return mapCollectionListItem(row)
 }
 
 export interface CollectionDetailRow {
@@ -516,6 +517,7 @@ export async function getCollectionBySlug(
         hasSaved,
         is_owner: viewerId === row.userId,
         isOwner: viewerId === row.userId,
+        user_id: row.userId,
     }
 }
 
@@ -563,7 +565,11 @@ export async function updateCollection(
 ) {
     if (!isUuid(id)) throw new ApiError("not_found")
     const [existing] = await db
-        .select({ userId: collections.userId, slug: collections.slug })
+        .select({
+            userId: collections.userId,
+            slug: collections.slug,
+            title: collections.title,
+        })
         .from(collections)
         .where(eq(collections.id, id))
         .limit(1)
@@ -606,7 +612,7 @@ export async function updateCollection(
         success: true,
         id,
         slug: updates.slug ?? existing.slug,
-        title: updates.title,
+        title: updates.title ?? existing.title,
     }
 }
 

@@ -35,6 +35,29 @@ import {
     updateCrawl,
 } from "./crawls"
 import { resolveBetterAuthSession } from "../../identity/session"
+import {
+    collectionCafeMutationResponseSchema,
+    collectionCafeRemovalResponseSchema,
+    collectionCreateResponseSchema,
+    collectionDeleteResponseSchema,
+    collectionDetailSchema,
+    collectionEditSchema,
+    collectionLikeResponseSchema,
+    collectionListResponseSchema,
+    collectionSaveResponseSchema,
+    collectionUpdateResponseSchema,
+    crawlCreateResponseSchema,
+    crawlDeleteResponseSchema,
+    crawlDetailSchema,
+    crawlLikeResponseSchema,
+    crawlListResponseSchema,
+    crawlReorderResponseSchema,
+    crawlReportResponseSchema,
+    crawlSaveResponseSchema,
+    crawlUpdateResponseSchema,
+    savedCollectionListResponseSchema,
+    savedCrawlListResponseSchema,
+} from "./schemas"
 import { createOptionalViewerResolver } from "./shared"
 
 type RouteContext = {
@@ -133,6 +156,7 @@ export function registerCommunityCuration(
         {
             query: collectionListQuerySchema,
             auth: "public",
+            response: { 200: collectionListResponseSchema },
             detail: {
                 tags: ["community"],
                 summary: "Public collections with cursor pagination, sort and search",
@@ -150,6 +174,7 @@ export function registerCommunityCuration(
         {
             body: collectionBodySchema,
             auth: "session",
+            response: { 201: collectionCreateResponseSchema },
             detail: { tags: ["community"], summary: "Create a collection" },
         },
     )
@@ -167,6 +192,7 @@ export function registerCommunityCuration(
         {
             params: t.Object({ id: t.String() }),
             auth: "public",
+            response: { 200: collectionDetailSchema },
             detail: { tags: ["community"], summary: "A public collection by slug" },
         },
     )
@@ -178,6 +204,7 @@ export function registerCommunityCuration(
         {
             params: t.Object({ id: t.String() }),
             auth: "session",
+            response: { 200: collectionEditSchema },
             detail: { tags: ["community"], summary: "The caller's collection for editing" },
         },
     )
@@ -194,6 +221,7 @@ export function registerCommunityCuration(
             params: t.Object({ id: t.String() }),
             body: collectionBodySchema,
             auth: "session",
+            response: { 200: collectionUpdateResponseSchema },
             detail: { tags: ["community"], summary: "Update the caller's collection" },
         },
     )
@@ -205,6 +233,7 @@ export function registerCommunityCuration(
         {
             params: t.Object({ id: t.String() }),
             auth: "session",
+            response: { 200: collectionDeleteResponseSchema },
             detail: { tags: ["community"], summary: "Delete the caller's collection" },
         },
     )
@@ -221,6 +250,7 @@ export function registerCommunityCuration(
             params: t.Object({ id: t.String() }),
             body: collectionBodySchema,
             auth: "session",
+            response: { 200: collectionCafeMutationResponseSchema },
             detail: { tags: ["community"], summary: "Add a cafe to the caller's collection" },
         },
     )
@@ -236,6 +266,7 @@ export function registerCommunityCuration(
         {
             params: t.Object({ id: t.String(), cafeId: t.String() }),
             auth: "session",
+            response: { 200: collectionCafeRemovalResponseSchema },
             detail: {
                 tags: ["community"],
                 summary: "Remove a cafe from the caller's collection",
@@ -250,6 +281,7 @@ export function registerCommunityCuration(
         {
             params: t.Object({ id: t.String() }),
             auth: "session",
+            response: { 200: collectionLikeResponseSchema },
             detail: { tags: ["community"], summary: "Toggle a like on a collection" },
         },
     )
@@ -261,6 +293,7 @@ export function registerCommunityCuration(
         {
             params: t.Object({ id: t.String() }),
             auth: "session",
+            response: { 200: collectionSaveResponseSchema },
             detail: { tags: ["community"], summary: "Toggle saving a collection" },
         },
     )
@@ -272,6 +305,7 @@ export function registerCommunityCuration(
         {
             query: collectionListQuerySchema,
             auth: "session",
+            response: { 200: collectionListResponseSchema },
             detail: { tags: ["community"], summary: "The caller's own collections" },
         },
     )
@@ -283,6 +317,7 @@ export function registerCommunityCuration(
         {
             query: collectionSavedQuerySchema,
             auth: "session",
+            response: { 200: savedCollectionListResponseSchema },
             detail: { tags: ["community"], summary: "Collections the caller saved" },
         },
     )
@@ -294,6 +329,7 @@ export function registerCommunityCuration(
         {
             query: crawlListQuerySchema,
             auth: "public",
+            response: { 200: crawlListResponseSchema },
             detail: {
                 tags: ["community"],
                 summary: "Public crawls with cursor pagination, sort and search",
@@ -311,6 +347,7 @@ export function registerCommunityCuration(
         {
             body: crawlBodySchema,
             auth: "session",
+            response: { 201: crawlCreateResponseSchema },
             detail: { tags: ["community"], summary: "Create a crawl" },
         },
     )
@@ -328,6 +365,7 @@ export function registerCommunityCuration(
         {
             params: t.Object({ slug: t.String() }),
             auth: "public",
+            response: { 200: crawlDetailSchema },
             detail: { tags: ["community"], summary: "A public crawl by slug" },
         },
     )
@@ -345,6 +383,7 @@ export function registerCommunityCuration(
         {
             params: t.Object({ id: t.String() }),
             auth: "public",
+            response: { 200: crawlDetailSchema },
             detail: { tags: ["community"], summary: "A public crawl by id" },
         },
     )
@@ -361,6 +400,7 @@ export function registerCommunityCuration(
             params: t.Object({ id: t.String() }),
             body: crawlBodySchema,
             auth: "session",
+            response: { 200: crawlUpdateResponseSchema },
             detail: { tags: ["community"], summary: "Update the caller's crawl" },
         },
     )
@@ -377,6 +417,7 @@ export function registerCommunityCuration(
             params: t.Object({ id: t.String() }),
             body: actionBodySchema,
             auth: "session",
+            response: { 200: crawlReorderResponseSchema },
             detail: { tags: ["community"], summary: "Reorder stops in the caller's crawl" },
         },
     )
@@ -388,6 +429,7 @@ export function registerCommunityCuration(
         {
             params: t.Object({ id: t.String() }),
             auth: "session",
+            response: { 200: crawlDeleteResponseSchema },
             detail: { tags: ["community"], summary: "Delete the caller's crawl" },
         },
     )
@@ -399,6 +441,7 @@ export function registerCommunityCuration(
         {
             params: t.Object({ id: t.String() }),
             auth: "session",
+            response: { 200: crawlLikeResponseSchema },
             detail: { tags: ["community"], summary: "Toggle a like on a crawl" },
         },
     )
@@ -410,6 +453,7 @@ export function registerCommunityCuration(
         {
             params: t.Object({ id: t.String() }),
             auth: "session",
+            response: { 200: crawlSaveResponseSchema },
             detail: { tags: ["community"], summary: "Toggle saving a crawl" },
         },
     )
@@ -426,6 +470,7 @@ export function registerCommunityCuration(
             params: t.Object({ id: t.String() }),
             body: actionBodySchema,
             auth: "session",
+            response: { 200: crawlReportResponseSchema },
             detail: { tags: ["community"], summary: "Report a crawl once" },
         },
     )
@@ -436,6 +481,7 @@ export function registerCommunityCuration(
         {
             query: crawlListQuerySchema,
             auth: "session",
+            response: { 200: crawlListResponseSchema },
             detail: { tags: ["community"], summary: "The caller's own crawls" },
         },
     )
@@ -446,6 +492,7 @@ export function registerCommunityCuration(
         {
             query: crawlSavedQuerySchema,
             auth: "session",
+            response: { 200: savedCrawlListResponseSchema },
             detail: { tags: ["community"], summary: "Crawls the caller saved" },
         },
     )

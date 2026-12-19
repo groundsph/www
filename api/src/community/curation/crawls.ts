@@ -483,7 +483,11 @@ export async function updateCrawl(
 ) {
     if (!isUuid(id)) throw new ApiError("not_found")
     const [existing] = await db
-        .select({ userId: cafeCrawls.userId, slug: cafeCrawls.slug })
+        .select({
+            userId: cafeCrawls.userId,
+            slug: cafeCrawls.slug,
+            title: cafeCrawls.title,
+        })
         .from(cafeCrawls)
         .where(eq(cafeCrawls.id, id))
         .limit(1)
@@ -542,7 +546,7 @@ export async function updateCrawl(
         success: true,
         id,
         slug: updates.slug ?? existing.slug,
-        title: updates.title,
+        title: updates.title ?? existing.title,
     }
 }
 
