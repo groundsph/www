@@ -28,3 +28,9 @@ export {
     type Viewer,
     type ViewerProfile,
 } from "./types"
+export {
+    assertOwnership,
+    canManageResource,
+    type OwnedResource,
+    type OwnedResourceKind,
+} from "./ownership"

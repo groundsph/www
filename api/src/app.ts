@@ -15,6 +15,7 @@ import { blogPlugin } from "./blog"
 import { discountsPlugin, type DiscountsOptions } from "./discounts"
 import { inboundRoutes } from "./inbound/kofi"
 import { mediaPlugin, type MediaOptions } from "./media"
+import { inventoryPlugin } from "./inventory"
 import {
     manageBadgesPlugin,
     manageFeaturedPlugin,
@@ -331,6 +332,7 @@ export function createApp(options: CreateAppOptions = {}) {
             }),
         )
         .use(rateLimitPlugin(options.rateLimit))
+        .use(inventoryPlugin())
         .use(discountsPlugin(options.discounts))
         .use(
             syncPlugin({

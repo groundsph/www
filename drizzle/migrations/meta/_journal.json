@@ -232,6 +232,13 @@
       "when": 1797671000000,
       "tag": "0035_entitlements",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797672500000,
+      "tag": "0036_inventory_history_entry_type",
+      "breakpoints": true
     }
   ]
 }
