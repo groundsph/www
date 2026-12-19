@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import type { SQL } from "drizzle-orm"
+import { PgDialect } from "drizzle-orm/pg-core"
 import {
     blogPosts,
     blogReports,
@@ -36,6 +38,7 @@ type QueryRecord = {
     from?: unknown
     joins: unknown[]
     selection?: Record<string, unknown>
+    whereCondition?: SQL
     values?: unknown
     set?: unknown
     grouped?: unknown[]
@@ -67,7 +70,9 @@ function fakeBuilder(record: QueryRecord) {
     chain("leftJoin", (table) => {
         record.joins.push(table)
     })
-    chain("where")
+    chain("where", (condition) => {
+        record.whereCondition = condition as SQL
+    })
     chain("orderBy")
     chain("groupBy", (...args) => {
         record.grouped = args
@@ -561,7 +566,7 @@ describe("blog report joins", () => {
 })
 
 describe("global search", () => {
-    it("searches user names and usernames and keeps the private flag", async () => {
+    it("searches public user names and usernames and excludes private profiles at the query level", async () => {
         respond = (record) => {
             if (record.kind !== "select") return []
             if (record.from === user) {
@@ -569,9 +574,16 @@ describe("global search", () => {
                     {
                         id: "user-1",
                         username: "alice",
-                        displayName: "Alice Private",
+                        displayName: "Alice Public",
                         avatarUrl: "https://cdn.grounds.ph/a.png",
-                        isPrivate: true,
+                        isPrivate: false,
+                    },
+                    {
+                        id: "user-2",
+                        username: "alice_null",
+                        displayName: "Alice Null Private",
+                        avatarUrl: null,
+                        isPrivate: null,
                     },
                 ]
             }
@@ -579,18 +591,30 @@ describe("global search", () => {
         }
 
         const results = await search.globalSearch("alice")
-        const userResult = results.find((result) => result.type === "user")
+        const userResults = results.filter((result) => result.type === "user")
 
-        expect(userResult).toEqual({
-            id: "user-user-1",
-            type: "user",
-            title: "Alice Private",
-            subtitle: "@alice",
-            href: "/profile/alice",
-            imageUrl: "https://cdn.grounds.ph/a.png",
-            priority: 70,
-            isPrivate: true,
-        })
+        expect(userResults).toEqual([
+            {
+                id: "user-user-1",
+                type: "user",
+                title: "Alice Public",
+                subtitle: "@alice",
+                href: "/profile/alice",
+                imageUrl: "https://cdn.grounds.ph/a.png",
+                priority: 70,
+                isPrivate: false,
+            },
+            {
+                id: "user-user-2",
+                type: "user",
+                title: "Alice Null Private",
+                subtitle: "@alice_null",
+                href: "/profile/alice_null",
+                imageUrl: undefined,
+                priority: 70,
+                isPrivate: undefined,
+            },
+        ])
         const userQuery = records.find(
             (record) => record.kind === "select" && record.from === user
         )
@@ -603,6 +627,13 @@ describe("global search", () => {
             "avatarUrl",
             "isPrivate",
         ])
+
+        const rendered = new PgDialect().sqlToQuery(userQuery!.whereCondition!)
+        expect(rendered.sql).toContain('"user"."username" ilike $1')
+        expect(rendered.sql).toContain('"user"."name" ilike $2')
+        expect(rendered.sql).toContain('"user"."is_private" is null')
+        expect(rendered.sql).toContain('"user"."is_private" = $3')
+        expect(rendered.params).toEqual(["%alice%", "%alice%", false])
     })
 })
 

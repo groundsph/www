@@ -3,7 +3,7 @@
 import { db } from "@/db"
 import { toStoredThumbnail } from "@/utils/extras"
 import { cafes, user as userTable, blogPosts, cafeCrawls, collections, events, cafeMenuItems } from "@/db/schema"
-import { ilike, or, eq, and } from "drizzle-orm"
+import { ilike, or, eq, and, isNull } from "drizzle-orm"
 import { SearchResult } from "@/utils/types/search"
 import { staticPages, quickActions } from "@/utils/search-index"
 import { omitTestCafes } from "@/utils/filters"
@@ -36,7 +36,10 @@ export async function searchCafesAndUsers(
           avatarUrl: userTable.image,
           isPrivate: userTable.isPrivate,
         }).from(userTable).where(
-          or(ilike(userTable.username, searchTerm), ilike(userTable.name, searchTerm))
+          and(
+            or(ilike(userTable.username, searchTerm), ilike(userTable.name, searchTerm)),
+            or(isNull(userTable.isPrivate), eq(userTable.isPrivate, false))
+          )
         ).limit(MAX_RESULTS / 2)
       : Promise.resolve([]),
   ])
