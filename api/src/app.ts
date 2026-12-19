@@ -7,6 +7,7 @@ import {
     listErrorCodes,
     type ContractOptions,
 } from "./contract"
+import { blogPlugin } from "./blog"
 import { mediaPlugin, type MediaOptions } from "./media"
 import {
     recordClientError,
@@ -165,6 +166,7 @@ export function createApp(options: CreateAppOptions = {}) {
             })
         )
         .use(rateLimitPlugin(options.rateLimit))
+        .use(blogPlugin())
 
     app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
 
