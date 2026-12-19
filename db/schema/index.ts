@@ -15,3 +15,4 @@ export { followRequests } from "./tables"
 
 // Chat tables
 export { chatConversations, chatMessages, chatFeedback } from "./tables"
+export * from "./visits"
