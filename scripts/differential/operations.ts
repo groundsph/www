@@ -1,4 +1,5 @@
 import type { DifferentialContext, DifferentialOperation } from "@/utils/differential"
+import { blogOperations } from "./blog"
 
 async function selectPublicUsername(ctx: DifferentialContext): Promise<string> {
     const rows = await ctx.query<{ username: string }>(
@@ -71,4 +72,5 @@ export const operations: DifferentialOperation[] = [
         },
         normalize: normalizeProfile,
     },
+    ...blogOperations,
 ]

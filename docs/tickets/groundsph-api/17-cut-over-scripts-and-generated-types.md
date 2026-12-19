@@ -14,7 +14,7 @@ the new shape, so nothing in the repository still asserts that a separate profil
 old table, and a type that still names it. Misses runtime behaviour.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/63
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] The schema test asserts the new shape and no longer asserts a profile table

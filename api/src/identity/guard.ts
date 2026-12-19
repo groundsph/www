@@ -15,6 +15,18 @@ import {
 } from "./types"
 
 export const DEFAULT_AUTH_REQUIREMENT = "session" as const
+export const AUTH_REQUIREMENT_DETAIL_KEY = "x-auth-requirement"
+
+function describeAuthRequirement(requirement: AuthRequirement): string {
+    if (requirement === "public" || requirement === "session") return requirement
+    if (typeof requirement === "object" && requirement !== null) {
+        if ("role" in requirement) return `role:${requirement.role}`
+        if ("staff" in requirement) {
+            return requirement.region ? "staff:region" : "staff"
+        }
+    }
+    return DEFAULT_AUTH_REQUIREMENT
+}
 
 const requirementByRequest = new WeakMap<Request, AuthRequirement>()
 
@@ -111,6 +123,9 @@ export function authGuardPlugin(options: GuardPluginOptions = {}) {
     return new Elysia({ name: "grounds-auth" })
         .macro({
             auth: (requirement: AuthRequirement) => ({
+                detail: {
+                    [AUTH_REQUIREMENT_DETAIL_KEY]: describeAuthRequirement(requirement),
+                } as Record<string, unknown>,
                 transform({ request }: { request: Request }) {
                     requirementByRequest.set(request, requirement)
                 },

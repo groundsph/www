@@ -10,7 +10,10 @@
     "start": "bun src/index.ts",
     "migrate": "bun src/migrate.ts",
     "test": "bun test --isolate",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "openapi:generate": "bun src/openapi/cli.ts generate",
+    "openapi:check": "bun src/openapi/cli.ts generate --check",
+    "openapi:diff": "bun src/openapi/cli.ts diff"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.958.0",
