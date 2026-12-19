@@ -7,6 +7,7 @@ export * from "./discount"
 export * from "./media"
 export * from "./platform"
 export * from "./rate-limit"
+export * from "./entitlements"
 
 // Explicit exports for social tables
 export { followRequests } from "./tables"

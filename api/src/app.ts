@@ -31,6 +31,10 @@ import {
     readClientVersion,
     versioningPlugin,
 } from "./platform"
+import {
+    entitlementRoutes,
+    type EntitlementPluginOptions,
+} from "./entitlements"
 import { rateLimitPlugin, type RateLimitPluginOptions } from "./rate-limit"
 import {
     AUTH_MOUNT_PATH,
@@ -140,6 +144,7 @@ export type CreateAppOptions = ContractOptions &
         identity?: IdentityOptions
         platform?: PlatformConfig
         rateLimit?: RateLimitPluginOptions
+        entitlements?: EntitlementPluginOptions
     }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -165,6 +170,12 @@ export function createApp(options: CreateAppOptions = {}) {
             })
         )
         .use(rateLimitPlugin(options.rateLimit))
+        .use(
+            entitlementRoutes({
+                ...options.entitlements,
+                databaseUrl: options.databaseUrl,
+            }),
+        )
 
     app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
 
