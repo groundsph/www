@@ -2,7 +2,7 @@
 
 import { db } from "@/db"
 import { PLACEHOLDER_THUMBNAIL } from "@/utils/extras"
-import { collections, collectionLikes, collectionSaves, cafes, cafeRatingStats, profiles } from "@/db/schema"
+import { collections, collectionLikes, collectionSaves, cafes, cafeRatingStats, user as userTable } from "@/db/schema"
 import { eq, and, desc, sql, inArray } from "drizzle-orm"
 import { auth } from "@/lib/auth"
 import { headers } from "next/headers"
@@ -203,12 +203,12 @@ export async function getCollectionBySlug(slug: string) {
             savesCount: collections.savesCount,
             createdAt: collections.createdAt,
             updatedAt: collections.updatedAt,
-            authorDisplayName: profiles.displayName,
-            authorUsername: profiles.username,
-            authorAvatarUrl: profiles.avatarUrl,
+            authorDisplayName: userTable.name,
+            authorUsername: userTable.username,
+            authorAvatarUrl: userTable.image,
         })
         .from(collections)
-        .leftJoin(profiles, eq(collections.userId, profiles.id))
+        .leftJoin(userTable, eq(collections.userId, userTable.id))
         .where(eq(collections.slug, slug))
         .limit(1)
 

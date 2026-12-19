@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/db"
-import { menuItemSuggestions, cafeMenuItems, cafes, profiles } from "@/db/schema/tables"
+import { menuItemSuggestions, cafeMenuItems, cafes } from "@/db/schema/tables"
 import { getCurrentUser } from "@/lib/auth"
 import { user as authUser } from "@/db/schema"
 import { eq, and, count, desc } from "drizzle-orm"
@@ -404,9 +404,9 @@ async function notifySubmittedMenuItemSuggestion(
         if (!cafe?.slug) return
 
         const [profile] = await db
-            .select({ displayName: profiles.displayName, username: profiles.username })
-            .from(profiles)
-            .where(eq(profiles.id, userId))
+            .select({ displayName: authUser.name, username: authUser.username })
+            .from(authUser)
+            .where(eq(authUser.id, userId))
             .limit(1)
 
         await notifyDiscordMenuSuggestion(

@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/db"
-import { cafes, profiles } from "@/db/schema"
+import { cafes, user as userTable } from "@/db/schema"
 import { eq } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import { getModeratorRegionsForCurrentUser } from "@/utils/moderation/region-access"
@@ -20,9 +20,9 @@ export async function getCafeEditPermission(cafeId: string): Promise<CafeEditPer
     if (!currentUser) return { canEdit: false, role: null }
 
     const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
+        .select({ role: userTable.role })
+        .from(userTable)
+        .where(eq(userTable.id, currentUser.id))
         .limit(1)
 
     const role = profileResult[0]?.role

@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/db"
-import { profiles, supporterSubscriptions } from "@/db/schema"
+import { user as userTable, supporterSubscriptions } from "@/db/schema"
 import { eq, isNull, desc, and } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import { checkAndAwardBadges } from "@/utils/badges/badge-logic"
@@ -60,9 +60,9 @@ export async function claimSupporterStatus(kofiEmail: string): Promise<ClaimResu
 
     // Check if user is already a supporter
     const profileResult = await db
-        .select({ isSupporter: profiles.isSupporter })
-        .from(profiles)
-        .where(eq(profiles.id, user.id))
+        .select({ isSupporter: userTable.isSupporter })
+        .from(userTable)
+        .where(eq(userTable.id, user.id))
         .limit(1)
 
     if (profileResult[0]?.isSupporter) {
@@ -116,13 +116,13 @@ export async function claimSupporterStatus(kofiEmail: string): Promise<ClaimResu
 
     // Update user's supporter status with expiry
     try {
-        await db.update(profiles)
+        await db.update(userTable)
             .set({
                 isSupporter: true,
                 supportSince: new Date(),
                 supporterExpiresAt: expiryDate,
             })
-            .where(eq(profiles.id, user.id))
+            .where(eq(userTable.id, user.id))
     } catch (error) {
         console.error("[Claim Supporter] Error updating profile:", error)
         return { success: false, error: "Failed to update supporter status." }
