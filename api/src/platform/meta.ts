@@ -58,7 +58,11 @@ export function readClientVersion(headers: Headers): string | null {
 
 export function buildMetaResponse(
     config: ResolvedPlatformConfig,
-    input: { serverTime: string; clientVersion?: string | null },
+    input: {
+        serverTime: string
+        clientVersion?: string | null
+        flags?: Record<string, unknown>
+    },
 ): MetaResponse {
     const clientVersion = input.clientVersion ?? null
     return {
@@ -72,7 +76,7 @@ export function buildMetaResponse(
             clientVersion !== null &&
             isVersionUnsupported(clientVersion, config.minAppVersion),
         maintenance: config.maintenance.active,
-        flags: config.flags,
+        flags: input.flags ?? config.flags,
         limits: config.limits,
         timezone: config.timezone,
         tz: config.timezone,

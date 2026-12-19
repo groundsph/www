@@ -28,6 +28,11 @@ import {
     type ProofStorage,
 } from "./owner-verification"
 import {
+    manageSystemPlugin,
+    type ManageSystemOptions,
+    type HousekeepingStorage,
+} from "./manage/system"
+import {
     recordClientError,
     type ClientErrorInput,
 } from "./platform/client-errors"
@@ -280,6 +285,7 @@ export type CreateAppOptions = ContractOptions &
         platform?: PlatformConfig
         rateLimit?: RateLimitPluginOptions
         menu?: MenuOptions
+        system?: ManageSystemOptions
         discounts?: DiscountsOptions
         explore?: ExploreOptions
         sync?: SyncPluginOptions
@@ -292,6 +298,13 @@ export function createApp(options: CreateAppOptions = {}) {
     const allowedOrigins = options.allowedOrigins
         ? [...options.allowedOrigins]
         : undefined
+    const runtimeFlagOverrides = new Map<string, boolean>()
+    const injectedSystemStorage =
+        options.system?.storage ??
+        (options.storage &&
+        typeof (options.storage as { list?: unknown }).list === "function"
+            ? (options.storage as unknown as HousekeepingStorage)
+            : undefined)
     const app = new Elysia({ systemRouter: false })
         .use(contractPlugin(options))
         .use(versioningPlugin(platform))
@@ -341,6 +354,16 @@ export function createApp(options: CreateAppOptions = {}) {
         .use(manageModerationPlugin())
         .use(manageEventsPlugin())
         .use(manageBlogPlugin())
+        .use(
+            manageSystemPlugin({
+                ...options.system,
+                storage: injectedSystemStorage,
+                onFlagChanged: (key, enabled) => {
+                    runtimeFlagOverrides.set(key, enabled)
+                    options.system?.onFlagChanged?.(key, enabled)
+                },
+            }),
+        )
         .use(
             menuPlugin({
                 ...options.menu,
@@ -405,11 +428,20 @@ export function createApp(options: CreateAppOptions = {}) {
         }
         return { status: "ready" }
     }
-    const meta = ({ request }: { request: Request }) =>
-        buildMetaResponse(platform, {
+    const meta = ({ request }: { request: Request }) => {
+        const flags =
+            runtimeFlagOverrides.size === 0
+                ? undefined
+                : {
+                      ...platform.flags,
+                      ...Object.fromEntries(runtimeFlagOverrides),
+                  }
+        return buildMetaResponse(platform, {
             serverTime: getRequestServerTime(request),
             clientVersion: readClientVersion(request.headers),
+            flags,
         })
+    }
     const deprecations = () => ({
         deprecations: collectDeprecations(
             app.routes as unknown as RouteRecord[],

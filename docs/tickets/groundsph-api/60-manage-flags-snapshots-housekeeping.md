@@ -14,13 +14,13 @@ analytics, flags, system), `GLOSSARY.md`, ADR-0001.
 that runs twice. Misses the flag's effect on a client.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/100
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** done
 
-- [ ] [test] Only an admin reaches every endpoint in this ticket
-- [ ] [test] Toggling a flag changes what a client sees on its next meta request
-- [ ] [test] Snapshot status reports which months are missing, and a backfill fills exactly those
-- [ ] [test] A backfill run twice does not duplicate a snapshot
-- [ ] [test] Deleting a snapshot removes exactly that month
-- [ ] [test] The housekeeping jobs delete only objects no row references
-- [ ] [inspect] The report names how a housekeeping run decides an object is orphaned
+- [x] [test] Only an admin reaches every endpoint in this ticket
+- [x] [test] Toggling a flag changes what a client sees on its next meta request
+- [x] [test] Snapshot status reports which months are missing, and a backfill fills exactly those
+- [x] [test] A backfill run twice does not duplicate a snapshot
+- [x] [test] Deleting a snapshot removes exactly that month
+- [x] [test] The housekeeping jobs delete only objects no row references
+- [x] [inspect] The report names how a housekeeping run decides an object is orphaned

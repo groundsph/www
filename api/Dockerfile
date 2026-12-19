@@ -26,6 +26,10 @@ COPY utils/storage/types.ts ./utils/storage/types.ts
 COPY utils/storage/helpers.ts ./utils/storage/helpers.ts
 COPY utils/storage/factory.ts ./utils/storage/factory.ts
 COPY utils/storage/providers/cloudflare-r2.ts ./utils/storage/providers/cloudflare-r2.ts
+COPY utils/leaderboard.ts ./utils/leaderboard.ts
+COPY utils/filters.ts ./utils/filters.ts
+COPY utils/ph-regions.ts ./utils/ph-regions.ts
+COPY utils/date/leaderboard-months.ts ./utils/date/leaderboard-months.ts
 COPY drizzle/migrations ./drizzle/migrations
 COPY drizzle.config.ts ./drizzle.config.ts
 
