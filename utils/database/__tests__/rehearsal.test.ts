@@ -9,12 +9,12 @@ import {
 
 const productionCatalog: DatabaseCatalog = {
     triggers: [
-        "public.user.on_auth_user_created",
+        "public.reviews.on_review_change",
         "public.cafes.set_updated_at_cafes",
     ],
     functions: [
-        "public.handle_new_user()",
         "public.update_updated_at_column()",
+        "public.update_cafe_rating_stats()",
     ],
 }
 
@@ -45,11 +45,11 @@ describe("database catalog parity", () => {
 
         expect(diff.equal).toBe(false)
         expect(diff.triggers.onlyInFirst).toEqual([
-            "public.user.on_auth_user_created",
+            "public.reviews.on_review_change",
         ])
         expect(diff.triggers.onlyInSecond).toEqual([])
         expect(formatCatalogDifference(productionCatalog, rehearsalCatalog, diff)).toContain(
-            "missing from rehearsal: public.user.on_auth_user_created"
+            "missing from rehearsal: public.reviews.on_review_change"
         )
     })
 
@@ -72,7 +72,7 @@ describe("database catalog parity", () => {
         const rehearsalCatalog: DatabaseCatalog = {
             triggers: productionCatalog.triggers,
             functions: [
-                "public.handle_new_user()",
+                "public.update_cafe_rating_stats()",
                 "public.queue_avatar_deletion()",
             ],
         }

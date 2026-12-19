@@ -29,9 +29,7 @@ export interface ProfileColumns {
 }
 
 /**
- * Derive a profile username from an account's email local part, using the same
- * rules as the existing `handle_new_user` database trigger so both rows agree
- * while the trigger still runs.
+ * Derive a profile username from an account's email local part.
  */
 export function baseUsernameFromEmail(
     email: string | null | undefined,

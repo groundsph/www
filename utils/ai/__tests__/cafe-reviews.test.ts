@@ -1,5 +1,6 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test"
-import { user as authUser, profiles, cafes, cafeRatingStats } from "@/db/schema"
+import { getTableName } from "drizzle-orm"
+import { user as authUser, cafes, cafeRatingStats } from "@/db/schema"
 
 type Row = Record<string, unknown>
 
@@ -53,23 +54,20 @@ describe("getCafeReviews", () => {
             if (table === authUser) return []
             // The review query reads from `reviews`; its selected aliases are
             // what the mapper consumes.
-            if (table !== profiles) {
-                return [
-                    {
-                        id: "review-1",
-                        rating: 5,
-                        comment: "Great",
-                        images: null,
-                        isVerifiedVisit: true,
-                        likesCount: 2,
-                        createdAt: new Date("2026-12-01T00:00:00.000Z"),
-                        username: "ada",
-                        displayName: "Ada",
-                        avatarUrl: "https://cdn.test/avatars/ada.jpg",
-                    },
-                ]
-            }
-            return []
+            return [
+                {
+                    id: "review-1",
+                    rating: 5,
+                    comment: "Great",
+                    images: null,
+                    isVerifiedVisit: true,
+                    likesCount: 2,
+                    createdAt: new Date("2026-12-01T00:00:00.000Z"),
+                    username: "ada",
+                    displayName: "Ada",
+                    avatarUrl: "https://cdn.test/avatars/ada.jpg",
+                },
+            ]
         }
 
         const result = await getCafeReviews("kape-lolo")
@@ -84,6 +82,6 @@ describe("getCafeReviews", () => {
         expect(result.totalReviews).toBe(3)
         expect(result.averageRating).toBe(4.5)
         expect(joinedTables.includes(authUser)).toBe(true)
-        expect(joinedTables.some((table) => table === profiles)).toBe(false)
+        expect(joinedTables.map((table) => getTableName(table as never))).not.toContain("profiles")
     })
 })

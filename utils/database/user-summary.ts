@@ -25,9 +25,7 @@ export const userSummaryColumns = {
 } as const
 
 /**
- * Look up author/creator summaries by user id. This replaces the repeated
- * `profiles` author lookup across blog and events actions; the `profiles` row
- * and the `user` row share an id, so the result shape is unchanged.
+ * Look up author/creator summaries by user id from the authentication table.
  */
 export async function getUserSummaries(ids: string[]): Promise<UserSummary[]> {
     if (ids.length === 0) return []

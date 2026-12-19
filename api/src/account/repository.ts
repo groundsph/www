@@ -219,9 +219,6 @@ export async function deleteUserAccount(
                     [userId],
                 )
             }
-            if (await tableExists(client, "profiles")) {
-                await client.query("DELETE FROM profiles WHERE id = $1", [userId])
-            }
             if (await tableExists(client, "avatar_deletion_queue")) {
                 // The row is kept only long enough for storage cleanup; it is
                 // not part of the tombstone.

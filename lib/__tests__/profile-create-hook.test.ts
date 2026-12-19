@@ -3,7 +3,6 @@ import { config } from "dotenv"
 import path from "node:path"
 import { Client } from "pg"
 import { type BetterAuthOptions, betterAuth } from "better-auth"
-import { PROFILE_COLUMN_PAIRS, findProfileMismatches } from "@/utils/database/profile-expansion"
 
 config({ path: path.join(process.cwd(), ".env.local"), quiet: true })
 
@@ -37,7 +36,7 @@ if (rehearsalUrl) {
             await client.end()
         })
 
-        it("populates the new account's profile columns and still creates the profile row", async () => {
+        it("populates the new account's profile columns on the user table", async () => {
             const suffix = `${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`
             const email = `ticket07.${suffix}@example.com`
             const response = await auth.api.signUpEmail({
@@ -53,26 +52,22 @@ if (rehearsalUrl) {
             createdUserId = body.user.id
 
             const userResult = await client.query(
-                `select ${PROFILE_COLUMN_PAIRS.map((pair) => `"${pair.userColumn}"`).join(", ")}
+                `select username, name, image, bio, role, is_supporter, support_since,
+                        supporter_expires_at, total_contribution, profile_completed,
+                        is_private, passport, stats, moderator_regions, dietary_allergens
                  from "user" where id = $1`,
-                [createdUserId]
-            )
-            const profileResult = await client.query(
-                `select ${PROFILE_COLUMN_PAIRS.map((pair) => `"${pair.profileColumn}"`).join(", ")}
-                 from profiles where id = $1`,
                 [createdUserId]
             )
 
             expect(userResult.rowCount).toBe(1)
-            expect(profileResult.rowCount).toBe(1)
-
             const userRow = userResult.rows[0] as Record<string, unknown>
-            const profileRow = profileResult.rows[0] as Record<string, unknown>
 
             const expectedUsername = email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "")
             expect(typeof userRow.username).toBe("string")
             expect((userRow.username as string).length).toBeGreaterThan(0)
             expect(userRow.username).toBe(expectedUsername)
+            expect(userRow.name).toBe("Create Hook")
+            expect(userRow.role).toBe("user")
             expect(userRow.is_supporter).toBe(false)
             expect(userRow.total_contribution).toBe(0)
             expect(userRow.profile_completed).toBe(false)
@@ -90,8 +85,6 @@ if (rehearsalUrl) {
                 total_reviews: 0,
                 total_scouted: 0,
             })
-            expect(profileRow.username).toBe(userRow.username)
-            expect(findProfileMismatches(userRow, profileRow)).toEqual([])
         })
     })
 }
