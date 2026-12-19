@@ -288,6 +288,20 @@
       "when": 1797703000000,
       "tag": "0043_cafe_report_uniqueness",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797704000000,
+      "tag": "0044_oauth_provider",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797705000000,
+      "tag": "0045_media_idempotency",
+      "breakpoints": true
     }
   ]
 }
