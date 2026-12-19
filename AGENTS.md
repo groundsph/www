@@ -21,11 +21,47 @@ bun merge            # Stale: assumes a `dev` branch that does not exist. See "R
 
 - `bun lint` runs ESLint 9 with `eslint-config-next`. No Prettier is configured.
 - Self-signed certs live in `certificates/`. Dev server starts via `next dev --experimental-https`.
+- Root `bun run test` excludes `api/**`; the API has its own runner and lockfile. See `## API service`.
+
+## API service
+
+The **API** is the standalone Bun + Elysia service in `api/` (served at `https://api.grounds.ph`).
+The root Next.js app is the frozen **System**; the two duplicate business logic rather than sharing
+it (ADR 0004). The API has its own `api/package.json` and `api/bun.lock` and is intentionally not
+part of root workspaces.
+
+```bash
+cd api
+bun install --frozen-lockfile # API dependencies (own lockfile, not the root one)
+bun run dev                   # watch mode (`bun --watch src/index.ts`), PORT default 3001
+bun run start                 # production start; never runs migrations
+bun run migrate               # apply repo-root drizzle/migrations under an advisory lock
+bun run test                  # bun test --isolate against the real database
+bun run typecheck             # tsc --noEmit
+bun run openapi:generate      # rewrite api/openapi.json
+bun run openapi:check         # fail if api/openapi.json is stale
+bun run openapi:diff <before.json> <after.json>
+```
+
+- Source the root environment before running or testing the API:
+  `cd api && set -a && source ../.env.local && set +a && bun run test`.
+- The committed OpenAPI 3.1 contract is `api/openapi.json` (also served admin-only at
+  `/v1/platform/openapi.json`); CI fails if it drifts or breaks. The machine-readable deprecation
+  list is `/v1/platform/deprecations` (alias `/v1/meta/deprecations`). See
+  `docs/api-changelog.md` and `docs/api-deprecations.md`.
+- The API container builds from `api/Dockerfile` with the repository-root Docker context so it can
+  read `db/`, `lib/auth-config.ts`, `drizzle/migrations` and `drizzle.config.ts` without the
+  website's dependency tree.
 
 ## Environment
 
 - Copy `.env.example` → `.env.local`. Never commit `.env.local`.
-- `drizzle.config.ts` loads `.env.local` explicitly via `dotenv`.
+- `.env.example` is authoritative for both the System and the API; it lists every variable either
+  service reads (including the API-only `PORT`, `CORS_ALLOWED_ORIGINS`, `MIGRATIONS_DIR` and the
+  platform metadata/limits settings).
+- `drizzle.config.ts` loads `.env.local` explicitly via `dotenv`. The API does not load it itself —
+  source it into the shell (or configure the variables in Dokploy) before `bun run dev`/`bun run test`.
+- `API tests`: `cd api && set -a && source ../.env.local && set +a && bun run test`.
 - `BETTER_AUTH_URL`, `NEXT_PUBLIC_SITE_URL`, and `NEXT_PUBLIC_APP_URL` must all use `https://localhost:3000` locally.
 - AI features are optional—leave `OPENAI_COMPATIBLE_*` empty to disable.
 - `NEXT_PUBLIC_*` vars are inlined into the client bundle at **build** time, so they must also be set in Dokploy (the build platform), not only on the running server. This includes `NEXT_PUBLIC_CARTO_API_KEY`.
@@ -113,6 +149,23 @@ Two remotes exist and **both must be kept in sync**:
 |---|---|---|
 | `origin` | `git.ranio.xyz/groundsph/www` (Gitea) | Source of truth for review. Feature branches and PRs live here. |
 | `github` | `github.com/groundsph/www` (public) | What **Dokploy builds from**. |
+
+### The two Dokploy services
+
+`deploy/dokploy.json` declares two Dokploy Applications from this one repository and the `prod`
+branch, with separate watch paths so a push to one does not rebuild the other:
+
+| Application | Build type | Build path | Port | Domain | Watch paths |
+|---|---|---|---:|---|---|
+| `groundsph-web` | Railpack | `/` | 3000 | `grounds.ph` | `**`, `!api/**` |
+| `groundsph-api` | Dockerfile (`api/Dockerfile`, Docker context `.`) | `/` | 3001 | `api.grounds.ph` | `api/**`, `db/**`, `drizzle/**`, `drizzle.config.ts`, `lib/auth-config.ts` |
+
+- The API has a Cloudflare Tunnel route `api.grounds.ph` → `http://localhost:80` (tunnel `ranio-s1`,
+  targeting Dokploy's Traefik, which routes to `groundsph-api` on port 3001), a container health
+  check on `/healthz`, and `start-first` / rollback updates.
+- Migrations for the API run as a scheduled Dokploy job, never in the container start command:
+  `drizzle-migrations`, cron `0 3 * * *`, command `bun run --cwd api migrate`.
+- Full deployment notes: `docs/deployments/2026-12-18-api-deployment.md`.
 
 - **Dokploy builds automatically on `prod` changes to GitHub.** Pushing to Gitea alone does *not*
   trigger a build or update production.
