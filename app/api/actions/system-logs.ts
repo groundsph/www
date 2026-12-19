@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/db"
-import { systemLogs, profiles } from "@/db/schema"
+import { systemLogs, user as userTable } from "@/db/schema"
 import { desc, eq, and, gte, lte, or, ilike, sql } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import { isAdmin } from "./admin"
@@ -188,13 +188,13 @@ export async function getSystemLogs(
             metadata: systemLogs.metadata,
             createdAt: systemLogs.createdAt,
             user: {
-                username: profiles.username,
-                displayName: profiles.displayName,
-                avatarUrl: profiles.avatarUrl,
+                username: userTable.username,
+                displayName: userTable.name,
+                avatarUrl: userTable.image,
             },
         })
         .from(systemLogs)
-        .leftJoin(profiles, eq(systemLogs.userId, profiles.id))
+        .leftJoin(userTable, eq(systemLogs.userId, userTable.id))
         .where(whereClause)
         .orderBy(desc(systemLogs.createdAt))
         .limit(pageSize)
@@ -266,13 +266,13 @@ export async function getSystemLogStats(days = 30): Promise<{
     const byUser = await db
         .select({
             userId: systemLogs.userId,
-            username: profiles.username,
+            username: userTable.username,
             count: sql<number>`count(*)::int`,
         })
         .from(systemLogs)
-        .leftJoin(profiles, eq(systemLogs.userId, profiles.id))
+        .leftJoin(userTable, eq(systemLogs.userId, userTable.id))
         .where(gte(systemLogs.createdAt, startDate))
-        .groupBy(systemLogs.userId, profiles.username)
+        .groupBy(systemLogs.userId, userTable.username)
         .orderBy(sql`count(*)::int DESC`)
         .limit(10)
 
