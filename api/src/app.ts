@@ -32,6 +32,7 @@ import {
     versioningPlugin,
 } from "./platform"
 import { rateLimitPlugin, type RateLimitPluginOptions } from "./rate-limit"
+import { createToolsHandlers } from "./tools"
 import {
     AUTH_MOUNT_PATH,
     authGuardPlugin,
@@ -167,6 +168,45 @@ export function createApp(options: CreateAppOptions = {}) {
         .use(rateLimitPlugin(options.rateLimit))
 
     app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
+
+    const tools = createToolsHandlers({
+        databaseUrl: options.databaseUrl ?? process.env.DATABASE_URL,
+    })
+    app.get("/v1/tools/search/cafes", tools.searchCafes, {
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Compact cafe search for on-device grounding",
+        },
+    })
+    app.get("/v1/tools/cafes/:slug", tools.getCafeSummary, {
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Compact cafe summary for on-device grounding",
+        },
+    })
+    app.get("/v1/tools/menu/search", tools.searchMenuItems, {
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Compact cross-cafe menu item search",
+        },
+    })
+    app.get("/v1/tools/nearby", tools.findNearbyCafes, {
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Nearest public cafes with distances for grounding",
+        },
+    })
+    app.get("/v1/tools/blogs/search", tools.searchBlogs, {
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Compact published blog search for grounding",
+        },
+    })
 
     const health = () => ({ status: "ok" })
     const ready = async ({ set }: { set: { status?: number | string } }) => {
