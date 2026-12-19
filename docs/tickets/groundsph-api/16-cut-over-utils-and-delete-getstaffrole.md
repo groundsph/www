@@ -14,7 +14,7 @@ authentication table, and the reconciler that existed only because there were tw
 a role read that still goes through a reconciler. Misses the badge rules themselves.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/62
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] No file in this batch references the profile table
