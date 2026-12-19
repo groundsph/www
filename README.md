@@ -68,6 +68,7 @@ If any step fails, check [Troubleshooting](#troubleshooting) below.
 
 ```
 grounds-website/
+├── api/                        Bun + Elysia API service (see API section)
 ├── app/                        Next.js App Router — pages, layouts, routes
 │   ├── api/                    API routes and server-only logic
 │   │   ├── actions/            Server actions (cafe, blog, auth, etc.)
@@ -180,6 +181,97 @@ AI features use an OpenAI-compatible API and are optional. Set `OPENAI_COMPATIBL
 
 Disable the chat widget with `CHAT_ENABLED=false` or via `/manage/system/settings`.
 
+## API
+
+The **API** is the standalone Bun + Elysia service in [`api/`](api/) that owns the product
+capabilities and serves the web frontend and iOS app at `https://api.grounds.ph`. The Next.js
+**System** at the repository root is frozen and retired once the API carries its traffic; the two
+duplicate business logic rather than sharing it (see
+[ADR 0004](docs/adr/0004-the-api-duplicates-the-systems-business-logic.md) and
+[GLOSSARY.md](GLOSSARY.md)).
+
+- Every endpoint is served under `/v1`; changes are additive within a major version. The contract is
+the committed OpenAPI 3.1 document at [`api/openapi.json`](api/openapi.json), also served
+admin-only at `GET /v1/platform/openapi.json`.
+- The human-readable changelog is [`docs/api-changelog.md`](docs/api-changelog.md). Deprecations are
+announced with `Deprecation: true` and `Sunset` response headers, and the machine-readable list is
+published at `GET /v1/platform/deprecations` (alias `GET /v1/meta/deprecations`); see
+[`docs/api-deprecations.md`](docs/api-deprecations.md). The minimum deprecation window is twelve
+months plus one app-release cycle.
+- Deployment uses two Dokploy applications from this repository: `groundsph-web` (Next.js,
+Railpack, port 3000, `grounds.ph`) and `groundsph-api` (Dockerfile `api/Dockerfile` with the
+repository-root build context, port 3001, `api.grounds.ph`). See
+[`docs/deployments/2026-12-18-api-deployment.md`](docs/deployments/2026-12-18-api-deployment.md).
+
+### Running the API locally
+
+The API has its own `api/package.json` and `api/bun.lock` (it is intentionally outside root
+workspaces).
+
+```bash
+# 1. Install API dependencies
+cd api
+bun install --frozen-lockfile
+
+# 2. Load the shared environment from the repository root
+set -a
+source ../.env.local
+set +a
+
+# 3. Start the API with file watching (or: bun run start)
+bun run dev
+```
+
+The service listens on `PORT` (default `3001`). Liveness is `GET /healthz` (touches no database);
+readiness is `GET /readyz` (`SELECT 1` with a 2s timeout). Migrations are not run at container
+start: `bun run migrate` applies the repository-root `drizzle/migrations` history under a
+PostgreSQL advisory lock and is configured as the Dokploy `drizzle-migrations` scheduled job in
+production.
+
+### API environment variables
+
+The complete, authoritative list with local defaults is in [`.env.example`](.env.example). The API
+reads:
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | PostgreSQL connection string (shared with the System) |
+| `BETTER_AUTH_URL` | Yes | Better Auth origin; must match the API's public origin |
+| `BETTER_AUTH_SECRET` | Yes | Session/token signing secret; identical for the System and API |
+| `PORT` | No | Listen port (default `3001`) |
+| `CORS_ALLOWED_ORIGINS` | No | Comma-separated allowed browser origins; defaults to `https://grounds.ph`, `https://www.grounds.ph`, `https://api.grounds.ph` |
+| `MIGRATIONS_DIR` | No | Migration folder for `bun run migrate`; defaults to repository-root `drizzle/migrations` |
+| `RESEND_API_KEY` | Production | Transactional email (shared) |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | Production | Cloudflare R2 storage (shared) |
+| `OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_API_KEY`, `OPENAI_COMPATIBLE_MODEL`, `OPENAI_COMPATIBLE_EXCERPT_MODEL`, `OPENAI_COMPATIBLE_OCR_MODEL`, `BLOG_CHECK_MODEL` | No | OpenAI-compatible AI features; leave empty to disable |
+| `AI_CHAT_LIMIT`, `AI_CHAT_WINDOW_DAYS`, `AI_STREAM_KEEPALIVE_MS` | No | AI chat usage quota and stream keepalive (defaults: 30 messages per 7 days, 5000 ms) |
+| `DISCORD_WEBHOOK_URL` | No | Staff notifications |
+| `KOFI_WEBHOOK_VERIFICATION_TOKEN` | For Ko-fi webhook | Verifies inbound Ko-fi webhook notifications |
+| `APP_STORE_ROOT_CA_PEM` | No | Overrides the embedded Apple Root CA - G3 for App Store Server Notifications V2 verification |
+| `CHAT_ENABLED`, `DISCOUNTS_ENABLED` | No | `true`/`false`/`1`/`0` overrides for the chat and discount feature flags |
+| `API_VERSION`, `API_MIN_CLIENT_VERSION` (aliases `MIN_CLIENT_VERSION`, `MIN_APP_VERSION`), `API_LATEST_CLIENT_VERSION` (aliases `LATEST_CLIENT_VERSION`, `LATEST_APP_VERSION`), `API_MAINTENANCE` (aliases `MAINTENANCE_MODE`, `MAINTENANCE`), `MAINTENANCE_MESSAGE`, `APP_STORE_URL` (alias `STORE_URL`), `API_TIMEZONE` (alias `TIMEZONE`), `API_BASE_URL` (alias `API_BASE`), `CDN_BASE_URL` (aliases `CDN_BASE`, `R2_PUBLIC_URL`), `API_HEARTBEAT_SECONDS` (alias `HEARTBEAT_SECONDS`), `MAX_UPLOAD_BYTES`, `DEFAULT_PAGE_SIZE`, `PRESENCE_SAMPLES_PER_DAY`, `CLIENT_ERROR_RATE_LIMIT_MAX`, `CLIENT_ERROR_RATE_LIMIT_WINDOW_SECONDS` | No | Platform metadata, client version gate and limits reported by `/v1/meta` and the platform status/error endpoints |
+
+### API tests
+
+```bash
+cd api
+set -a
+source ../.env.local
+set +a
+bun run typecheck
+bun run test          # bun test --isolate against the real PostgreSQL database
+bun run openapi:check # fails if api/openapi.json differs from the generated document
+```
+
+- Tests run against a real database, not mocks; database-backed tests skip cleanly when no database
+  is reachable. Each file runs isolated (`bun test --isolate`) because module mocks and timer stubs
+  are process-wide.
+- The root `bun run test` excludes `api/**`; run the root suite and the API suite separately.
+- `bun run openapi:generate` rewrites `api/openapi.json` after a route or schema change; commit the
+  result. `bun run openapi:diff <before.json> <after.json>` checks for breaking contract changes.
+- CI (`.github/workflows/api-tests.yml`) runs typecheck, the API suite, `openapi:check`, and the
+  OpenAPI spec diff on pull requests and pushes to `prod`.
+
 ## Development Workflow
 
 ### Branch Strategy
@@ -224,7 +316,9 @@ This runs: `git checkout prod && git merge dev && git push origin prod && git ch
 
 ## Environment Variables
 
-Environment values live in `.env.local`. The example template is `.env.example`.
+Environment values live in `.env.local`. The example template is [`.env.example`](.env.example)
+lists every variable the System and API read, including the API-only settings documented in the
+[API](#api) section above.
 
 ### Required
 
@@ -262,14 +356,16 @@ Environment values live in `.env.local`. The example template is `.env.example`.
 | `OPENAI_COMPATIBLE_EXCERPT_MODEL` | Model used for blog excerpts |
 | `OPENAI_COMPATIBLE_MODEL` | Model used for AI chat (default: gpt-4o-mini) |
 | `BLOG_CHECK_MODEL` | Model used for blog moderation checks |
+| `OPENAI_COMPATIBLE_OCR_MODEL` | Model used for menu-scan OCR (default: gpt-4o) |
+| `AI_CHAT_LIMIT`, `AI_CHAT_WINDOW_DAYS`, `AI_STREAM_KEEPALIVE_MS` | AI chat usage quota and stream keepalive (API) |
 | `CHAT_ENABLED` | Set to "false" to disable AI chat |
+| `DISCOUNTS_ENABLED` | Set to "false" to disable discount campaigns |
 | `DISCORD_WEBHOOK_URL` | Discord webhook for notifications |
 | `KOFI_WEBHOOK_VERIFICATION_TOKEN` | Ko-fi webhook verification token |
-| `HELIX_API_KEY` | HelixPay API key |
-| `HELIX_WEBHOOK_SECRET` | HelixPay webhook secret |
-| `HELIX_PRO_PRODUCT_ID` | HelixPay product ID for Pro tier |
-| `HELIX_PREMIUM_PRODUCT_ID` | HelixPay product ID for Premium tier |
 | `HIDDEN_GEM_VISITOR_THRESHOLD` | Threshold for hidden gem evaluation |
+| `APPLE_APP_ID` / `APPLE_TEAM_ID` + `APPLE_BUNDLE_ID` | iOS associated domain app ID (defaults: `TEAMID.com.groundsph.app`) |
+| `GOOGLE_SITE_VERIFICATION`, `YANDEX_SITE_VERIFICATION`, `YAHOO_SITE_VERIFICATION` | Search-engine verification meta tokens |
+| API service variables (`PORT`, `CORS_ALLOWED_ORIGINS`, `MIGRATIONS_DIR`, `APP_STORE_ROOT_CA_PEM`, platform metadata/limits) | See [API environment variables](#api-environment-variables) |
 
 ## Scripts
 
@@ -344,11 +440,6 @@ Tests live in `__tests__/` directories next to their source files.
 
 - Endpoint: `POST /api/webhooks/kofi`
 - Required: `KOFI_WEBHOOK_VERIFICATION_TOKEN`
-
-### HelixPay webhook
-
-- Endpoint: `POST /api/webhooks/helix`
-- Required: `HELIX_WEBHOOK_SECRET`
 
 ### Cron endpoints (protected by `CRON_SECRET`)
 
