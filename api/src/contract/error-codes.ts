@@ -45,6 +45,11 @@ export const ERROR_CODE_DEFINITIONS = {
         retryable: false,
         message: "Request validation failed.",
     },
+    duplicate_notification: {
+        status: 409,
+        retryable: false,
+        message: "This notification has already been processed.",
+    },
     app_version_unsupported: {
         status: 426,
         retryable: false,
