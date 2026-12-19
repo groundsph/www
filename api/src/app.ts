@@ -32,6 +32,7 @@ import {
     versioningPlugin,
 } from "./platform"
 import { rateLimitPlugin, type RateLimitPluginOptions } from "./rate-limit"
+import { registerCommunityEvents } from "./community"
 import {
     AUTH_MOUNT_PATH,
     authGuardPlugin,
@@ -361,6 +362,8 @@ export function createApp(options: CreateAppOptions = {}) {
             summary: "Published error codes",
         },
     })
+
+    registerCommunityEvents(app)
 
     return app
 }
