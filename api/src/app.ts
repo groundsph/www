@@ -7,6 +7,7 @@ import {
     listErrorCodes,
     type ContractOptions,
 } from "./contract"
+import { inboundRoutes } from "./inbound/kofi"
 import { mediaPlugin, type MediaOptions } from "./media"
 import { manageModerationPlugin } from "./manage/moderation"
 import {
@@ -166,6 +167,7 @@ export function createApp(options: CreateAppOptions = {}) {
             })
         )
         .use(rateLimitPlugin(options.rateLimit))
+        .use(inboundRoutes)
         .use(manageModerationPlugin())
 
     app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
