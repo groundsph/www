@@ -13,6 +13,7 @@ export * from "./ai"
 export * from "./devices"
 export * from "./widgets"
 export * from "./submissions"
+export * from "./reviews"
 
 // Explicit exports for social tables
 export { followRequests } from "./tables"
