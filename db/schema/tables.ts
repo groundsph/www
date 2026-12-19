@@ -11,6 +11,7 @@ import {
     index,
     customType,
     doublePrecision,
+    bigint,
 } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
@@ -101,6 +102,7 @@ export const cafes = pgTable(
     "cafes",
     {
         id: uuid("id").primaryKey().defaultRandom(),
+        syncId: bigint("sync_id", { mode: "number" }).generatedByDefaultAsIdentity(),
         name: text("name").notNull(),
         slug: text("slug").notNull().unique(),
         description: text("description"),
@@ -554,6 +556,7 @@ export const collections = pgTable(
         viewsCount: integer("views_count").default(0),
         likesCount: integer("likes_count").default(0),
         savesCount: integer("saves_count").default(0),
+        revision: bigint("revision", { mode: "number" }).notNull().default(1),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
     },

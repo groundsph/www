@@ -1,0 +1,40 @@
+export {
+    CATALOGUE_MANIFEST_PATH,
+    CATALOGUE_SCHEMA_VERSION,
+    CATALOGUE_SNAPSHOT_MAX_BYTES,
+    CatalogueSchemaUnsupportedError,
+    CatalogueValidationError,
+    acceptCatalogueManifest,
+    assertCatalogueSchemaSupported,
+    buildCatalogueManifest,
+    buildCatalogueSnapshot,
+    compactCafe,
+    packVersionFor,
+    parseCatalogueManifest,
+    parseCataloguePack,
+    thumbnailHash,
+    type BuiltCatalogueSnapshot,
+    type CatalogueCafeRow,
+    type CatalogueManifest,
+    type CatalogueSnapshot,
+    type CompactCafe,
+    type ManifestInput,
+    type ParsePackOptions,
+} from "./catalogue"
+export {
+    applyCollectionOps,
+    normalizeCollectionItems,
+    type CollectionItem,
+    type CollectionOp,
+} from "./collections"
+export {
+    recordSyncReport,
+    loadCatalogueRows,
+    loadCollectionsForUser,
+    reconcileCollectionOps,
+    type RecordedSyncReport,
+    type SyncCollection,
+    type SyncCollectionItem,
+    type SyncReportInput,
+} from "./repository"
+export { syncPlugin, type SyncPluginOptions } from "./plugin"

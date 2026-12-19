@@ -40,6 +40,7 @@ import { rateLimitPlugin, type RateLimitPluginOptions } from "./rate-limit"
 import { registerCommunityEvents } from "./community"
 import { registerExploreRoutes, type ExploreOptions } from "./explore"
 import { createToolsHandlers } from "./tools"
+import { syncPlugin, type SyncPluginOptions } from "./sync"
 import {
     AUTH_MOUNT_PATH,
     authGuardPlugin,
@@ -257,6 +258,7 @@ export type CreateAppOptions = ContractOptions &
         rateLimit?: RateLimitPluginOptions
         discounts?: DiscountsOptions
         explore?: ExploreOptions
+        sync?: SyncPluginOptions
     }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -283,6 +285,15 @@ export function createApp(options: CreateAppOptions = {}) {
         )
         .use(rateLimitPlugin(options.rateLimit))
         .use(discountsPlugin(options.discounts))
+        .use(
+            syncPlugin({
+                databaseUrl: options.databaseUrl,
+                platform,
+                resolveSession:
+                    options.identity?.resolveSession ?? options.resolveSession,
+                ...options.sync,
+            }),
+        )
         .use(inboundRoutes)
         .use(blogPlugin())
         .use(manageBadgesPlugin())
