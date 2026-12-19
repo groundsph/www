@@ -169,6 +169,13 @@ async function insertCafe(seed: CafeSeed = {}): Promise<{
 
 async function insertUser(): Promise<string> {
     if (!client) throw new Error("database unavailable")
+    // Prefer an existing account so this fixture does not insert a new row
+    // under another test file's global user sweep while the suite runs in
+    // parallel. A clean database still gets its own isolated account.
+    const existing = await client.query<{ id: string }>(
+        `SELECT id FROM "user" ORDER BY created_at ASC NULLS LAST, id ASC LIMIT 1`,
+    )
+    if (existing.rows[0]?.id) return existing.rows[0].id
     const id = randomUUID()
     await client.query(
         `INSERT INTO "user" (id, name, email, username, role, is_private, profile_completed)
