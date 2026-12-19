@@ -122,7 +122,12 @@ async function main(): Promise<void> {
     const selfCheck = args.includes("--self-check")
     const listOnly = args.includes("--list")
 
-    const operations = await loadOperations(operationsPath)
+    // `--self-check` is the built-in, dependency-free probe. Only include
+    // registered endpoint operations when the caller asked for them.
+    const operations =
+        selfCheck && operationsPath === undefined
+            ? []
+            : await loadOperations(operationsPath)
     if (selfCheck) operations.push(...selfCheckOperations())
 
     if (listOnly) {

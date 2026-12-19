@@ -17,16 +17,16 @@ storage.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/102
 **Tracker state:** blocked
-**Status:** ready
+**Status:** done
 
-- [ ] [test] The catalogue snapshot returns every published cafe and excludes **Test cafes**
-- [ ] [test] A cafe removed from the catalogue is absent from the next snapshot, so nothing is
+- [x] [test] The catalogue snapshot returns every published cafe and excludes **Test cafes**
+- [x] [test] A cafe removed from the catalogue is absent from the next snapshot, so nothing is
   resurrected offline
-- [ ] [test] The manifest separates schema version from pack version, and a client refuses a pack whose
+- [x] [test] The manifest separates schema version from pack version, and a client refuses a pack whose
   schema it does not understand
-- [ ] [test] An unchanged snapshot returns no body
-- [ ] [test] A person's collections carry a revision, and a write reconciles against it
-- [ ] [test] The snapshot's identifiers are compact enough that the whole catalogue stays under the
+- [x] [test] An unchanged snapshot returns no body
+- [x] [test] A person's collections carry a revision, and a write reconciles against it
+- [x] [test] The snapshot's identifiers are compact enough that the whole catalogue stays under the
   declared size, and the report states the measured size
-- [ ] [inspect] Pack bytes are served from the content delivery network, not through the API; the report
+- [x] [inspect] Pack bytes are served from the content delivery network, not through the API; the report
   names the address it fetched

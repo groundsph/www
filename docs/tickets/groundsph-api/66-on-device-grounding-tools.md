@@ -15,12 +15,12 @@ includes a **Test cafe**. Misses the model's reasoning.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/105
 **Tracker state:** blocked
-**Status:** ready
+**Status:** done
 
-- [ ] [test] Every tool endpoint caps its result count and its response size, and the report states both
-- [ ] [test] A cafe summary stays under the declared token ceiling
-- [ ] [test] Tool responses contain no markup and only absolute addresses
-- [ ] [test] Results are stably ordered, so a repeat call returns the same order
-- [ ] [test] No tool returns a **Test cafe** or a private profile
-- [ ] [test] Each tool response carries a strong validator
-- [ ] [inspect] The report names the token ceiling and the measured size of a cafe summary
+- [x] [test] Every tool endpoint caps its result count and its response size, and the report states both
+- [x] [test] A cafe summary stays under the declared token ceiling
+- [x] [test] Tool responses contain no markup and only absolute addresses
+- [x] [test] Results are stably ordered, so a repeat call returns the same order
+- [x] [test] No tool returns a **Test cafe** or a private profile
+- [x] [test] Each tool response carries a strong validator
+- [x] [inspect] The report names the token ceiling and the measured size of a cafe summary
