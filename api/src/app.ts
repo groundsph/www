@@ -65,6 +65,7 @@ import { manageBlogPlugin } from "./manage/blog"
 import { manageEventsPlugin } from "./manage/events"
 import { registerCommunityEvents } from "./community"
 import { registerCommunityCuration } from "./community/curation"
+import { registerSearchRoutes } from "./search"
 import { registerExploreRoutes, type ExploreOptions } from "./explore"
 import { createToolsHandlers } from "./tools"
 import { syncPlugin, type SyncPluginOptions } from "./sync"
@@ -699,6 +700,8 @@ export function createApp(options: CreateAppOptions = {}) {
     registerMeRoutes(app)
 
     registerCommunityEvents(app)
+
+    registerSearchRoutes(app)
 
     registerCommunityCuration(app, {
         resolveSession: options.identity?.resolveSession ?? options.resolveSession,

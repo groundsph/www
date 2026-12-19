@@ -14,13 +14,13 @@ ADR-0002.
 query built by string concatenation. Misses ranking quality.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/84
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** done
 
-- [ ] [test] Unified search returns results across every entity the product searches, with the
+- [x] [test] Unified search returns results across every entity the product searches, with the
   person and menu-item prefixes preserved
-- [ ] [test] Typed search returns the same rows the unified search returns for that entity
-- [ ] [test] Search never returns a private profile, a **Test cafe** or an unpublished cafe
-- [ ] [test] A query containing pattern characters is treated as literal text
-- [ ] [test] Search is rate limited
-- [ ] [inspect] No search path uses the dead full-text column; the report names the column it searched on
+- [x] [test] Typed search returns the same rows the unified search returns for that entity
+- [x] [test] Search never returns a private profile, a **Test cafe** or an unpublished cafe
+- [x] [test] A query containing pattern characters is treated as literal text
+- [x] [test] Search is rate limited
+- [x] [inspect] No search path uses the dead full-text column; the report names the column it searched on
