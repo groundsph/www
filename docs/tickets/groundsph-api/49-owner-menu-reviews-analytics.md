@@ -14,17 +14,17 @@ reviews, pins one, and reads how their cafe is performing.
 attributed to the wrong cafe. Misses the menu suggestion queue, which belongs to the moderation tickets.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/113
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] An owner adds, edits and removes menu items on their own cafe and is refused another's
-- [ ] [test] An owner's direct menu write records its provenance as community-submitted
-- [ ] [test] An owner writes allergens (known tokens only) and size_options (label + total price per
+- [x] [test] An owner adds, edits and removes menu items on their own cafe and is refused another's
+- [x] [test] An owner's direct menu write records its provenance as community-submitted
+- [x] [test] An owner writes allergens (known tokens only) and size_options (label + total price per
   size) on a menu item and showcases exactly one item — showcasing a second clears the first
-- [ ] [test] A menu write recomputes the cafe's price level from the available items, and leaves it
+- [x] [test] A menu write recomputes the cafe's price level from the available items, and leaves it
   untouched when the cafe has fewer than five available items
-- [ ] [test] An owner responds to a review on their own cafe, removes their response, and pins and
+- [x] [test] An owner responds to a review on their own cafe, removes their response, and pins and
   unpins one
-- [ ] [test] An owner cannot respond to or pin a review on a cafe they do not own
-- [ ] [test] An owner reads their cafe's analytics and exports them, and is refused another cafe's
-- [ ] [inspect] The report names the analytics window and confirms it matches the website's
+- [x] [test] An owner cannot respond to or pin a review on a cafe they do not own
+- [x] [test] An owner reads their cafe's analytics and exports them, and is refused another cafe's
+- [x] [inspect] The report names the analytics window and confirms it matches the website's
