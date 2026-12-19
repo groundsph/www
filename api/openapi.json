@@ -13,6 +13,9 @@
   ],
   "tags": [
     {
+      "name": "inbound"
+    },
+    {
       "name": "media"
     },
     {
@@ -254,6 +257,93 @@
                   "properties": {
                     "status": {
                       "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/inbound/webhooks/kofi": {
+      "post": {
+        "operationId": "postV1InboundWebhooksKofi",
+        "tags": [
+          "inbound"
+        ],
+        "summary": "Ko-fi payment webhook",
+        "x-auth-requirement": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "recorded",
+                    "userFound",
+                    "supporterUpdated",
+                    "badgeAwarded"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "recorded": {
+                      "type": "boolean"
+                    },
+                    "userFound": {
+                      "type": "boolean"
+                    },
+                    "supporterUpdated": {
+                      "type": "boolean"
+                    },
+                    "badgeAwarded": {
+                      "type": "boolean"
                     }
                   }
                 }
@@ -2627,6 +2717,7 @@
                   "not_found",
                   "payload_too_large",
                   "validation_failed",
+                  "duplicate_notification",
                   "app_version_unsupported",
                   "rate_limited",
                   "quota_exhausted",
