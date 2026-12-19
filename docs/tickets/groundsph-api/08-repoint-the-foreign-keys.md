@@ -15,7 +15,7 @@ constraint the schema does not declare but the live database carries. Misses app
 the cut-over tickets move.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/54
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] A query against the live catalogue finds no foreign key still referencing the profile table

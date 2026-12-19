@@ -15,7 +15,7 @@ reject, so the gap is known before a client depends on it.
 constraint a migration could silently weaken. Misses anything SQL cannot express.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/68
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] The counters currently maintained in application code are computed by the database, and a

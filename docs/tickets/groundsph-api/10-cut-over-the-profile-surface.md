@@ -14,7 +14,7 @@ passport mutations that write other users' records when a visit tags companions.
 table. Misses the privacy rules, which the guard ticket owns.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/56
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] No profile action references the profile table

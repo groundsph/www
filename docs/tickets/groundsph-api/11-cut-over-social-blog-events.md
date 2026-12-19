@@ -14,7 +14,7 @@ record from the authentication table.
 Misses the follow rules themselves.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/57
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] No action in this batch references the profile table

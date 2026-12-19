@@ -15,7 +15,7 @@ applied inconsistently.
 Misses the behaviour of any individual admin action.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/55
-**Tracker state:** blocked
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] No admin action references the profile table
