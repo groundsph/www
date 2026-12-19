@@ -12,7 +12,11 @@ import {
     type ContractOptions,
 } from "./contract"
 import { blogPlugin } from "./blog"
-import { discountsPlugin, type DiscountsOptions } from "./discounts"
+import {
+    discountsPlugin,
+    ownerDiscountsPlugin,
+    type DiscountsOptions,
+} from "./discounts"
 import { inboundRoutes } from "./inbound/kofi"
 import { mediaPlugin, type MediaOptions } from "./media"
 import {
@@ -332,6 +336,7 @@ export function createApp(options: CreateAppOptions = {}) {
         )
         .use(rateLimitPlugin(options.rateLimit))
         .use(discountsPlugin(options.discounts))
+        .use(ownerDiscountsPlugin())
         .use(
             syncPlugin({
                 databaseUrl: options.databaseUrl,

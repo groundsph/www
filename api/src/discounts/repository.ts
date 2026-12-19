@@ -197,7 +197,7 @@ interface CampaignForClaim {
     dbNow: Date
 }
 
-async function withClaimClient<T>(
+export async function withDiscountsTransaction<T>(
     fn: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
     const client = await getPool().connect()
@@ -374,7 +374,7 @@ export async function claimVoucherFromCampaign(input: {
     idempotencyKey: string | null
 }): Promise<ClaimResult> {
     const operation = `claim_campaign:${input.campaignId}`
-    return withClaimClient(async (client) => {
+    return withDiscountsTransaction(async (client) => {
         const replay = await lockIdempotencyKey(
             client,
             input.userId,
@@ -445,7 +445,7 @@ export async function claimVoucherByCode(input: {
 }): Promise<ClaimResult> {
     const code = input.code.trim().toUpperCase()
     const operation = "claim_code"
-    return withClaimClient(async (client) => {
+    return withDiscountsTransaction(async (client) => {
         const replay = await lockIdempotencyKey(
             client,
             input.userId,
