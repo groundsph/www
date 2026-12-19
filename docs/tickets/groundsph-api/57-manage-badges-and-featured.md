@@ -14,14 +14,14 @@ featured, users), `GLOSSARY.md`.
 badge-earning rules.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/97
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** done
 
-- [ ] [test] Only an admin reaches every endpoint in this ticket
-- [ ] [test] A badge definition can be created, edited and deleted, and a deletion does not orphan an
+- [x] [test] Only an admin reaches every endpoint in this ticket
+- [x] [test] A badge definition can be created, edited and deleted, and a deletion does not orphan an
   awarded badge
-- [ ] [test] Awarding and revoking a badge changes the person's badge set
-- [ ] [test] Awarding a badge to everyone is idempotent
-- [ ] [test] A featured schedule reports a conflict before it is created
-- [ ] [test] A featured schedule can be created, edited and deleted
-- [ ] [inspect] The report names how a badge award records its evidence
+- [x] [test] Awarding and revoking a badge changes the person's badge set
+- [x] [test] Awarding a badge to everyone is idempotent
+- [x] [test] A featured schedule reports a conflict before it is created
+- [x] [test] A featured schedule can be created, edited and deleted
+- [x] [inspect] The report names how a badge award records its evidence
