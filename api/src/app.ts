@@ -8,6 +8,7 @@ import {
     type ContractOptions,
 } from "./contract"
 import { mediaPlugin, type MediaOptions } from "./media"
+import { registerPublicProfiles, type PublicProfileRouteRegistrar } from "./profiles"
 import {
     recordClientError,
     type ClientErrorInput,
@@ -166,6 +167,7 @@ export function createApp(options: CreateAppOptions = {}) {
         )
         .use(rateLimitPlugin(options.rateLimit))
 
+    registerPublicProfiles(app as unknown as PublicProfileRouteRegistrar)
     app.mount(AUTH_MOUNT_PATH, (request) => handleAuthRequest(request))
 
     const health = () => ({ status: "ok" })

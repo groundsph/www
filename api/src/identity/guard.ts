@@ -164,7 +164,7 @@ export function authGuardPlugin(options: GuardPluginOptions = {}) {
                 throw new ApiError("forbidden")
             }
 
-            if (requirement === "public") return
+            if (requirement === "public" || requirement === "public_session") return
 
             const viewer = context.viewer
             if (!context.authSession || !viewer) {
