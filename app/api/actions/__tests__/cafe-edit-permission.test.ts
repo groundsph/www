@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test"
-import { cafes, profiles, user } from "@/db/schema"
+import { cafes, user } from "@/db/schema"
 
 /**
  * Seam S5, the permission half: who may edit a Cafe, and through which surface.
@@ -15,7 +15,7 @@ interface Caller {
 }
 
 let mockCaller: Caller | null = null
-/** The caller's profile row. */
+/** The caller's user row. */
 let mockProfile: { role: string | null; regions: string[] | null } = {
     role: "user",
     regions: null,
@@ -36,7 +36,7 @@ mock.module("@/db", () => ({
             from: (table: unknown) => ({
                 where: () => ({
                     limit: () => {
-                        if (table === user || table === profiles) {
+                        if (table === user) {
                             return Promise.resolve([
                                 { role: mockProfile.role, regions: mockProfile.regions },
                             ])

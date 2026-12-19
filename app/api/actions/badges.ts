@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/db"
-import { badgeDefinitions, profiles } from "@/db/schema"
+import { badgeDefinitions, user as userTable } from "@/db/schema"
 import { eq } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import {
@@ -101,9 +101,9 @@ export async function backfillBadgesForAllUsers(): Promise<BadgeBackfillResult> 
     }
 
     const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, user.id))
+        .select({ role: userTable.role })
+        .from(userTable)
+        .where(eq(userTable.id, user.id))
         .limit(1)
 
     if (profileResult[0]?.role !== "admin") {

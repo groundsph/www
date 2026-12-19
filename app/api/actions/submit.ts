@@ -1,7 +1,7 @@
 'use server'
 
 import { db } from "@/db"
-import { cafes, profiles, cafeMenuItems } from "@/db/schema"
+import { cafes, user as userTable, cafeMenuItems } from "@/db/schema"
 import { eq, and, or, sql, like } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import { notifyDiscord, notifyDiscordCritical } from "./notify"
@@ -367,9 +367,9 @@ export async function submitCafe(
 
         // Get submitter profile for notification
         const profileResult = await db
-            .select({ displayName: profiles.displayName, username: profiles.username })
-            .from(profiles)
-            .where(eq(profiles.id, user.id))
+            .select({ displayName: userTable.name, username: userTable.username })
+            .from(userTable)
+            .where(eq(userTable.id, user.id))
             .limit(1)
 
         const profile = profileResult[0]

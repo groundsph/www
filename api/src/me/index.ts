@@ -2,6 +2,7 @@ import type { AnyElysia } from "elysia"
 import { registerFeedRoutes } from "./feed"
 import { registerFollowRoutes } from "./follows"
 import { registerNotificationRoutes } from "./notifications"
+import { registerRecordRoutes } from "./records"
 import { registerMeRoutes as registerMeIdentityRoutes } from "./routes"
 import type { RouteRegistrar } from "./types"
 
@@ -12,6 +13,7 @@ export function registerMeRoutes(app: unknown): void {
     registerNotificationRoutes(registrar)
     registerFollowRoutes(registrar)
     registerFeedRoutes(registrar)
+    registerRecordRoutes(registrar)
 }
 
 export { groupCheckInsByCafe, followedUsersFeed } from "./feed"
