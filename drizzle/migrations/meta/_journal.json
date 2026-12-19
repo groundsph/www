@@ -253,6 +253,13 @@
       "when": 1797680000000,
       "tag": "0038_devices_push_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797681000000,
+      "tag": "0039_widgets",
+      "breakpoints": true
     }
   ]
 }

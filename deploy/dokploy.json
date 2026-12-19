@@ -51,6 +51,11 @@
           "name": "drizzle-migrations",
           "cron": "0 3 * * *",
           "command": "bun run --cwd api migrate"
+        },
+        {
+          "name": "widget-snapshots",
+          "cron": "0 4 * * *",
+          "command": "bun run --cwd api widgets:materialise"
         }
       ]
     }

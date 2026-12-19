@@ -11,6 +11,7 @@ export * from "./sync"
 export * from "./entitlements"
 export * from "./ai"
 export * from "./devices"
+export * from "./widgets"
 
 // Explicit exports for social tables
 export { followRequests } from "./tables"
