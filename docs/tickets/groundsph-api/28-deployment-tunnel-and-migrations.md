@@ -14,7 +14,7 @@ rather than in a start command.
 shared root files and a migration that runs twice. Misses anything about request handling.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/53
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] [test] The public hostname answers the liveness endpoint and the readiness endpoint, and the
