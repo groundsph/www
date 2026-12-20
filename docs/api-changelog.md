@@ -8,6 +8,9 @@ policy and current entries.
 Changes within `/v1` are additive only: new endpoints, new optional fields, and new enum values
 clients must tolerate. Removing or retyping a field requires a new major version.
 
+Compatibility aliases (for example a `data` key alongside a named array key, and snake_case +
+camelCase pagination fields such as `page_size`/`pageSize`) are retained for pre-1.0 compatibility.
+
 ## 2026-12-19 — v1 API platform
 
 - The standalone Bun + Elysia API is served under `/v1` with a uniform error envelope,
@@ -27,6 +30,7 @@ clients must tolerate. Removing or retyping a field requires a new major version
   `/v1/me/entitlements/attach`, with the App Store Server Notifications V2 webhook at
   `/v1/inbound/webhooks/app-store`.
 - The unversioned liveness and readiness endpoints `/healthz` and `/readyz` are deprecated with a
-  sunset date of `2027-12-11`; use `/v1/platform/health` and `/v1/platform/readyz` instead.
+  sunset date of `2027-12-11`; they remain functional as the container/Dokploy health probes until
+  then. Use `/v1/platform/health` and `/v1/platform/readyz` for client traffic.
 - The API is deployed as the `groundsph-api` Dokploy application from `api/Dockerfile` with the
   repository-root build context; schema migrations run as the scheduled `drizzle-migrations` job.

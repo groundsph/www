@@ -53,5 +53,6 @@ one. Entries are sorted by endpoint then method.
 | `GET` | `/healthz` | 2026-12-11 | 2027-12-11 | `/v1/platform/health` |
 | `GET` | `/readyz` | 2026-12-11 | 2027-12-11 | `/v1/platform/readyz` |
 
-The unversioned endpoints remain available for the container health check and deployment checks
-until their sunset date; public clients should use the versioned platform endpoints.
+`/healthz` and `/readyz` remain deprecated-but-functional until their sunset date (`2027-12-11`)
+and are still the container/Dokploy health probes. Public clients should use the versioned platform
+endpoints instead.

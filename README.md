@@ -195,7 +195,7 @@ the committed OpenAPI 3.1 document at [`api/openapi.json`](api/openapi.json), al
 admin-only at `GET /v1/platform/openapi.json`.
 - The human-readable changelog is [`docs/api-changelog.md`](docs/api-changelog.md). Deprecations are
 announced with `Deprecation: true` and `Sunset` response headers, and the machine-readable list is
-published at `GET /v1/platform/deprecations` (alias `GET /v1/meta/deprecations`); see
+published at `GET /v1/platform/deprecations`; see
 [`docs/api-deprecations.md`](docs/api-deprecations.md). The minimum deprecation window is twelve
 months plus one app-release cycle.
 - Deployment uses two Dokploy applications from this repository: `groundsph-web` (Next.js,
@@ -249,7 +249,7 @@ reads:
 | `KOFI_WEBHOOK_VERIFICATION_TOKEN` | For Ko-fi webhook | Verifies inbound Ko-fi webhook notifications |
 | `APP_STORE_ROOT_CA_PEM` | No | Overrides the embedded Apple Root CA - G3 for App Store Server Notifications V2 verification |
 | `CHAT_ENABLED`, `DISCOUNTS_ENABLED` | No | `true`/`false`/`1`/`0` overrides for the chat and discount feature flags |
-| `API_VERSION`, `API_MIN_CLIENT_VERSION` (aliases `MIN_CLIENT_VERSION`, `MIN_APP_VERSION`), `API_LATEST_CLIENT_VERSION` (aliases `LATEST_CLIENT_VERSION`, `LATEST_APP_VERSION`), `API_MAINTENANCE` (aliases `MAINTENANCE_MODE`, `MAINTENANCE`), `MAINTENANCE_MESSAGE`, `APP_STORE_URL` (alias `STORE_URL`), `API_TIMEZONE` (alias `TIMEZONE`), `API_BASE_URL` (alias `API_BASE`), `CDN_BASE_URL` (aliases `CDN_BASE`, `R2_PUBLIC_URL`), `API_HEARTBEAT_SECONDS` (alias `HEARTBEAT_SECONDS`), `MAX_UPLOAD_BYTES`, `DEFAULT_PAGE_SIZE`, `PRESENCE_SAMPLES_PER_DAY`, `CLIENT_ERROR_RATE_LIMIT_MAX`, `CLIENT_ERROR_RATE_LIMIT_WINDOW_SECONDS` | No | Platform metadata, client version gate and limits reported by `/v1/meta` and the platform status/error endpoints |
+| `API_VERSION`, `API_MIN_CLIENT_VERSION` (aliases `MIN_CLIENT_VERSION`, `MIN_APP_VERSION`), `API_LATEST_CLIENT_VERSION` (aliases `LATEST_CLIENT_VERSION`, `LATEST_APP_VERSION`), `API_MAINTENANCE` (aliases `MAINTENANCE_MODE`, `MAINTENANCE`), `MAINTENANCE_MESSAGE`, `APP_STORE_URL` (alias `STORE_URL`), `API_TIMEZONE` (alias `TIMEZONE`), `API_BASE_URL` (alias `API_BASE`), `CDN_BASE_URL` (aliases `CDN_BASE`, `R2_PUBLIC_URL`), `API_HEARTBEAT_SECONDS` (alias `HEARTBEAT_SECONDS`), `MAX_UPLOAD_BYTES`, `DEFAULT_PAGE_SIZE`, `PRESENCE_SAMPLES_PER_DAY`, `CLIENT_ERROR_RATE_LIMIT_MAX`, `CLIENT_ERROR_RATE_LIMIT_WINDOW_SECONDS` | No | Platform metadata, client version gate and limits reported by `/v1/platform/meta` and the platform status/error endpoints |
 
 ### API tests
 

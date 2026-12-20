@@ -29,7 +29,7 @@ async function withClient<T>(fn: (client: Client) => Promise<T>): Promise<T> {
 afterAll(async () => {
     if (!databaseUrl || createdEmails.length === 0) return
     await withClient((client) =>
-        client.query('DELETE FROM "user" WHERE email = ANY($1::text[])', [
+        client.query("DELETE FROM \"user\" WHERE email = ANY($1::text[])", [
             createdEmails,
         ]),
     )
