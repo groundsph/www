@@ -172,19 +172,14 @@ export function entitlementRoutes(options: EntitlementPluginOptions = {}) {
         return applyAppStoreNotification(options.databaseUrl, notification, now())
     }
 
-    for (const path of [
-        "/v1/inbound/webhooks/app-store",
-        "/v1/inbound/webhooks/appstore",
-    ]) {
-        app.post(path, handleAppStoreNotification, {
-            auth: "public",
-            response: { 200: appStoreNotificationResponseSchema },
-            detail: {
-                tags: ["inbound"],
-                summary: "App Store Server Notifications V2 webhook",
-            },
-        })
-    }
+    app.post("/v1/inbound/webhooks/app-store", handleAppStoreNotification, {
+        auth: "public",
+        response: { 200: appStoreNotificationResponseSchema },
+        detail: {
+            tags: ["inbound"],
+            summary: "App Store Server Notifications V2 webhook",
+        },
+    })
 
     return app
 }

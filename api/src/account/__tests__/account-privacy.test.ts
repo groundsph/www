@@ -585,7 +585,7 @@ describe("privacy inventory", () => {
             databaseUrl: "postgres://nobody:nobody@127.0.0.1:1/unreachable",
         })
 
-        for (const path of ["/v1/platform/meta/privacy", "/v1/meta/privacy"]) {
+        for (const path of ["/v1/platform/meta/privacy"]) {
             const response = await app.handle(new Request(`http://localhost${path}`))
             expect(response.status).toBe(200)
             const body = (await response.json()) as {

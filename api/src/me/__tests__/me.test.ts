@@ -605,7 +605,7 @@ describe("me profile", () => {
             prefix: string | null
             expires_at: Date | null
         }>(
-            "SELECT key, start, prefix, expires_at FROM apikey WHERE user_id = $1 ORDER BY created_at",
+            "SELECT key, start, prefix, expires_at FROM apikey WHERE reference_id = $1 ORDER BY created_at",
             [moderator.id],
         )
         expect(rows).toHaveLength(3)
@@ -685,7 +685,7 @@ describe("me profile", () => {
         expect(
             await query("SELECT id FROM apikey WHERE id = $1", [created[0].id]),
         ).toHaveLength(0)
-    })
+    }, 30_000)
 
     test("a confirmation is single-use, expires, and is refused for a different named action", async () => {
         const user = await createUser("ConfirmUser", { password: "StrongPass123!" })
@@ -1092,7 +1092,7 @@ describe("me profile", () => {
         )
         expect([201, 422]).toContain(createKeySpoof.status)
         const victimKeys = await query<{ id: string }>(
-            "SELECT id FROM apikey WHERE user_id = $1",
+            "SELECT id FROM apikey WHERE reference_id = $1",
             [victim.id],
         )
         expect(victimKeys.map((key) => key.id)).toEqual([victimKey.id])

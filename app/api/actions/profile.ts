@@ -2,6 +2,7 @@
 
 import { db } from "@/db"
 import { normalizeAllergens } from "@/utils/allergens"
+import { normalizeUsername } from "@/utils/auth/normalize-username"
 import { toStoredThumbnail } from "@/utils/extras"
 import { user as userTable, userBadges, badgeDefinitions, cafes, cafeRatingStats, reviews, reviewInteractions, cafeVisits, collections, monthlyLeaderboardSnapshots, userFollows } from "@/db/schema"
 import { eq, and, ne, desc, inArray, arrayContains, count, sql, asc } from "drizzle-orm"
@@ -11,12 +12,6 @@ import { applyTieRanking } from "@/utils/leaderboard"
 import { currentMonthKey, formatYearMonthKey, getManilaDayWindow, getMonthWindow, resolveLeaderboardMonth } from "@/utils/date/leaderboard-months"
 import { omitTestCafes, publicCafeConditions } from "@/utils/filters"
 import { userColumns, badgeDefinitionsColumns } from "./columns"
-
-function normalizeUsername<T extends { username: string | null }>(
-    row: T,
-): Omit<T, "username"> & { username: string } {
-    return { ...row, username: row.username ?? "" }
-}
 
 // Types for consolidated profile data
 export interface FullProfileData {

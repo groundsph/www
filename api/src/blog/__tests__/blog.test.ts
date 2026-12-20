@@ -555,16 +555,13 @@ describeDb("blog surface", () => {
         expect(Number(limitedResponse!.headers.get("retry-after"))).toBeGreaterThanOrEqual(1)
         expect(await countReports(post.id, reporter)).toBe(1)
     })
-    test("a cafe's public blog list returns only published posts and hides unpublished or Test cafes", async () => {
+    test("a cafe's owner or staff reads its attached posts, including drafts", async () => {
         const author = await createUser("writer", "cafeauthor")
+        const nonOwner = await createUser("user", "cafenonowner")
+        const moderator = await createUser("moderator", "cafestaff")
         const cafeId = await createCafe({ isTest: false })
-        const testCafeId = await createCafe({ isTest: true })
         const cafeSlug = await withClient(async (client) => {
             const result = await client.query("SELECT slug FROM cafes WHERE id = $1", [cafeId])
-            return String(result.rows[0]?.slug)
-        })
-        const testCafeSlug = await withClient(async (client) => {
-            const result = await client.query("SELECT slug FROM cafes WHERE id = $1", [testCafeId])
             return String(result.rows[0]?.slug)
         })
         const published = await createPost({
@@ -573,51 +570,45 @@ describeDb("blog surface", () => {
             status: "published",
             cafeId,
         })
-        await createPost({
+        const draft = await createPost({
             authorId: author,
             title: "Draft cafe post",
             status: "draft",
             cafeId,
         })
-        await createPost({
-            authorId: author,
-            title: "Test cafe post",
-            status: "published",
-            cafeId: testCafeId,
-        })
         const app = buildApp()
 
-        const publicList = await request(app, "GET", `/v1/cafes/${cafeSlug}/blog-posts`)
-        expect(publicList.response.status).toBe(200)
-        const publicSlugs = (publicList.json.posts as Array<{ slug: string }>).map(
-            (post) => post.slug,
-        )
-        expect(publicSlugs).toEqual([published.slug])
+        const anonymous = await request(app, "GET", `/v1/cafes/${cafeSlug}/blog-posts`)
+        expect(anonymous.response.status).toBe(401)
 
-        const testCafeList = await request(app, "GET", `/v1/cafes/${testCafeSlug}/blog-posts`)
-        expect(testCafeList.response.status).toBe(404)
-
-        await withClient(async (client) => {
-            await client.query("UPDATE cafes SET is_published = false WHERE id = $1", [cafeId])
+        const refused = await request(app, "GET", `/v1/cafes/${cafeSlug}/blog-posts`, {
+            user: nonOwner,
         })
-        const hiddenCafeList = await request(app, "GET", `/v1/cafes/${cafeSlug}/blog-posts`)
-        expect(hiddenCafeList.response.status).toBe(404)
+        expect(refused.response.status).toBe(403)
 
         await withClient(async (client) => {
-            await client.query(
-                "UPDATE cafes SET is_published = true, owner_ids = $2::uuid[] WHERE id = $1",
-                [cafeId, [author]],
-            )
+            await client.query("UPDATE cafes SET owner_ids = $2::uuid[] WHERE id = $1", [
+                cafeId,
+                [author],
+            ])
         })
         const ownerList = await request(app, "GET", `/v1/cafes/${cafeSlug}/blog-posts`, {
             user: author,
         })
         expect(ownerList.response.status).toBe(200)
-        const ownerSlugs = (ownerList.json.posts as Array<{ slug: string }>).map(
+        const ownerSlugs = (ownerList.json.data as Array<{ slug: string }>).map(
             (post) => post.slug,
         )
         expect(ownerSlugs).toContain(published.slug)
+        expect(ownerSlugs).toContain(draft.slug)
         expect(ownerSlugs).toHaveLength(2)
+        expect("posts" in ownerList.json).toBe(false)
+
+        const staffList = await request(app, "GET", `/v1/cafes/${cafeSlug}/blog-posts`, {
+            user: moderator,
+        })
+        expect(staffList.response.status).toBe(200)
+        expect((staffList.json.data as Array<{ slug: string }>).map((post) => post.slug)).toHaveLength(2)
     })
 
     test("a signed-in person lists their own blog posts including drafts and unpublished states", async () => {
@@ -647,12 +638,16 @@ describeDb("blog surface", () => {
             user: author,
         })
         expect(mine.response.status).toBe(200)
-        const slugs = (mine.json.posts as Array<{ slug: string }>).map((post) => post.slug)
+        const slugs = (mine.json.data as Array<{ slug: string }>).map((post) => post.slug)
         expect(slugs).toContain(draft.slug)
         expect(slugs).toContain(published.slug)
         expect(slugs).toHaveLength(2)
         expect(mine.json.total).toBe(2)
-        expect(mine.json.hasMore).toBe(false)
+        expect(mine.json.page_size).toBe(50)
+        expect(mine.json.has_more).toBe(false)
+        expect("posts" in mine.json).toBe(false)
+        expect("pageSize" in mine.json).toBe(false)
+        expect("hasMore" in mine.json).toBe(false)
     })
 
 })

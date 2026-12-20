@@ -14,16 +14,11 @@ import { API_PREFIX, apiPath, isVersionUnsupported } from "./version"
 import { readClientVersion } from "./meta"
 
 export const VERSION_GATE_EXEMPT_PATHS = new Set([
-    apiPath("/meta"),
-    apiPath("/meta/deprecations"),
     apiPath("/platform/deprecations"),
     apiPath("/platform/meta"),
-    apiPath("/health"),
-    apiPath("/readyz"),
     apiPath("/platform/health"),
     apiPath("/platform/readyz"),
     apiPath("/platform/version"),
-    apiPath("/version"),
 ])
 
 function pathnameOf(request: Request): string {

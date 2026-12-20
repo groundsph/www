@@ -214,7 +214,7 @@ export async function loadApiKeys(userId: string): Promise<MeApiKey[]> {
     const result = await getPool().query(
         `SELECT id, name, prefix, start, created_at, expires_at, enabled
            FROM apikey
-          WHERE user_id = $1
+          WHERE reference_id = $1
           ORDER BY created_at DESC, id DESC`,
         [userId],
     )
@@ -231,7 +231,7 @@ export async function loadApiKeys(userId: string): Promise<MeApiKey[]> {
 
 export async function countApiKeys(userId: string): Promise<number> {
     const result = await getPool().query(
-        "SELECT count(*)::int AS count FROM apikey WHERE user_id = $1",
+        "SELECT count(*)::int AS count FROM apikey WHERE reference_id = $1",
         [userId],
     )
     return Number(result.rows[0]?.count ?? 0)
@@ -247,10 +247,10 @@ export async function insertApiKey(input: {
 }): Promise<MeApiKey> {
     const result = await getPool().query(
         `INSERT INTO apikey
-            (id, name, start, prefix, key, user_id, enabled,
+            (id, name, start, prefix, key, config_id, reference_id, enabled,
              rate_limit_enabled, rate_limit_time_window, rate_limit_max,
              request_count, remaining, expires_at, created_at, updated_at)
-         VALUES ($1, $2, $3, NULL, $4, $5, true,
+         VALUES ($1, $2, $3, NULL, $4, 'default', $5, true,
                  true, 86400000, 10,
                  0, NULL, $6, now(), now())
          RETURNING id, name, prefix, start, created_at, expires_at, enabled`,
@@ -273,7 +273,7 @@ export async function deleteApiKey(
     keyId: string,
 ): Promise<boolean> {
     const result = await getPool().query(
-        "DELETE FROM apikey WHERE id = $1 AND user_id = $2 RETURNING id",
+        "DELETE FROM apikey WHERE id = $1 AND reference_id = $2 RETURNING id",
         [keyId, userId],
     )
     return (result.rowCount ?? 0) > 0

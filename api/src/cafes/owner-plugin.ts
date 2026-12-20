@@ -5,6 +5,7 @@ import {
 } from "@/utils/owner/owner-editable-fields"
 import { serializePaymentMethods } from "@/utils/payment-methods"
 import { STORAGE_BUCKETS, type StorageBucket } from "@/utils/storage/types"
+import { listPostsForCafe } from "../blog/repository"
 import { ApiError } from "../contract/errors"
 import {
     assertOwnership,
@@ -233,6 +234,54 @@ const deleteMenuItemResponseSchema = t.Object({
     success: t.Boolean(),
     deleted: t.Boolean(),
     id: t.String(),
+})
+
+const cafeBlogPostSchema = t.Object({
+    id: t.String(),
+    title: t.String(),
+    slug: t.String(),
+    excerpt: nullableString,
+    content: t.String(),
+    blocks: t.Array(t.Any()),
+    rejection_reason: nullableString,
+    rejected_by: nullableString,
+    rejected_at: nullableString,
+    cover_image: nullableString,
+    author_id: t.String(),
+    cafe_id: nullableString,
+    category: nullableString,
+    status: nullableString,
+    tags: nullableStringArray,
+    images: nullableStringArray,
+    tagged_cafe_ids: nullableStringArray,
+    crawl_id: nullableString,
+    featured: t.Boolean(),
+    views_count: t.Number(),
+    published_at: nullableString,
+    created_at: nullableString,
+    updated_at: nullableString,
+    author: t.Union([
+        t.Object({
+            id: t.String(),
+            display_name: t.String(),
+            avatar_url: nullableString,
+            username: t.String(),
+        }),
+        t.Null(),
+    ]),
+    cafe: t.Union([
+        t.Object({
+            id: t.String(),
+            name: t.String(),
+            slug: t.String(),
+            thumbnail: t.String(),
+        }),
+        t.Null(),
+    ]),
+})
+
+const cafeBlogPostsResponseSchema = t.Object({
+    data: t.Array(cafeBlogPostSchema),
 })
 
 const reviewAuthorSchema = t.Object({
@@ -2771,6 +2820,26 @@ export function cafeOwnerPlugin(options: CafeOwnerOptions = {}) {
                     tags: ["cafes"],
                     summary:
                         "Export a cafe's daily page-view analytics as CSV",
+                },
+            } as any,
+        )
+        .get(
+            "/v1/cafes/:slug/blog-posts",
+            async (context: any) => {
+                const { cafe } = await requireCafeAccess(context)
+                const posts = await listPostsForCafe(cafe.id, {
+                    includeUnpublished: true,
+                })
+                return { data: posts }
+            },
+            {
+                params: slugParamsSchema,
+                response: { 200: cafeBlogPostsResponseSchema },
+                auth: "session",
+                detail: {
+                    tags: ["cafes"],
+                    summary:
+                        "Read a cafe's blog posts, including drafts, as its owner or staff",
                 },
             } as any,
         )

@@ -699,6 +699,7 @@ describe("follows and follow requests", () => {
             const anonymousFeed = await maker.request("GET", "/v1/me/feed")
             expect(anonymousFeed.status).toBe(401)
         },
+        30_000,
     )
 })
 

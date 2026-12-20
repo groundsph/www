@@ -92,9 +92,12 @@ export async function createApiKey(
     }
 
     try {
-        const existingKeys = await auth.api.listApiKeys({
+        const existingResult = await auth.api.listApiKeys({
             headers: await headers(),
         })
+        const existingKeys = Array.isArray(existingResult)
+            ? existingResult
+            : existingResult.apiKeys ?? []
 
         if (existingKeys.length >= MAX_API_KEYS_PER_USER) {
             return {

@@ -457,7 +457,7 @@ function escapeCsvField(field: string): string {
         field.includes("\n") ||
         field.includes("\r")
     ) {
-        return `"${field.replace(/"/g, "\"\"")}"`
+        return `"${field.replace(/"/g, '""')}"`
     }
     return field
 }
