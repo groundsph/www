@@ -42,6 +42,7 @@ const authRoles = {
 function joinOrigins(): string[] {
     const origins = [
         process.env.NEXT_PUBLIC_APP_URL || "https://localhost:3000",
+        "https://appleid.apple.com",
         "groundsph://",
     ]
     return [...new Set(origins)]

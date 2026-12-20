@@ -73,6 +73,7 @@ describe("shared auth configuration", () => {
         const config = authConfig as {
             socialProviders?: { apple?: { clientId?: string; clientSecret?: string } }
             plugins?: Array<{ id?: string }>
+            trustedOrigins?: string[]
         }
         expect(config.socialProviders?.apple).toBeDefined()
         expect(config.socialProviders?.apple?.clientId).toBe("")
@@ -89,6 +90,7 @@ describe("shared auth configuration", () => {
         expect(source).toContain("applicationType: \"native\"")
         expect(source).toContain("crossSubDomainCookies")
         expect(source).toContain("\"grounds.ph\"")
+        expect(config.trustedOrigins).toContain("https://appleid.apple.com")
     })
 
     it("imports no framework-specific module", () => {
