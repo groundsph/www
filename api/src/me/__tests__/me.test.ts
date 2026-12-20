@@ -377,6 +377,7 @@ describe("me profile", () => {
     test("a person sees which authentication methods they have and TOTP is unavailable", async () => {
         const full = await createUser("FullAuth", { password: "StrongPass123!" })
         await addOAuthAccount(full.id, "google")
+        await addOAuthAccount(full.id, "apple")
         await addPasskey(full.id)
         const oauthOnly = await createUser("OauthOnly")
         await addOAuthAccount(oauthOnly.id, "discord")
@@ -406,6 +407,7 @@ describe("me profile", () => {
         expect(body.totp.available).toBe(false)
         expect(body.totp.reason.length).toBeGreaterThan(0)
         expect(body.linked_accounts.map((account) => account.provider).sort()).toEqual([
+            "apple",
             "credential",
             "google",
         ])

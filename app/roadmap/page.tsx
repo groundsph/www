@@ -79,7 +79,7 @@ const recentlyShipped: RoadmapItem[] = [
     {
         title: "Smart Login & Security",
         description:
-            "Seamless sign-in with Passkeys, plus social login via Discord and Google.",
+            "Seamless sign-in with Passkeys, plus social login via Google, Discord, and Apple.",
         icon: <Key className='w-5 h-5' />,
     },
     {

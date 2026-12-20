@@ -360,9 +360,9 @@ export const CLAIM_STEPS: ClaimStep[] = [
     },
     {
         title: "Open its page and claim it",
-        highlight: "One tap with Google or Discord",
+        highlight: "One tap with Google, Discord, or Apple",
         description:
-            "Sign in, open your cafe's page and use the Claim button shown on any cafe that is not claimed yet. Signing in is one tap if you use Google or Discord.",
+            "Sign in, open your cafe's page and use the Claim button shown on any cafe that is not claimed yet. Signing in is one tap if you use Google, Discord, or Apple.",
     },
     {
         title: "Tell us who you are",

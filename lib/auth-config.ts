@@ -287,7 +287,7 @@ export const authConfig = {
     account: {
         accountLinking: {
             enabled: true,
-            trustedProviders: ["google", /* "facebook", */ "discord"],
+            trustedProviders: ["google", "apple", /* "facebook", */ "discord"],
             allowDifferentEmails: true,
         },
     },

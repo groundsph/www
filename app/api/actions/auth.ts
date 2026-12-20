@@ -181,7 +181,7 @@ export async function getUserAuthMethods(): Promise<UserAuthMethods> {
     const hasPasskey = passkeyResult[0]?.count > 0
     const hasPassword = accounts.some((acc) => acc.providerId === "credential")
     const hasOAuth = accounts.some((acc) =>
-        ["google", "discord", "facebook"].includes(acc.providerId)
+        ["google", "discord", "apple", "facebook"].includes(acc.providerId)
     )
 
     let hasTOTP = false

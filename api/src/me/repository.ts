@@ -314,7 +314,7 @@ export async function loadAuthMethods(userId: string): Promise<MeAuthMethods> {
     const hasPassword = (passwordResult.rowCount ?? 0) > 0
     const hasPasskey = (passkeyResult.rowCount ?? 0) > 0
     const hasOAuth = accounts.some((account) =>
-        ["google", "discord", "facebook"].includes(account.provider),
+        ["google", "discord", "apple", "facebook"].includes(account.provider),
     )
 
     const methods: string[] = []
