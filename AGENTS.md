@@ -48,7 +48,7 @@ bun run widgets:materialise     # rebuild per-person widget snapshots (scheduled
   `cd api && set -a && source ../.env.local && set +a && bun run test`.
 - The committed OpenAPI 3.1 contract is `api/openapi.json` (also served admin-only at
   `/v1/platform/openapi.json`); CI fails if it drifts or breaks. The machine-readable deprecation
-  list is `/v1/platform/deprecations` (alias `/v1/meta/deprecations`). See
+  list is `/v1/platform/deprecations`. See
   `docs/api-changelog.md` and `docs/api-deprecations.md`.
 - The API container builds from `api/Dockerfile` with the repository-root Docker context so it can
   read `db/`, `lib/auth-config.ts`, `drizzle/migrations` and `drizzle.config.ts` without the

@@ -13,6 +13,9 @@ Applications from `github.com/groundsph/www` on `prod`:
 - `GET /healthz` is database-free and returns `{ "status": "ok" }` with `200`.
 - `GET /readyz` runs `SELECT 1` and returns `{ "status": "ready" }` with `200`, or `{ "status": "unavailable" }` with `503` when `DATABASE_URL` is absent or PostgreSQL is unreachable. The connection/query timeout is 2 seconds.
 - `api/src/__tests__/readiness.test.ts` starts the service on a local port and verifies liveness, readiness with an unreachable database, readiness with no database configuration, and readiness against a reachable database.
+- Both root endpoints remain deprecated-but-functional until the sunset date (`2027-12-11`) and are
+  still the container/Dokploy health probes; they carry `Deprecation: true` and `Sunset` headers.
+  Public clients should use `/v1/platform/health` and `/v1/platform/readyz`.
 
 ## Tunnel route
 

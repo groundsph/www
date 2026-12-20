@@ -135,7 +135,7 @@ export async function getCafeAnalyticsForCafe(
 
 function escapeCsv(value: string | number): string {
     const text = String(value)
-    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+    return /[",\n]/.test(text) ? `"${text.replace(/"/g, "\"\"")}"` : text
 }
 
 /**
