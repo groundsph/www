@@ -5,6 +5,7 @@ import { userFollows, cafeVisits, cafes, followRequests, user as authUser } from
 import { getUserSummaries } from "@/utils/database/user-summary"
 import { getCurrentUser } from "@/lib/auth"
 import { canViewProfile } from "@/app/api/actions/profile"
+import { normalizeUsername } from "@/utils/auth/normalize-username"
 import { and, eq, desc, inArray, ilike, or, count, ne } from "drizzle-orm"
 import { publicCafeConditions } from "@/utils/filters"
 
@@ -17,12 +18,6 @@ import { followRequestsColumns } from "./columns"
 /**
  * Follow a user (or send request if private)
  */
-function normalizeUsername<T extends { username: string | null }>(
-    row: T,
-): Omit<T, "username"> & { username: string } {
-    return { ...row, username: row.username ?? "" }
-}
-
 export async function followUser(targetUserId: string): Promise<{
     success: boolean
     requiresApproval?: boolean

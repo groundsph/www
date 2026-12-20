@@ -1,8 +1,5 @@
 import { Elysia, t } from "elysia"
 import { ApiError } from "../contract/errors"
-import { listPostsForCafe } from "../blog/repository"
-import { isStaffRole } from "../identity/types"
-import { queryRows } from "../pg"
 import {
     defineIncludes,
     detailWithIncludes,
@@ -32,7 +29,6 @@ import {
     getCafeVisitsBySlug,
     listCafeReviewsBySlug,
     parseContributionsLimit,
-    resolveVisibleCafeBySlug,
     submitCafeReport,
 } from "./subresources"
 import { listQuerySchema } from "../query"
@@ -440,55 +436,6 @@ const contributionsQuery = t.Object({
     ),
 })
 
-const cafeBlogPostSchema = t.Object({
-    id: t.String(),
-    title: t.String(),
-    slug: t.String(),
-    excerpt: nullableString,
-    content: t.String(),
-    blocks: t.Array(t.Any()),
-    rejection_reason: nullableString,
-    rejected_by: nullableString,
-    rejected_at: nullableString,
-    cover_image: nullableString,
-    author_id: t.String(),
-    cafe_id: nullableString,
-    category: nullableString,
-    status: nullableString,
-    tags: nullableStringArray,
-    images: nullableStringArray,
-    tagged_cafe_ids: nullableStringArray,
-    crawl_id: nullableString,
-    featured: t.Boolean(),
-    views_count: t.Number(),
-    published_at: nullableString,
-    created_at: nullableString,
-    updated_at: nullableString,
-    author: t.Union([
-        t.Object({
-            id: t.String(),
-            display_name: t.String(),
-            avatar_url: nullableString,
-            username: t.String(),
-        }),
-        t.Null(),
-    ]),
-    cafe: t.Union([
-        t.Object({
-            id: t.String(),
-            name: t.String(),
-            slug: t.String(),
-            thumbnail: t.String(),
-        }),
-        t.Null(),
-    ]),
-})
-
-const cafeBlogPostsResponseSchema = t.Object({
-    data: t.Array(cafeBlogPostSchema),
-    posts: t.Array(cafeBlogPostSchema),
-})
-
 export function registerCafeRoutes(app: unknown): void {
     const host = app as {
         get(
@@ -766,48 +713,4 @@ export function registerCafeRoutes(app: unknown): void {
             },
         },
     )
-    host.get(
-        "/v1/cafes/:slug/blog-posts",
-        async ({
-            params,
-            viewer,
-            set,
-        }: {
-            params: { slug: string }
-            viewer?: { id: string; role: "user" | "writer" | "moderator" | "admin" } | null
-            set?: { headers: Record<string, unknown> }
-        }) => {
-            const cafe = await resolveVisibleCafeBySlug(params.slug)
-            if (!cafe) throw new ApiError("not_found")
-            if (!viewer && set) {
-                set.headers["cache-control"] = "public, max-age=30"
-            }
-            let includeUnpublished = false
-            if (viewer) {
-                if (isStaffRole(viewer.role)) {
-                    includeUnpublished = true
-                } else {
-                    const rows = await queryRows<{ owner_ids: string[] | null }>(
-                        "SELECT owner_ids FROM cafes WHERE id = $1 LIMIT 1",
-                        [cafe.id],
-                    )
-                    includeUnpublished =
-                        rows[0]?.owner_ids?.includes(viewer.id) ?? false
-                }
-            }
-            const posts = await listPostsForCafe(cafe.id, { includeUnpublished })
-            return { data: posts, posts }
-        },
-        {
-            params: detailParams,
-            response: { 200: cafeBlogPostsResponseSchema },
-            auth: "public_session",
-            detail: {
-                tags: ["cafes"],
-                summary:
-                    "Read blog posts attached to a published cafe; its owner or staff also sees drafts",
-            },
-        },
-    )
-
 }

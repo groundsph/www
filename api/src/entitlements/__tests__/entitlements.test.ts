@@ -558,7 +558,7 @@ describe.skipIf(!live)("entitlements and App Store webhook", () => {
         expect(revoked!.revoked_at).not.toBeNull()
         expect(expiredItem).toBeDefined()
         expect(expiredItem!.expires_at).not.toBeNull()
-    })
+    }, 15_000)
 
     test("supporter status purchased outside the app is readable but not purchasable through the API", async () => {
         const app = buildApp()

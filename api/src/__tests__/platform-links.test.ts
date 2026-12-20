@@ -153,10 +153,8 @@ describe("shared link resolution", () => {
         expect(shortened.status).toBe(200)
         const body = (await shortened.json()) as {
             short_url: string
-            url: string
             target: Record<string, unknown>
         }
-        expect(body.url).toBe(body.short_url)
         expect(body.short_url.startsWith("https://grounds.ph/s/")).toBe(true)
         expect(body.target).toEqual({
             type: "cafe",

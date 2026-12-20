@@ -247,8 +247,4 @@ export function registerAccountRoutes(
         set.headers["cache-control"] = "public, max-age=3600"
         return privacy()
     }, privacyOptions)
-    app.get(apiPath("/meta/privacy"), ({ set }) => {
-        set.headers["cache-control"] = "public, max-age=3600"
-        return privacy()
-    }, privacyOptions)
 }

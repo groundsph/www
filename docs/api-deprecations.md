@@ -17,7 +17,7 @@ When a route is deprecated:
 
 ## Machine-readable list
 
-`GET /v1/platform/deprecations` (and its alias `GET /v1/meta/deprecations`) returns the currently
+`GET /v1/platform/deprecations` returns the currently
 active deprecations as JSON. It is public, requires no authentication, and is exempt from the
 client-version gate.
 

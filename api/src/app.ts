@@ -295,7 +295,6 @@ const linkResolveResponseSchema = t.Object({
 
 const linkShortenResponseSchema = t.Object({
     short_url: t.String(),
-    url: t.String(),
     code: t.String(),
     target: linkResolveResponseSchema,
 })
@@ -540,22 +539,6 @@ export function createApp(options: CreateAppOptions = {}) {
             summary: "Readiness check",
         },
     })
-    app.get(apiPath("/health"), health, {
-        response: { 200: healthSchema },
-        auth: "public",
-        detail: {
-            tags: ["platform"],
-            summary: "Liveness check",
-        },
-    })
-    app.get(apiPath("/readyz"), ready, {
-        response: { 200: healthSchema, 503: healthSchema },
-        auth: "public",
-        detail: {
-            tags: ["platform"],
-            summary: "Readiness check",
-        },
-    })
     app.get(apiPath("/platform/meta"), meta, {
         response: { 200: metaSchema },
         auth: "public",
@@ -564,23 +547,7 @@ export function createApp(options: CreateAppOptions = {}) {
             summary: "API metadata and connectivity probe",
         },
     })
-    app.get(apiPath("/meta"), meta, {
-        response: { 200: metaSchema },
-        auth: "public",
-        detail: {
-            tags: ["platform"],
-            summary: "API metadata and connectivity probe",
-        },
-    })
     app.get(apiPath("/platform/version"), version, {
-        response: { 200: versionSchema },
-        auth: "public",
-        detail: {
-            tags: ["platform"],
-            summary: "Current API version and supported client versions",
-        },
-    })
-    app.get(apiPath("/version"), version, {
         response: { 200: versionSchema },
         auth: "public",
         detail: {
@@ -707,7 +674,6 @@ export function createApp(options: CreateAppOptions = {}) {
             const shortened = shortenSharedLink(body.url)
             return {
                 short_url: shortened.shortUrl,
-                url: shortened.shortUrl,
                 code: shortened.code,
                 target: shortened.target,
             }
@@ -723,14 +689,6 @@ export function createApp(options: CreateAppOptions = {}) {
         },
     )
     app.get(apiPath("/platform/deprecations"), deprecations, {
-        response: { 200: deprecationListSchema },
-        auth: "public",
-        detail: {
-            tags: ["platform"],
-            summary: "Machine-readable deprecation list",
-        },
-    })
-    app.get(apiPath("/meta/deprecations"), deprecations, {
         response: { 200: deprecationListSchema },
         auth: "public",
         detail: {

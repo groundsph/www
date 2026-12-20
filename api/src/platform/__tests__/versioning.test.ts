@@ -136,11 +136,6 @@ describe("deprecation", () => {
             Date.parse(legacy.headers.get("sunset") ?? ""),
         )
 
-        const aliasResponse = await app.handle(
-            new Request("http://localhost/v1/meta/deprecations"),
-        )
-        expect(aliasResponse.status).toBe(200)
-        expect(await aliasResponse.json()).toEqual(list)
     })
 
     test("a route declared with the deprecated macro is announced and listed", async () => {

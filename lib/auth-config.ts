@@ -1,12 +1,14 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth"
+import { createAuthMiddleware } from "better-auth/api"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { eq } from "drizzle-orm"
 import { db } from "@/db"
 import { profileFieldsForNewUser } from "@/utils/auth/profile-provisioning"
-import { admin, apiKey, lastLoginMethod } from "better-auth/plugins"
+import { admin, jwt, lastLoginMethod } from "better-auth/plugins"
 import { createAccessControl } from "better-auth/plugins/access"
 import { defaultStatements } from "better-auth/plugins/admin/access"
-import { oidcProvider } from "better-auth/plugins/oidc-provider"
+import { apiKey } from "@better-auth/api-key"
+import { oauthProvider } from "@better-auth/oauth-provider"
 import { passkey } from "@better-auth/passkey"
 import * as authSchema from "@/db/schema/auth"
 import bcrypt from "bcrypt"
@@ -70,19 +72,90 @@ const nativeOAuthRedirectUrls = (
     .map((value) => value.trim())
     .filter(Boolean)
 
-const trustedNativeClients = [
-    {
-        clientId: process.env.NATIVE_OAUTH_CLIENT_ID?.trim() || "groundsph-ios",
-        name: "GroundsPH iOS",
-        type: "native" as const,
-        redirectUrls: nativeOAuthRedirectUrls,
-        disabled: false,
-        metadata: {},
-        skipConsent: true,
+const nativeOAuthClientId =
+    process.env.NATIVE_OAUTH_CLIENT_ID?.trim() || "groundsph-ios"
+const nativeOAuthLoginPage =
+    process.env.NATIVE_OAUTH_LOGIN_PAGE?.trim() || "/sign-in"
+
+/**
+ * The registered public native OAuth client. Better Auth 1.7 stores clients
+ * in `oauth_client` rather than accepting a `trustedClients` option, so the
+ * shared plugin seeds this row idempotently on init.
+ */
+export const trustedNativeClient = {
+    clientId: nativeOAuthClientId,
+    name: "GroundsPH iOS",
+    redirectUris: nativeOAuthRedirectUrls,
+    disabled: false,
+    skipConsent: true,
+    tokenEndpointAuthMethod: "none",
+    applicationType: "native",
+    grantTypes: ["authorization_code", "refresh_token"],
+    responseTypes: ["code"],
+    requirePKCE: true,
+    scopes: ["openid", "profile", "email", "offline_access"],
+}
+
+interface NativeOAuthClientAdapter {
+    findOne(args: {
+        model: string
+        where: Array<{ field: string; value: string }>
+    }): Promise<unknown>
+    create(args: { model: string; data: Record<string, unknown> }): Promise<unknown>
+}
+
+async function ensureTrustedNativeClient(
+    context: { adapter?: NativeOAuthClientAdapter },
+): Promise<void> {
+    const adapter = context?.adapter
+    if (!adapter?.findOne || !adapter?.create) return
+    const existing = await adapter.findOne({
+        model: "oauthClient",
+        where: [{ field: "clientId", value: trustedNativeClient.clientId }],
+    })
+    if (existing) return
+    const now = new Date()
+    await adapter.create({
+        model: "oauthClient",
+        data: {
+            ...trustedNativeClient,
+            createdAt: now,
+            updatedAt: now,
+        },
+    })
+}
+
+const nativeOAuthClientPlugin = () => ({
+    id: "groundsph-native-oauth-client",
+    hooks: {
+        before: [
+            {
+                matcher: (ctx: { path?: string }) =>
+                    typeof ctx.path === "string" &&
+                    (ctx.path.startsWith("/oauth2/") ||
+                        ctx.path.startsWith("/.well-known/")),
+                handler: createAuthMiddleware(async (ctx) => {
+                    try {
+                        await ensureTrustedNativeClient(ctx.context)
+                    } catch (error) {
+                        ctx.context.logger.warn(
+                            "groundsph-native-oauth-client: could not seed native OAuth client",
+                            error,
+                        )
+                    }
+                }),
+            },
+        ],
     },
-]
+})
+
+export { ensureTrustedNativeClient }
 
 export const authConfig = {
+    baseURL:
+        process.env.BETTER_AUTH_URL ||
+        process.env.NEXT_PUBLIC_APP_URL ||
+        "https://localhost:3000",
     database: drizzleAdapter(db, {
         provider: "pg",
         schema: {
@@ -92,9 +165,14 @@ export const authConfig = {
             verification: authSchema.verification,
             passkey: authSchema.passkey,
             apikey: authSchema.apikey,
-            oauthApplication: authSchema.oauthApplication,
+            jwks: authSchema.jwks,
+            oauthClient: authSchema.oauthClient,
+            oauthResource: authSchema.oauthResource,
+            oauthClientResource: authSchema.oauthClientResource,
+            oauthRefreshToken: authSchema.oauthRefreshToken,
             oauthAccessToken: authSchema.oauthAccessToken,
             oauthConsent: authSchema.oauthConsent,
+            oauthClientAssertion: authSchema.oauthClientAssertion,
         },
     }),
     databaseHooks: {
@@ -199,12 +277,12 @@ export const authConfig = {
         passkey(),
         lastLoginMethod(),
         apiKey(),
-        oidcProvider({
-            loginPage: process.env.NATIVE_OAUTH_LOGIN_PAGE?.trim() || "/sign-in",
-            requirePKCE: true,
-            allowPlainCodeChallengeMethod: false,
-            trustedClients: trustedNativeClients,
+        jwt(),
+        oauthProvider({
+            loginPage: nativeOAuthLoginPage,
+            consentPage: nativeOAuthLoginPage,
         }),
+        nativeOAuthClientPlugin(),
     ],
     account: {
         accountLinking: {

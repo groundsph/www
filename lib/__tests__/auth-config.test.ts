@@ -25,6 +25,14 @@ function freshMemoryDb(): MemoryDB {
         verification: [],
         passkey: [],
         apikey: [],
+        jwks: [],
+        oauthClient: [],
+        oauthResource: [],
+        oauthClientResource: [],
+        oauthRefreshToken: [],
+        oauthAccessToken: [],
+        oauthConsent: [],
+        oauthClientAssertion: [],
     }
 }
 
@@ -71,12 +79,14 @@ describe("shared auth configuration", () => {
         expect(config.socialProviders?.apple?.clientSecret).toBe("")
         const pluginIds = (config.plugins ?? []).map((plugin) => plugin.id)
         expect(pluginIds).toContain("admin")
-        expect(pluginIds).toContain("oidc")
+        expect(pluginIds).toContain("oauth-provider")
+        expect(pluginIds).toContain("groundsph-native-oauth-client")
         const source = readFileSync(resolve(import.meta.dir, "../auth-config.ts"), "utf8")
         expect(source).toContain("defaultRole: \"user\"")
         expect(source).toContain("adminRoles: [\"admin\", \"moderator\"]")
         expect(source).toContain("requirePKCE: true")
-        expect(source).toContain("allowPlainCodeChallengeMethod: false")
+        expect(source).toContain("tokenEndpointAuthMethod: \"none\"")
+        expect(source).toContain("applicationType: \"native\"")
         expect(source).toContain("crossSubDomainCookies")
         expect(source).toContain("\"grounds.ph\"")
     })

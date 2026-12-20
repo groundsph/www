@@ -72,7 +72,6 @@ const meBlogPostsQuerySchema = t.Object({
     page: t.Optional(t.Numeric({ minimum: 1 })),
     page_size: t.Optional(t.Numeric({ minimum: 1, maximum: 100 })),
     limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100 })),
-    pageSize: t.Optional(t.Numeric({ minimum: 1, maximum: 100 })),
     status: t.Optional(t.String()),
     category: t.Optional(t.String()),
     search: t.Optional(t.String()),
@@ -80,13 +79,10 @@ const meBlogPostsQuerySchema = t.Object({
 
 const meBlogPostsResponseSchema = t.Object({
     data: t.Array(meBlogPostSchema),
-    posts: t.Array(meBlogPostSchema),
     total: t.Number(),
     page: t.Number(),
     page_size: t.Number(),
-    pageSize: t.Number(),
     has_more: t.Boolean(),
-    hasMore: t.Boolean(),
 })
 
 export const USERNAME_AVAILABILITY_RATE_LIMIT = {
@@ -772,9 +768,11 @@ export function registerMeRoutes(app: AnyElysia): void {
                 search: typeof params.search === "string" ? params.search : undefined,
             })
             return {
-                ...result,
-                pageSize: result.page_size,
-                hasMore: result.has_more,
+                data: result.data,
+                total: result.total,
+                page: result.page,
+                page_size: result.page_size,
+                has_more: result.has_more,
             }
         },
         {
