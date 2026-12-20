@@ -156,3 +156,4 @@ following when it is built:
   orchestrator should serialise any pair that does.
 - Ticket 18 is the only destructive step and requires a human-approved plan before it runs.
 - Ticket 27 is a test-shaped ticket that adds no product behaviour.
+**Spec state:** done
