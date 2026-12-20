@@ -1,12 +1,15 @@
 "use server"
 
 import { db } from "@/db"
-import { profiles, userFollows, cafeVisits, cafes, followRequests } from "@/db/schema"
+import { userFollows, cafeVisits, cafes, followRequests, user as authUser } from "@/db/schema"
+import { getUserSummaries } from "@/utils/database/user-summary"
 import { getCurrentUser } from "@/lib/auth"
 import { canViewProfile } from "@/app/api/actions/profile"
+import { normalizeUsername } from "@/utils/auth/normalize-username"
 import { and, eq, desc, inArray, ilike, or, count, ne } from "drizzle-orm"
 import { publicCafeConditions } from "@/utils/filters"
 
+import { followRequestsColumns } from "./columns"
 
 // ============================================================================
 // FOLLOW SYSTEM
@@ -30,9 +33,9 @@ export async function followUser(targetUserId: string): Promise<{
     try {
         // Check if target user exists and get privacy status
         const targetUser = await db
-            .select({ id: profiles.id, isPrivate: profiles.isPrivate })
-            .from(profiles)
-            .where(eq(profiles.id, targetUserId))
+            .select({ id: authUser.id, isPrivate: authUser.isPrivate })
+            .from(authUser)
+            .where(eq(authUser.id, targetUserId))
             .limit(1)
 
         if (!targetUser.length) {
@@ -149,12 +152,12 @@ export async function getPendingFollowRequests(): Promise<{
                 id: followRequests.id,
                 requesterId: followRequests.requesterId,
                 createdAt: followRequests.createdAt,
-                requesterUsername: profiles.username,
-                requesterDisplayName: profiles.displayName,
-                requesterAvatarUrl: profiles.avatarUrl,
+                requesterUsername: authUser.username,
+                requesterDisplayName: authUser.name,
+                requesterAvatarUrl: authUser.image,
             })
             .from(followRequests)
-            .innerJoin(profiles, eq(followRequests.requesterId, profiles.id))
+            .innerJoin(authUser, eq(followRequests.requesterId, authUser.id))
             .where(
                 and(
                     eq(followRequests.targetId, user.id),
@@ -168,7 +171,7 @@ export async function getPendingFollowRequests(): Promise<{
                 id: r.id,
                 requester: {
                     id: r.requesterId,
-                    username: r.requesterUsername,
+                    username: r.requesterUsername ?? "",
                     displayName: r.requesterDisplayName,
                     avatarUrl: r.requesterAvatarUrl,
                 },
@@ -216,8 +219,7 @@ export async function acceptFollowRequest(requestId: string): Promise<{ success:
     try {
         // Get the request
         const request = await db
-            .select()
-            .from(followRequests)
+            .select(followRequestsColumns).from(followRequests)
             .where(
                 and(
                     eq(followRequests.id, requestId),
@@ -387,33 +389,34 @@ export async function getFollowers(
     try {
         const result = await db
             .select({
-                id: profiles.id,
-                username: profiles.username,
-                displayName: profiles.displayName,
-                avatarUrl: profiles.avatarUrl,
-                isPrivate: profiles.isPrivate,
+                id: authUser.id,
+                username: authUser.username,
+                displayName: authUser.name,
+                avatarUrl: authUser.image,
+                isPrivate: authUser.isPrivate,
             })
             .from(userFollows)
-            .innerJoin(profiles, eq(userFollows.followerId, profiles.id))
+            .innerJoin(authUser, eq(userFollows.followerId, authUser.id))
             .where(eq(userFollows.followingId, userId))
             .orderBy(desc(userFollows.createdAt))
             .limit(limit)
             .offset(offset)
 
-        const filtered: typeof result = []
-        for (const follower of result) {
-            if (!follower.isPrivate) {
-                filtered.push(follower)
+        const filtered: (typeof result[number] & { username: string })[] = []
+        for (const follower of result.map(normalizeUsername)) {
+            const row = follower
+            if (!row.isPrivate) {
+                filtered.push(row)
                 continue
             }
             if (!viewerId) continue
             if (viewerId === userId) {
-                filtered.push(follower)
+                filtered.push(row)
                 continue
             }
-            const canView = await canViewProfile(follower.id, viewerId)
+            const canView = await canViewProfile(row.id, viewerId)
             if (canView.canView) {
-                filtered.push(follower)
+                filtered.push(row)
             }
         }
 
@@ -438,33 +441,34 @@ export async function getFollowing(
     try {
         const result = await db
             .select({
-                id: profiles.id,
-                username: profiles.username,
-                displayName: profiles.displayName,
-                avatarUrl: profiles.avatarUrl,
-                isPrivate: profiles.isPrivate,
+                id: authUser.id,
+                username: authUser.username,
+                displayName: authUser.name,
+                avatarUrl: authUser.image,
+                isPrivate: authUser.isPrivate,
             })
             .from(userFollows)
-            .innerJoin(profiles, eq(userFollows.followingId, profiles.id))
+            .innerJoin(authUser, eq(userFollows.followingId, authUser.id))
             .where(eq(userFollows.followerId, userId))
             .orderBy(desc(userFollows.createdAt))
             .limit(limit)
             .offset(offset)
 
-        const filtered: typeof result = []
-        for (const following of result) {
-            if (!following.isPrivate) {
-                filtered.push(following)
+        const filtered: (typeof result[number] & { username: string })[] = []
+        for (const following of result.map(normalizeUsername)) {
+            const row = following
+            if (!row.isPrivate) {
+                filtered.push(row)
                 continue
             }
             if (!viewerId) continue
             if (viewerId === userId) {
-                filtered.push(following)
+                filtered.push(row)
                 continue
             }
-            const canView = await canViewProfile(following.id, viewerId)
+            const canView = await canViewProfile(row.id, viewerId)
             if (canView.canView) {
-                filtered.push(following)
+                filtered.push(row)
             }
         }
 
@@ -520,9 +524,9 @@ export async function getFollowedUsersCheckIns(limit: number = 50): Promise<{
             .select({
                 id: cafeVisits.id,
                 userId: cafeVisits.userId,
-                username: profiles.username,
-                displayName: profiles.displayName,
-                avatarUrl: profiles.avatarUrl,
+                username: authUser.username,
+                displayName: authUser.name,
+                avatarUrl: authUser.image,
                 cafeId: cafeVisits.cafeId,
                 cafeName: cafes.name,
                 cafeSlug: cafes.slug,
@@ -531,7 +535,7 @@ export async function getFollowedUsersCheckIns(limit: number = 50): Promise<{
                 companions: cafeVisits.companions,
             })
             .from(cafeVisits)
-            .innerJoin(profiles, eq(cafeVisits.userId, profiles.id))
+            .innerJoin(authUser, eq(cafeVisits.userId, authUser.id))
             .innerJoin(cafes, eq(cafeVisits.cafeId, cafes.id))
             .where(and(inArray(cafeVisits.userId, followingIds), ...publicCafeConditions()))
             .orderBy(desc(cafeVisits.visitedAt))
@@ -549,22 +553,16 @@ export async function getFollowedUsersCheckIns(limit: number = 50): Promise<{
 
         const companionProfiles: Map<string, { id: string; username: string; displayName: string; avatarUrl: string | null }> = new Map()
         if (allCompanionIds.size > 0) {
-            const companions = await db
-                .select({
-                    id: profiles.id,
-                    username: profiles.username,
-                    displayName: profiles.displayName,
-                    avatarUrl: profiles.avatarUrl,
-                })
-                .from(profiles)
-                .where(inArray(profiles.id, Array.from(allCompanionIds)))
+            const companions = await getUserSummaries(Array.from(allCompanionIds))
 
             for (const c of companions) {
                 companionProfiles.set(c.id, c)
             }
         }
 
-        const checkIns: FeedCheckIn[] = checkInsResult.map((c) => ({
+        const checkIns: FeedCheckIn[] = checkInsResult
+            .map(normalizeUsername)
+            .map((c) => ({
             id: c.id,
             userId: c.userId,
             username: c.username,
@@ -679,9 +677,9 @@ export async function getLandingFeedGroupedByCafe(limit: number = 10): Promise<{
             .select({
                 id: cafeVisits.id,
                 userId: cafeVisits.userId,
-                username: profiles.username,
-                displayName: profiles.displayName,
-                avatarUrl: profiles.avatarUrl,
+                username: authUser.username,
+                displayName: authUser.name,
+                avatarUrl: authUser.image,
                 cafeId: cafeVisits.cafeId,
                 cafeName: cafes.name,
                 cafeSlug: cafes.slug,
@@ -690,14 +688,16 @@ export async function getLandingFeedGroupedByCafe(limit: number = 10): Promise<{
                 companions: cafeVisits.companions,
             })
             .from(cafeVisits)
-            .innerJoin(profiles, eq(cafeVisits.userId, profiles.id))
+            .innerJoin(authUser, eq(cafeVisits.userId, authUser.id))
             .innerJoin(cafes, eq(cafeVisits.cafeId, cafes.id))
             .where(and(inArray(cafeVisits.userId, followingIds), ...publicCafeConditions()))
             .orderBy(desc(cafeVisits.visitedAt))
             .limit(50) // Fetch more to allow for grouping
 
         // Convert to FeedCheckIn format
-        const checkIns: FeedCheckIn[] = checkInsResult.map((c) => ({
+        const checkIns: FeedCheckIn[] = checkInsResult
+            .map(normalizeUsername)
+            .map((c) => ({
             id: c.id,
             userId: c.userId,
             username: c.username,
@@ -751,24 +751,24 @@ export async function searchUsers(
 
         const result = await db
             .select({
-                id: profiles.id,
-                username: profiles.username,
-                displayName: profiles.displayName,
-                avatarUrl: profiles.avatarUrl,
+                id: authUser.id,
+                username: authUser.username,
+                displayName: authUser.name,
+                avatarUrl: authUser.image,
             })
-            .from(profiles)
+            .from(authUser)
             .where(
                 and(
-                    ne(profiles.id, user.id), // Exclude current user
+                    ne(authUser.id, user.id), // Exclude current user
                     or(
-                        ilike(profiles.username, searchPattern),
-                        ilike(profiles.displayName, searchPattern)
+                        ilike(authUser.username, searchPattern),
+                        ilike(authUser.name, searchPattern)
                     )
                 )
             )
             .limit(limit)
 
-        return { users: result }
+        return { users: result.map(normalizeUsername) }
     } catch (error) {
         return { users: [], error: `Error searching users: ${error}` }
     }
@@ -805,9 +805,9 @@ export async function getFollowRelationship(
     try {
         // Get target user's privacy status
         const targetProfile = await db
-            .select({ isPrivate: profiles.isPrivate })
-            .from(profiles)
-            .where(eq(profiles.id, targetUserId))
+            .select({ isPrivate: authUser.isPrivate })
+            .from(authUser)
+            .where(eq(authUser.id, targetUserId))
             .limit(1)
 
         const isPrivate = targetProfile[0]?.isPrivate ?? false

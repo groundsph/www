@@ -8,7 +8,7 @@
 
 import { db } from "@/db"
 import {
-    profiles,
+    user,
     cafes,
     reviews,
     badgeDefinitions,
@@ -126,7 +126,7 @@ export interface GeographicProgress {
  * The app records "I have been to this cafe" in three places and any one of
  * them counts as a visit:
  *   1. `cafe_visits` — the check-in ledger (authoritative going forward)
- *   2. `profiles.passport.visited_ids` — legacy passport data, plus cafes that
+ *   2. `user.passport.visited_ids` — legacy passport data, plus cafes that
  *      were imported for the user by `scripts/migrate-visits-data.ts`
  *   3. `reviews` — writing a review implies you were there
  *
@@ -146,9 +146,9 @@ export async function getVisitedRegions(userId: string): Promise<string[]> {
             .innerJoin(cafes, eq(reviews.cafeId, cafes.id))
             .where(and(eq(reviews.userId, userId), eq(reviews.status, "published"))),
         db
-            .select({ passport: profiles.passport })
-            .from(profiles)
-            .where(eq(profiles.id, userId))
+            .select({ passport: user.passport })
+            .from(user)
+            .where(eq(user.id, userId))
             .limit(1),
     ])
 
@@ -171,7 +171,7 @@ export async function getVisitedRegions(userId: string): Promise<string[]> {
 }
 
 /**
- * Island-group coverage for a user. Exported so profiles, admin tooling and
+ * Island-group coverage for a user. Exported so profile pages, admin tooling and
  * tests can reason about progress without duplicating the travel model.
  */
 export async function getGeographicProgress(userId: string): Promise<GeographicProgress> {
@@ -261,9 +261,9 @@ export async function checkSupporterBadge(userId: string): Promise<string[]> {
     const awardedBadges: string[] = []
 
     const result = await db
-        .select({ isSupporter: profiles.isSupporter })
-        .from(profiles)
-        .where(eq(profiles.id, userId))
+        .select({ isSupporter: user.isSupporter })
+        .from(user)
+        .where(eq(user.id, userId))
         .limit(1)
 
     if (result[0]?.isSupporter && (await grantIfEligible(userId, BADGE_NAMES.GROUNDS_SUPPORTER))) {
@@ -421,19 +421,19 @@ export interface BadgeBackfillResult {
  * that checked in before those rules looked at check-ins.
  */
 export async function backfillBadgesForAllUsersInternal(): Promise<BadgeBackfillResult> {
-    const allProfiles = await db.select({ id: profiles.id }).from(profiles)
+    const allUsers = await db.select({ id: user.id }).from(user)
 
-    if (!allProfiles || allProfiles.length === 0) {
-        return { success: false, usersProcessed: 0, badgesAwarded: 0, errors: ["No profiles found"] }
+    if (!allUsers || allUsers.length === 0) {
+        return { success: false, usersProcessed: 0, badgesAwarded: 0, errors: ["No users found"] }
     }
 
     let usersProcessed = 0
     let totalBadgesAwarded = 0
     const errors: string[] = []
 
-    console.log(`[Badge Backfill] Starting backfill for ${allProfiles.length} users...`)
+    console.log(`[Badge Backfill] Starting backfill for ${allUsers.length} users...`)
 
-    for (const userProfile of allProfiles) {
+    for (const userProfile of allUsers) {
         try {
             const awardedBadges = await checkAndAwardBadges(userProfile.id, {
                 scout: true,

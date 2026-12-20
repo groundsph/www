@@ -14,11 +14,11 @@ the new shape, so nothing in the repository still asserts that a separate profil
 old table, and a type that still names it. Misses runtime behaviour.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/63
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] The schema test asserts the new shape and no longer asserts a profile table
-- [ ] [test] The generated database type no longer names the profile table as a referenced relation
-- [ ] [inspect] The report names the scripts that create the two triggers and says they are scheduled
+- [x] [test] The schema test asserts the new shape and no longer asserts a profile table
+- [x] [test] The generated database type no longer names the profile table as a referenced relation
+- [x] [inspect] The report names the scripts that create the two triggers and says they are scheduled
   for removal with the contract step, not run now
-- [ ] [inspect] Every file that imported the generated type still compiles
+- [x] [inspect] Every file that imported the generated type still compiles

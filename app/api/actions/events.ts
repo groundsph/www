@@ -2,12 +2,14 @@
 
 import { db } from "@/db"
 import { toStoredThumbnail } from "@/utils/extras"
-import { events, cafes, profiles, user } from "@/db/schema"
+import { events, cafes, user as authUser } from "@/db/schema"
+import { getUserSummaries } from "@/utils/database/user-summary"
 import { eq, and, gte, lt, lte, desc, asc, count, inArray, or, ilike, sql } from "drizzle-orm"
 import { excludeTestCafeReferences, shouldShowTestCafes } from "@/utils/filters"
 import { getCurrentUser } from "@/lib/auth"
 import { logSystemAction } from "./system-logs"
 import { Event, EventWithCafe, EventFilters, EventStatus } from "@/utils/types/extra"
+import { eventsColumns } from "./columns"
 
 // Event input type for create/update operations
 export interface EventInput {
@@ -42,9 +44,9 @@ async function isAdminOrModerator(): Promise<boolean> {
     if (!user) return false
 
     const result = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, user.id))
+        .select({ role: authUser.role })
+        .from(authUser)
+        .where(eq(authUser.id, user.id))
         .limit(1)
 
     const role = result[0]?.role
@@ -195,8 +197,7 @@ async function fetchEventWithRelations(eventId: string): Promise<EventWithCafe |
     const [cafeResult, creatorResult] = await Promise.all([
         e.cafeId ? db.select({ id: cafes.id, name: cafes.name, slug: cafes.slug, thumbnail: cafes.thumbnail })
             .from(cafes).where(eq(cafes.id, e.cafeId)).limit(1) : Promise.resolve([]),
-        e.createdBy ? db.select({ id: profiles.id, displayName: profiles.displayName, avatarUrl: profiles.avatarUrl })
-            .from(profiles).where(eq(profiles.id, e.createdBy)).limit(1) : Promise.resolve([]),
+        e.createdBy ? getUserSummaries([e.createdBy]) : Promise.resolve([]),
     ])
 
     return mapEventToSnakeCase(e, cafeResult[0], creatorResult[0])
@@ -264,8 +265,7 @@ export async function getEvents(
     const [cafesResult, creatorsResult] = await Promise.all([
         cafeIds.length > 0 ? db.select({ id: cafes.id, name: cafes.name, slug: cafes.slug, thumbnail: cafes.thumbnail })
             .from(cafes).where(and(inArray(cafes.id, cafeIds), excludeTestCafeReferences(cafes.id))) : Promise.resolve([]),
-        creatorIds.length > 0 ? db.select({ id: profiles.id, displayName: profiles.displayName, avatarUrl: profiles.avatarUrl })
-            .from(profiles).where(inArray(profiles.id, creatorIds)) : Promise.resolve([]),
+        getUserSummaries(creatorIds),
     ])
 
     const cafeMap = new Map(cafesResult.map(c => [c.id, c]))
@@ -312,8 +312,7 @@ export async function getUpcomingEvents(limit: number = 10): Promise<EventWithCa
     const [cafesResult, creatorsResult] = await Promise.all([
         cafeIds.length > 0 ? db.select({ id: cafes.id, name: cafes.name, slug: cafes.slug, thumbnail: cafes.thumbnail })
             .from(cafes).where(and(inArray(cafes.id, cafeIds), excludeTestCafeReferences(cafes.id))) : Promise.resolve([]),
-        creatorIds.length > 0 ? db.select({ id: profiles.id, displayName: profiles.displayName, avatarUrl: profiles.avatarUrl })
-            .from(profiles).where(inArray(profiles.id, creatorIds)) : Promise.resolve([]),
+        getUserSummaries(creatorIds),
     ])
 
     const cafeMap = new Map(cafesResult.map(c => [c.id, c]))
@@ -416,8 +415,7 @@ export async function getLocalEvents(city?: string, region?: string, limit: numb
     const [cafesResult, creatorsResult] = await Promise.all([
         cafeIds.length > 0 ? db.select({ id: cafes.id, name: cafes.name, slug: cafes.slug, thumbnail: cafes.thumbnail })
             .from(cafes).where(and(inArray(cafes.id, cafeIds), excludeTestCafeReferences(cafes.id))) : Promise.resolve([]),
-        creatorIds.length > 0 ? db.select({ id: profiles.id, displayName: profiles.displayName, avatarUrl: profiles.avatarUrl })
-            .from(profiles).where(inArray(profiles.id, creatorIds)) : Promise.resolve([]),
+        getUserSummaries(creatorIds),
     ])
 
     const cafeMap = new Map(cafesResult.map(c => [c.id, c]))
@@ -453,8 +451,7 @@ export async function getNationalEvents(limit: number = 10): Promise<EventWithCa
     const [cafesResult, creatorsResult] = await Promise.all([
         cafeIds.length > 0 ? db.select({ id: cafes.id, name: cafes.name, slug: cafes.slug, thumbnail: cafes.thumbnail })
             .from(cafes).where(and(inArray(cafes.id, cafeIds), excludeTestCafeReferences(cafes.id))) : Promise.resolve([]),
-        creatorIds.length > 0 ? db.select({ id: profiles.id, displayName: profiles.displayName, avatarUrl: profiles.avatarUrl })
-            .from(profiles).where(inArray(profiles.id, creatorIds)) : Promise.resolve([]),
+        getUserSummaries(creatorIds),
     ])
 
     const cafeMap = new Map(cafesResult.map(c => [c.id, c]))
@@ -501,7 +498,7 @@ export async function createEvent(input: EventInput): Promise<EventActionResult>
         isNational: input.is_national ?? false,
         status: input.status || "draft",
         createdBy: userId,
-    }).returning()
+    }).returning(eventsColumns)
 
     if (!inserted) return { success: false, error: "Failed to create event" }
 
@@ -513,7 +510,7 @@ export async function createEvent(input: EventInput): Promise<EventActionResult>
  * Update an existing event
  */
 export async function updateEvent(eventId: string, input: Partial<EventInput>): Promise<EventActionResult> {
-    const eventResult = await db.select().from(events).where(eq(events.id, eventId)).limit(1)
+    const eventResult = await db.select(eventsColumns).from(events).where(eq(events.id, eventId)).limit(1)
     const existingEvent = eventResult[0]
 
     if (!existingEvent) return { success: false, error: "Event not found" }
@@ -574,7 +571,7 @@ export async function updateEvent(eventId: string, input: Partial<EventInput>): 
  * Delete an event
  */
 export async function deleteEvent(eventId: string): Promise<EventActionResult> {
-    const eventResult = await db.select().from(events).where(eq(events.id, eventId)).limit(1)
+    const eventResult = await db.select(eventsColumns).from(events).where(eq(events.id, eventId)).limit(1)
     const existingEvent = eventResult[0]
 
     if (!existingEvent) return { success: false, error: "Event not found" }
@@ -648,8 +645,7 @@ export async function getAdminEvents(page: number = 1, pageSize: number = 20): P
     const [cafesResult, creatorsResult] = await Promise.all([
         cafeIds.length > 0 ? db.select({ id: cafes.id, name: cafes.name, slug: cafes.slug, thumbnail: cafes.thumbnail })
             .from(cafes).where(inArray(cafes.id, cafeIds)) : Promise.resolve([]),
-        creatorIds.length > 0 ? db.select({ id: profiles.id, displayName: profiles.displayName, avatarUrl: profiles.avatarUrl })
-            .from(profiles).where(inArray(profiles.id, creatorIds)) : Promise.resolve([]),
+        getUserSummaries(creatorIds),
     ])
 
     const cafeMap = new Map(cafesResult.map(c => [c.id, c]))
@@ -686,10 +682,7 @@ export async function getCafeEvents(cafeId: string): Promise<EventWithCafe[]> {
     const cafe = cafeResult[0]
 
     const creatorIds = [...new Set(eventsResult.map(e => e.createdBy).filter(Boolean))] as string[]
-    const creatorsResult = creatorIds.length > 0
-        ? await db.select({ id: profiles.id, displayName: profiles.displayName, avatarUrl: profiles.avatarUrl })
-            .from(profiles).where(inArray(profiles.id, creatorIds))
-        : []
+    const creatorsResult = await getUserSummaries(creatorIds)
     const creatorMap = new Map(creatorsResult.map(c => [c.id, c]))
 
     return eventsResult.map(e => mapEventToSnakeCase(e, cafe, e.createdBy ? creatorMap.get(e.createdBy) : null))
@@ -750,14 +743,14 @@ export async function submitCommunityEvent(input: CommunityEventInput): Promise<
         isNational: false,
         status,
         createdBy: userId,
-    }).returning()
+    }).returning(eventsColumns)
 
     if (!inserted) return { success: false, error: "Failed to submit event" }
 
     // Get submitter name for notification
-    const submitterResult = await db.select({ displayName: profiles.displayName })
-        .from(profiles)
-        .where(eq(profiles.id, userId))
+    const submitterResult = await db.select({ displayName: authUser.name })
+        .from(authUser)
+        .where(eq(authUser.id, userId))
         .limit(1)
     const submitterName = submitterResult[0]?.displayName
 
@@ -797,10 +790,7 @@ export async function getPendingEvents(): Promise<EventWithCafe[]> {
     if (eventsResult.length === 0) return []
 
     const creatorIds = [...new Set(eventsResult.map(e => e.createdBy).filter(Boolean))] as string[]
-    const creatorsResult = creatorIds.length > 0
-        ? await db.select({ id: profiles.id, displayName: profiles.displayName, avatarUrl: profiles.avatarUrl })
-            .from(profiles).where(inArray(profiles.id, creatorIds))
-        : []
+    const creatorsResult = await getUserSummaries(creatorIds)
     const creatorMap = new Map(creatorsResult.map(c => [c.id, c]))
 
     return eventsResult.map(e => mapEventToSnakeCase(e, null, e.createdBy ? creatorMap.get(e.createdBy) : null))
@@ -814,7 +804,7 @@ export async function approveCommunityEvent(eventId: string): Promise<EventActio
         return { success: false, error: "You don't have permission to approve events" }
     }
 
-    const eventResult = await db.select().from(events).where(eq(events.id, eventId)).limit(1)
+    const eventResult = await db.select(eventsColumns).from(events).where(eq(events.id, eventId)).limit(1)
     const existingEvent = eventResult[0]
 
     if (!existingEvent) return { success: false, error: "Event not found" }
@@ -826,18 +816,13 @@ export async function approveCommunityEvent(eventId: string): Promise<EventActio
     let submitterEmail: string | undefined
     let submitterName: string | undefined
     if (existingEvent.createdBy) {
-        const [profileResult, userResult] = await Promise.all([
-            db.select({ displayName: profiles.displayName })
-                .from(profiles)
-                .where(eq(profiles.id, existingEvent.createdBy))
-                .limit(1),
-            db.select({ email: user.email })
-                .from(user)
-                .where(eq(user.id, existingEvent.createdBy))
-                .limit(1)
-        ])
-        submitterName = profileResult[0]?.displayName
-        submitterEmail = userResult[0]?.email
+        const [submitter] = await db
+            .select({ displayName: authUser.name, email: authUser.email })
+            .from(authUser)
+            .where(eq(authUser.id, existingEvent.createdBy))
+            .limit(1)
+        submitterName = submitter?.displayName
+        submitterEmail = submitter?.email
     }
 
     await db.update(events).set({ status: "published", updatedAt: new Date() }).where(eq(events.id, eventId))
@@ -876,7 +861,7 @@ export async function rejectCommunityEvent(eventId: string, reason?: string): Pr
         return { success: false, error: "You don't have permission to reject events" }
     }
 
-    const eventResult = await db.select().from(events).where(eq(events.id, eventId)).limit(1)
+    const eventResult = await db.select(eventsColumns).from(events).where(eq(events.id, eventId)).limit(1)
     const existingEvent = eventResult[0]
 
     if (!existingEvent) return { success: false, error: "Event not found" }
@@ -888,18 +873,13 @@ export async function rejectCommunityEvent(eventId: string, reason?: string): Pr
     let submitterEmail: string | undefined
     let submitterName: string | undefined
     if (existingEvent.createdBy) {
-        const [profileResult, userResult] = await Promise.all([
-            db.select({ displayName: profiles.displayName })
-                .from(profiles)
-                .where(eq(profiles.id, existingEvent.createdBy))
-                .limit(1),
-            db.select({ email: user.email })
-                .from(user)
-                .where(eq(user.id, existingEvent.createdBy))
-                .limit(1)
-        ])
-        submitterName = profileResult[0]?.displayName
-        submitterEmail = userResult[0]?.email
+        const [submitter] = await db
+            .select({ displayName: authUser.name, email: authUser.email })
+            .from(authUser)
+            .where(eq(authUser.id, existingEvent.createdBy))
+            .limit(1)
+        submitterName = submitter?.displayName
+        submitterEmail = submitter?.email
     }
 
     const eventTitle = existingEvent.title

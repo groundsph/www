@@ -1,7 +1,14 @@
 # GroundsPH — API Routes & Server Actions Inventory
 
+> **STALE / SUPERSEDED:** This inventory was generated on 2025-07-17 and is kept for history only.
+> It undercounts the server-action surface by roughly half (for example `admin.ts` alone is short by
+> about 40 functions) and describes behaviour that has since changed (storage provider, OCR input,
+> notification side effects, function signatures and counts). Do not use it to plan, audit or port
+> work. The verified inventory is
+> [`docs/superpowers/research/2026-12-10-server-action-inventory.md`](../superpowers/research/2026-12-10-server-action-inventory.md).
+>
 > Generated: 2025-07-17
-> Purpose: Complete inventory of all Next.js API routes and server actions for migration planning to Elysia.js.
+> Purpose (historical): Originally an inventory of Next.js API routes and server actions for migration planning to Elysia.js.
 
 ---
 

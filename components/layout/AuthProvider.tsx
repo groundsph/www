@@ -1,7 +1,7 @@
 "use client"
 
 import { useSession } from "@/lib/auth-client"
-import { Tables } from "@/utils/types/database.types"
+import type { ProfileRow } from "@/utils/types/extra"
 import {
     createContext,
     useCallback,
@@ -15,7 +15,7 @@ import { useRouter } from "next/navigation"
 import { useNotification } from "./NotificationProvider"
 
 // Extend the base profile type with computed fields from the API
-export type Profile = Tables<"profiles"> & {
+export type Profile = ProfileRow & {
     owned_cafe_count?: number
 }
 

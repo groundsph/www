@@ -14,11 +14,11 @@ per-person counts read a person's record from the authentication table.
 moderation rules.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/59
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] No action in this batch references the profile table
-- [ ] [test] The moderation queue, review author join, mall verification submitter join, blog report
+- [x] [test] No action in this batch references the profile table
+- [x] [test] The moderation queue, review author join, mall verification submitter join, blog report
   joins, global search and audit-log counts all return the same rows
-- [ ] [test] The review-side passport write targets the authentication table
-- [ ] [inspect] The report names the search query and confirms private profiles are still excluded
+- [x] [test] The review-side passport write targets the authentication table
+- [x] [inspect] The report names the search query and confirms private profiles are still excluded

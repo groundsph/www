@@ -15,16 +15,16 @@ someone who merely knows the cafe's identifier. Companions can be tagged afterwa
 judgement.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/77
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] A **Visit** cannot be recorded without a **Visit token** issued by a presence submission
-- [ ] [test] A token is single-use, expires, and is refused for a different cafe or a different person
-- [ ] [test] A presence submission carries its evidence and the server stores it without recomputing a
+- [x] [test] A **Visit** cannot be recorded without a **Visit token** issued by a presence submission
+- [x] [test] A token is single-use, expires, and is refused for a different cafe or a different person
+- [x] [test] A presence submission carries its evidence and the server stores it without recomputing a
   prompt from raw samples
-- [ ] [test] The optional attestation block is accepted and stored when present, and its absence does not
+- [x] [test] The optional attestation block is accepted and stored when present, and its absence does not
   fail the submission
-- [ ] [test] A retry with the same idempotency key does not record a second **Visit** on the same day
-- [ ] [test] Companions can be added to an existing visit by its author only
-- [ ] [test] Two check-ins at one cafe on one day count as one **Visit**
-- [ ] [inspect] The day boundary is anchored to Philippine time, not to the server's timezone
+- [x] [test] A retry with the same idempotency key does not record a second **Visit** on the same day
+- [x] [test] Companions can be added to an existing visit by its author only
+- [x] [test] Two check-ins at one cafe on one day count as one **Visit**
+- [x] [inspect] The day boundary is anchored to Philippine time, not to the server's timezone

@@ -15,11 +15,11 @@ verifications — along with their badges, their vouchers and their preferred re
 identifier and a claim status leaking to someone who did not make it. Misses the review queues.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/82
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] Every list in this ticket returns only the caller's own records
-- [ ] [test] A person's badges, vouchers and preferred region are readable
-- [ ] [test] A claim or verification status is readable by the person who submitted it and by staff
-- [ ] [test] An empty list is an empty list, not an error
-- [ ] [inspect] The report names each list and confirms none accepts a user identifier
+- [x] [test] Every list in this ticket returns only the caller's own records
+- [x] [test] A person's badges, vouchers and preferred region are readable
+- [x] [test] A claim or verification status is readable by the person who submitted it and by staff
+- [x] [test] An empty list is an empty list, not an error
+- [x] [inspect] The report names each list and confirms none accepts a user identifier

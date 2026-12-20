@@ -13,12 +13,12 @@ their own visit history and count.
 person's visits. Misses the visit-recording rules, which the visits ticket owns.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/80
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] Toggling a cafe in the wishlist, favourites or visited list twice returns it to its original
+- [x] [test] Toggling a cafe in the wishlist, favourites or visited list twice returns it to its original
   state
-- [ ] [test] A person reads their own visit history and visit count, and never another person's
-- [ ] [test] The visit count counts days, not taps
-- [ ] [test] **Cafes visited** is reported as a distinct measure from the visit count
-- [ ] [inspect] The differential harness reports the saved lists as equivalent to the website's own
+- [x] [test] A person reads their own visit history and visit count, and never another person's
+- [x] [test] The visit count counts days, not taps
+- [x] [test] **Cafes visited** is reported as a distinct measure from the visit count
+- [x] [inspect] The differential harness reports the saved lists as equivalent to the website's own

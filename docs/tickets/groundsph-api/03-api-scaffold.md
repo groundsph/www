@@ -15,14 +15,14 @@ and test runner no longer see it.
 root files, and a service that boots without its dependencies. Misses anything about request handling.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/46
-**Tracker state:** ready
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] The service starts and its liveness endpoint answers without touching a database
-- [ ] [test] The service's own test runner runs its tests with no browser DOM preload
-- [ ] [inspect] The container image contains the service and the shared root files it needs, and does not
+- [x] [test] The service starts and its liveness endpoint answers without touching a database
+- [x] [test] The service's own test runner runs its tests with no browser DOM preload
+- [x] [inspect] The container image contains the service and the shared root files it needs, and does not
   contain the website's dependency tree; the report names the image contents it inspected
-- [ ] [inspect] The repository's type-check, lint and test commands all pass with the service directory
+- [x] [inspect] The repository's type-check, lint and test commands all pass with the service directory
   present
-- [ ] [inspect] The service directory is not declared as a root workspace, and has its own manifest,
+- [x] [inspect] The service directory is not declared as a root workspace, and has its own manifest,
   lockfile, type configuration, container ignore file and ignore file

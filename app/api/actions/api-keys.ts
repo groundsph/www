@@ -3,7 +3,7 @@
 import { auth } from "@/lib/auth"
 import { headers } from "next/headers"
 import { db } from "@/db"
-import { profiles } from "@/db/schema"
+import { user as userTable } from "@/db/schema"
 import { eq } from "drizzle-orm"
 
 const MAX_API_KEYS_PER_USER = 3
@@ -33,9 +33,9 @@ async function isAdminOrModerator(): Promise<boolean> {
     if (!session?.user) return false
 
     const result = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, session.user.id))
+        .select({ role: userTable.role })
+        .from(userTable)
+        .where(eq(userTable.id, session.user.id))
         .limit(1)
 
     const role = result[0]?.role
@@ -92,9 +92,12 @@ export async function createApiKey(
     }
 
     try {
-        const existingKeys = await auth.api.listApiKeys({
+        const existingResult = await auth.api.listApiKeys({
             headers: await headers(),
         })
+        const existingKeys = Array.isArray(existingResult)
+            ? existingResult
+            : existingResult.apiKeys ?? []
 
         if (existingKeys.length >= MAX_API_KEYS_PER_USER) {
             return {

@@ -15,13 +15,13 @@ in one round trip.
 screen. Misses query performance.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/65
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] Paging through a list while rows are inserted returns every row exactly once
-- [ ] [test] A cursor whose sort key does not match the requested sort is refused
-- [ ] [test] Every list endpoint accepts only sorts from its declared set, and equal sort values are
+- [x] [test] Paging through a list while rows are inserted returns every row exactly once
+- [x] [test] A cursor whose sort key does not match the requested sort is refused
+- [x] [test] Every list endpoint accepts only sorts from its declared set, and equal sort values are
   ordered deterministically
-- [ ] [test] A sort that would reorder a list when a row changes is not offered to ordinary callers
-- [ ] [test] A detail endpoint with an include parameter returns the named related data in one response
-- [ ] [inspect] No list endpoint pages by offset; the report names the pagination primitive it inspected
+- [x] [test] A sort that would reorder a list when a row changes is not offered to ordinary callers
+- [x] [test] A detail endpoint with an include parameter returns the named related data in one response
+- [x] [inspect] No list endpoint pages by offset; the report names the pagination primitive it inspected

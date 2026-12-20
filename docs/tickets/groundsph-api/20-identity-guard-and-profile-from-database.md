@@ -17,17 +17,17 @@ and a missing region scope. Misses business-rule authorisation inside a handler,
 specific cafe.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/64
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] A route that declares no requirement is refused for an anonymous caller; a route that
+- [x] [test] A route that declares no requirement is refused for an anonymous caller; a route that
   declares a session is refused for an anonymous caller and served for a signed-in one
-- [ ] [test] A route that declares a staff role is refused for a signed-in non-staff caller
-- [ ] [test] A moderator is refused a staff route whose resource lies outside their assigned regions,
+- [x] [test] A route that declares a staff role is refused for a signed-in non-staff caller
+- [x] [test] A moderator is refused a staff route whose resource lies outside their assigned regions,
   with the same response a missing resource produces
-- [ ] [test] Role, privacy and profile-completion are read from the database on every request, so a
+- [x] [test] Role, privacy and profile-completion are read from the database on every request, so a
   change takes effect immediately rather than after the session cache expires
-- [ ] [test] The API never accepts a caller-supplied viewer identity; privacy is derived from the session
-- [ ] [test] A mutating route reached with a cookie session and an untrusted origin is refused
-- [ ] [inspect] The authentication handler is mounted and its endpoints are reachable; the report names
+- [x] [test] The API never accepts a caller-supplied viewer identity; privacy is derived from the session
+- [x] [test] A mutating route reached with a cookie session and an untrusted origin is refused
+- [x] [inspect] The authentication handler is mounted and its endpoints are reachable; the report names
   the mounted path

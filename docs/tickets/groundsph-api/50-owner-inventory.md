@@ -14,12 +14,12 @@ reads the history, and exports the lot.
 identified by a cafe it does not belong to. Misses the stock-level rules themselves.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/91
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] An owner lists, creates and edits inventory for their own cafe and is refused another's
-- [ ] [test] An item is scoped to the cafe it belongs to, so an identifier from another cafe is refused
-- [ ] [test] Archiving and restoring an item are distinct from deleting it
-- [ ] [test] A stock adjustment and a restock both record history, and the history is readable
-- [ ] [test] The statistics and the export reflect the current items
-- [ ] [inspect] The report names the ownership check used for item-level operations
+- [x] [test] An owner lists, creates and edits inventory for their own cafe and is refused another's
+- [x] [test] An item is scoped to the cafe it belongs to, so an identifier from another cafe is refused
+- [x] [test] Archiving and restoring an item are distinct from deleting it
+- [x] [test] A stock adjustment and a restock both record history, and the history is readable
+- [x] [test] The statistics and the export reflect the current items
+- [x] [inspect] The report names the ownership check used for item-level operations

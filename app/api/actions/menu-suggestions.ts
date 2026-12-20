@@ -1,13 +1,14 @@
 "use server"
 
 import { db } from "@/db"
-import { menuItemSuggestions, cafeMenuItems, cafes, profiles } from "@/db/schema/tables"
+import { menuItemSuggestions, cafeMenuItems, cafes } from "@/db/schema/tables"
 import { getCurrentUser } from "@/lib/auth"
+import { user as authUser } from "@/db/schema"
 import { eq, and, count, desc } from "drizzle-orm"
 import { revalidateCafePages, revalidateCafeIndex } from "@/utils/cafe-routes"
 import { normalizeAllergens } from "@/utils/allergens"
-import { getStaffRole } from "@/utils/auth/staff-role"
 import { notifyDiscordMenuSuggestion } from "./notify"
+import { menuItemSuggestionsColumns } from "./columns"
 
 export interface MenuItemSuggestionData {
     name: string
@@ -126,8 +127,7 @@ export async function getMenuItemSuggestionsForCafe(cafeId: string) {
     if (!ownsCafe) return []
 
     return db
-        .select()
-        .from(menuItemSuggestions)
+        .select(menuItemSuggestionsColumns).from(menuItemSuggestions)
         .where(eq(menuItemSuggestions.cafeId, cafeId))
         .orderBy(menuItemSuggestions.createdAt)
 }
@@ -228,8 +228,7 @@ export async function approveMenuItemSuggestion(suggestionId: string) {
 
     try {
         const [suggestion] = await db
-            .select()
-            .from(menuItemSuggestions)
+            .select(menuItemSuggestionsColumns).from(menuItemSuggestions)
             .where(eq(menuItemSuggestions.id, suggestionId))
 
         if (!suggestion) return { error: "Suggestion not found" }
@@ -302,8 +301,7 @@ export async function rejectMenuItemSuggestion(suggestionId: string, adminNotes?
 
     try {
         const [suggestion] = await db
-            .select()
-            .from(menuItemSuggestions)
+            .select(menuItemSuggestionsColumns).from(menuItemSuggestions)
             .where(eq(menuItemSuggestions.id, suggestionId))
 
         if (!suggestion) return { error: "Suggestion not found" }
@@ -365,8 +363,21 @@ export interface MenuSuggestionBatchResult {
 async function canReviewMenuSuggestions(
     user: { id: string; role?: string | null } | null
 ): Promise<boolean> {
-    const { isAdmin, isModerator } = await getStaffRole(user)
-    return isAdmin || isModerator
+    if (!user) return false
+    if (user.role === "admin" || user.role === "moderator") return true
+
+    try {
+        const [row] = await db
+            .select({ role: authUser.role })
+            .from(authUser)
+            .where(eq(authUser.id, user.id))
+            .limit(1)
+        return row?.role === "admin" || row?.role === "moderator"
+    } catch (error) {
+        // A role lookup that fails must not grant anything.
+        console.error("Failed to read the caller's role:", error)
+        return false
+    }
 }
 
 /**
@@ -391,9 +402,9 @@ async function notifySubmittedMenuItemSuggestion(
         if (!cafe?.slug) return
 
         const [profile] = await db
-            .select({ displayName: profiles.displayName, username: profiles.username })
-            .from(profiles)
-            .where(eq(profiles.id, userId))
+            .select({ displayName: authUser.name, username: authUser.username })
+            .from(authUser)
+            .where(eq(authUser.id, userId))
             .limit(1)
 
         await notifyDiscordMenuSuggestion(

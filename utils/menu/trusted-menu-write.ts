@@ -1,5 +1,7 @@
+import { db } from "@/db"
+import { user as authUser } from "@/db/schema"
+import { eq } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
-import { getStaffRole } from "@/utils/auth/staff-role"
 import { isCafeOwner } from "@/utils/owner/cafe-ownership"
 
 /**
@@ -17,10 +19,22 @@ export async function canWriteMenuDirectly(cafeId: string): Promise<boolean> {
     const user = await getCurrentUser()
     if (!user) return false
 
-    // An admin is staff by either role source: `profiles.role` is what the app's
-    // admin surfaces read, and it is the one most real staff accounts carry.
-    const { isAdmin } = await getStaffRole(user)
-    if (isAdmin) return true
+    // Admin comes from the authentication table's single role column. A
+    // staff-looking session skips the lookup; everyone else is resolved fresh.
+    if (user.role === "admin") return true
+    if (user.role !== "moderator") {
+        try {
+            const [row] = await db
+                .select({ role: authUser.role })
+                .from(authUser)
+                .where(eq(authUser.id, user.id))
+                .limit(1)
+            if (row?.role === "admin") return true
+        } catch (error) {
+            // A role lookup that fails must not grant anything.
+            console.error("Failed to read the caller's role:", error)
+        }
+    }
 
     return isCafeOwner(cafeId, user.id)
 }

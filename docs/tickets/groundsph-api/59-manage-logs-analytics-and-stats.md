@@ -14,13 +14,13 @@ analytics, flags, system), `GLOSSARY.md`.
 a client. Misses the analytics queries' performance.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/99
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] Only an admin reaches the audit log, its statistics and its export
-- [ ] [test] No endpoint accepts an audit entry; entries are written by the server as a side effect of a
+- [x] [test] Only an admin reaches the audit log, its statistics and its export
+- [x] [test] No endpoint accepts an audit entry; entries are written by the server as a side effect of a
   privileged action
-- [ ] [test] A privileged action writes an entry naming the actor, the entity and what changed
-- [ ] [test] The log pages with a stable cursor and its filters work
-- [ ] [test] Site analytics and system statistics return the same figures the website reports
-- [ ] [inspect] The report names the audit entry written by one privileged action it exercised
+- [x] [test] A privileged action writes an entry naming the actor, the entity and what changed
+- [x] [test] The log pages with a stable cursor and its filters work
+- [x] [test] Site analytics and system statistics return the same figures the website reports
+- [x] [inspect] The report names the audit entry written by one privileged action it exercised

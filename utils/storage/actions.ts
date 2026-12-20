@@ -12,7 +12,7 @@
 
 import { getCurrentUser } from "@/lib/auth"
 import { db } from "@/db"
-import { profiles, cafes, reviews, blogPosts, events, badgeDefinitions, cafeClaims, cafeMenuItems, collections, avatarDeletionQueue, cafeCrawls } from "@/db/schema"
+import { user as authUser, cafes, reviews, blogPosts, events, badgeDefinitions, cafeClaims, cafeMenuItems, collections, avatarDeletionQueue, cafeCrawls } from "@/db/schema"
 import { eq, sql, isNotNull } from "drizzle-orm"
 import {
     getStorageProvider,
@@ -26,6 +26,12 @@ import {
 import { collectCafeStampUrls, collectCrawlCoverUrls, collectBlogImageUrls } from "@/utils/storage/cleanup"
 import { CAFE_PLACEHOLDER_URL } from "@/utils/extras"
 import { isOwnerOfCafe } from "@/app/api/actions/owner"
+import {
+    cafeImageUrls,
+    deleteRowObjectUrls,
+    findCafeImageIdentifier,
+    isStoredObjectUrl,
+} from "./deletion"
 
 // ============================================
 // Response Types
@@ -52,9 +58,9 @@ async function getAuthenticatedUser() {
 
 async function isUserAdmin(userId: string) {
     const result = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, userId))
+        .select({ role: authUser.role })
+        .from(authUser)
+        .where(eq(authUser.id, userId))
         .limit(1)
     return result[0] && ["admin", "moderator"].includes(result[0].role || "")
 }
@@ -91,46 +97,6 @@ async function uploadFile(
 }
 
 // ============================================
-// Generic Delete Function
-// ============================================
-
-async function deleteFiles(
-    bucket: StorageBucket,
-    urls: string[]
-): Promise<DeleteResponse> {
-    if (urls.length === 0) {
-        return { success: true }
-    }
-
-    try {
-        const storage = await getStorageProvider()
-
-        // Extract paths from URLs
-        const paths = urls
-            .map(url => storage.extractPathFromUrl(url, bucket))
-            .filter((p): p is string => p !== null)
-
-        if (paths.length === 0) {
-            return { success: true }
-        }
-
-        const result = await storage.delete(bucket, paths)
-
-        if (!result.success) {
-            return { success: false, error: result.error }
-        }
-
-        return { success: true }
-    } catch (error) {
-        console.error(`[Storage] Delete error:`, error)
-        return {
-            success: false,
-            error: error instanceof Error ? error.message : "Delete failed",
-        }
-    }
-}
-
-// ============================================
 // Cafe Image Actions
 // ============================================
 
@@ -159,27 +125,108 @@ export async function uploadCafeImageAction(formData: FormData): Promise<UploadR
 }
 
 /**
- * Delete cafe images (thumbnail + gallery)
+ * Delete every image on a cafe row. The cafe id is the only input; the object
+ * keys come from the stored row.
  */
-export async function deleteCafeImagesAction(
-    thumbnail: string | null,
-    gallery: string[] | null
-): Promise<DeleteResponse> {
-    const urls: string[] = []
-    if (thumbnail) urls.push(thumbnail)
-    if (gallery) urls.push(...gallery)
+export async function deleteCafeImagesAction(cafeId: string): Promise<DeleteResponse> {
+    const user = await getAuthenticatedUser()
+    if (!user) {
+        return { success: false, error: "Not authenticated" }
+    }
 
-    return deleteFiles(STORAGE_BUCKETS.CAFES, urls)
+    try {
+        const cafeResult = await db
+            .select({
+                ownerIds: cafes.ownerIds,
+                thumbnail: cafes.thumbnail,
+                gallery: cafes.gallery,
+            })
+            .from(cafes)
+            .where(eq(cafes.id, cafeId))
+            .limit(1)
+
+        const cafe = cafeResult[0]
+        if (!cafe) {
+            return { success: false, error: "Cafe not found" }
+        }
+
+        const isOwner = (cafe.ownerIds ?? []).includes(user.id)
+        if (!isOwner && !(await isUserAdmin(user.id))) {
+            return { success: false, error: "Not authorized to manage this cafe" }
+        }
+
+        const result = await deleteRowObjectUrls(
+            STORAGE_BUCKETS.CAFES,
+            cafeImageUrls(cafe)
+        )
+        if (!result.success) {
+            return { success: false, error: result.error || "Delete failed" }
+        }
+        return { success: true }
+    } catch (error) {
+        console.error("[Storage] Delete cafe images error:", error)
+        return {
+            success: false,
+            error: error instanceof Error ? error.message : "Delete failed",
+        }
+    }
 }
 
 /**
- * Delete a single cafe image
+ * Delete one image from a cafe row. The identifier must match an image already
+ * stored on that cafe; the object key is resolved from the row.
  */
-export async function deleteSingleCafeImageAction(imageUrl: string): Promise<DeleteResponse> {
-    if (!imageUrl) {
-        return { success: false, error: "No image URL provided" }
+export async function deleteSingleCafeImageAction(
+    cafeId: string,
+    imageIdentifier: string
+): Promise<DeleteResponse> {
+    const user = await getAuthenticatedUser()
+    if (!user) {
+        return { success: false, error: "Not authenticated" }
     }
-    return deleteFiles(STORAGE_BUCKETS.CAFES, [imageUrl])
+
+    if (!isStoredObjectUrl(imageIdentifier)) {
+        return { success: false, error: "Invalid image identifier" }
+    }
+
+    try {
+        const cafeResult = await db
+            .select({
+                ownerIds: cafes.ownerIds,
+                thumbnail: cafes.thumbnail,
+                gallery: cafes.gallery,
+            })
+            .from(cafes)
+            .where(eq(cafes.id, cafeId))
+            .limit(1)
+
+        const cafe = cafeResult[0]
+        if (!cafe) {
+            return { success: false, error: "Cafe not found" }
+        }
+
+        const isOwner = (cafe.ownerIds ?? []).includes(user.id)
+        if (!isOwner && !(await isUserAdmin(user.id))) {
+            return { success: false, error: "Not authorized to manage this cafe" }
+        }
+
+        const matched = findCafeImageIdentifier(cafe, imageIdentifier)
+        if (!matched) {
+            return { success: false, error: "Image does not belong to this cafe" }
+        }
+
+        const result = await deleteRowObjectUrls(STORAGE_BUCKETS.CAFES, [matched])
+        if (!result.success) {
+            return { success: false, error: result.error || "Delete failed" }
+        }
+        return { success: true }
+    } catch (error) {
+        console.error("[Storage] Delete cafe image error:", error)
+        return {
+            success: false,
+            error: error instanceof Error ? error.message : "Delete failed",
+        }
+    }
 }
 
 // ============================================
@@ -210,13 +257,47 @@ export async function uploadReviewImageAction(formData: FormData): Promise<Uploa
 }
 
 /**
- * Delete review images
+ * Delete every image on a review row. Takes the review row id, not a list of
+ * caller-supplied URLs.
  */
-export async function deleteReviewImagesAction(images: string[] | null): Promise<DeleteResponse> {
-    if (!images || images.length === 0) {
-        return { success: true }
+export async function deleteReviewImagesAction(reviewId: string): Promise<DeleteResponse> {
+    const user = await getAuthenticatedUser()
+    if (!user) {
+        return { success: false, error: "Not authenticated" }
     }
-    return deleteFiles(STORAGE_BUCKETS.REVIEWS, images)
+
+    try {
+        const reviewResult = await db
+            .select({ userId: reviews.userId, images: reviews.images })
+            .from(reviews)
+            .where(eq(reviews.id, reviewId))
+            .limit(1)
+
+        const review = reviewResult[0]
+        if (!review) {
+            return { success: false, error: "Review not found" }
+        }
+
+        const isAuthor = review.userId === user.id
+        if (!isAuthor && !(await isUserAdmin(user.id))) {
+            return { success: false, error: "Not authorized" }
+        }
+
+        const result = await deleteRowObjectUrls(
+            STORAGE_BUCKETS.REVIEWS,
+            review.images ?? []
+        )
+        if (!result.success) {
+            return { success: false, error: result.error || "Delete failed" }
+        }
+        return { success: true }
+    } catch (error) {
+        console.error("[Storage] Delete review images error:", error)
+        return {
+            success: false,
+            error: error instanceof Error ? error.message : "Delete failed",
+        }
+    }
 }
 
 // ============================================
@@ -259,12 +340,12 @@ export async function uploadAvatarAction(formData: FormData): Promise<UploadResp
 
     try {
         await db
-            .update(profiles)
+            .update(authUser)
             .set({
-                avatarUrl: avatarUrl,
+                image: avatarUrl,
                 updatedAt: new Date(),
             })
-            .where(eq(profiles.id, user.id))
+            .where(eq(authUser.id, user.id))
     } catch {
         return { success: false, error: "Failed to update profile" }
     }
@@ -284,26 +365,32 @@ export async function removeAvatarAction(): Promise<DeleteResponse> {
 
     // Get current avatar URL
     const profileResult = await db
-        .select({ avatarUrl: profiles.avatarUrl })
-        .from(profiles)
-        .where(eq(profiles.id, user.id))
+        .select({ avatarUrl: authUser.image })
+        .from(authUser)
+        .where(eq(authUser.id, user.id))
         .limit(1)
 
     const profile = profileResult[0]
 
     if (profile?.avatarUrl) {
-        await deleteFiles(STORAGE_BUCKETS.AVATARS, [profile.avatarUrl])
+        const deletion = await deleteRowObjectUrls(
+            STORAGE_BUCKETS.AVATARS,
+            [profile.avatarUrl]
+        )
+        if (!deletion.success) {
+            return { success: false, error: deletion.error || "Delete failed" }
+        }
     }
 
     // Clear avatar_url in profile
     try {
         await db
-            .update(profiles)
+            .update(authUser)
             .set({
-                avatarUrl: null,
+                image: null,
                 updatedAt: new Date(),
             })
-            .where(eq(profiles.id, user.id))
+            .where(eq(authUser.id, user.id))
     } catch {
         return { success: false, error: "Failed to update profile" }
     }
@@ -371,9 +458,9 @@ export async function uploadBadgeImageAction(formData: FormData): Promise<Upload
 }
 
 /**
- * Delete a badge image (Admin only)
+ * Delete the image on a badge definition row (Admin only).
  */
-export async function deleteBadgeImageAction(imageUrl: string): Promise<DeleteResponse> {
+export async function deleteBadgeImageAction(badgeId: string): Promise<DeleteResponse> {
     const user = await getAuthenticatedUser()
     if (!user) {
         return { success: false, error: "Not authenticated" }
@@ -384,7 +471,37 @@ export async function deleteBadgeImageAction(imageUrl: string): Promise<DeleteRe
         return { success: false, error: "Admin access required" }
     }
 
-    return deleteFiles(STORAGE_BUCKETS.BADGES, [imageUrl])
+    try {
+        const badgeResult = await db
+            .select({ imageUrl: badgeDefinitions.imageUrl })
+            .from(badgeDefinitions)
+            .where(eq(badgeDefinitions.id, badgeId))
+            .limit(1)
+
+        const badge = badgeResult[0]
+        if (!badge) {
+            return { success: false, error: "Badge not found" }
+        }
+
+        if (!badge.imageUrl) {
+            return { success: true }
+        }
+
+        const result = await deleteRowObjectUrls(
+            STORAGE_BUCKETS.BADGES,
+            [badge.imageUrl]
+        )
+        if (!result.success) {
+            return { success: false, error: result.error || "Delete failed" }
+        }
+        return { success: true }
+    } catch (error) {
+        console.error("[Storage] Delete badge image error:", error)
+        return {
+            success: false,
+            error: error instanceof Error ? error.message : "Delete failed",
+        }
+    }
 }
 
 // ============================================
@@ -452,33 +569,54 @@ export async function uploadCafeBadgeStampAction(
 }
 
 /**
- * Delete a cafe badge stamp image (Owner only)
+ * Delete the badge stamp stored on a cafe row (Owner only).
+ * Ownership comes from the row's owner list, never from a path segment.
  */
-export async function deleteCafeBadgeStampAction(imageUrl: string): Promise<DeleteResponse> {
+export async function deleteCafeBadgeStampAction(cafeId: string): Promise<DeleteResponse> {
     const user = await getAuthenticatedUser()
     if (!user) {
         return { success: false, error: "Not authenticated" }
     }
 
-    // Extract cafeId from path to verify ownership
-    // Path format: cafeId/timestamp-random.png
-    const storage = await getStorageProvider()
-    const path = storage.extractPathFromUrl(imageUrl, STORAGE_BUCKETS.BADGES)
-    if (!path) {
-        return { success: false, error: "Invalid image URL" }
-    }
+    try {
+        const cafeResult = await db
+            .select({
+                ownerIds: cafes.ownerIds,
+                badgeStampUrl: cafes.badgeStampUrl,
+            })
+            .from(cafes)
+            .where(eq(cafes.id, cafeId))
+            .limit(1)
 
-    const cafeId = path.split("/")[0]
-    if (!cafeId) {
-        return { success: false, error: "Invalid image path" }
-    }
+        const cafe = cafeResult[0]
+        if (!cafe) {
+            return { success: false, error: "Cafe not found" }
+        }
 
-    const isOwner = await isOwnerOfCafe(cafeId)
-    if (!isOwner) {
-        return { success: false, error: "Only cafe owners can delete badge stamps" }
-    }
+        const isOwner = (cafe.ownerIds ?? []).includes(user.id)
+        if (!isOwner && !(await isUserAdmin(user.id))) {
+            return { success: false, error: "Only cafe owners can delete badge stamps" }
+        }
 
-    return deleteFiles(STORAGE_BUCKETS.BADGES, [imageUrl])
+        if (!cafe.badgeStampUrl) {
+            return { success: true }
+        }
+
+        const result = await deleteRowObjectUrls(
+            STORAGE_BUCKETS.BADGES,
+            [cafe.badgeStampUrl]
+        )
+        if (!result.success) {
+            return { success: false, error: result.error || "Delete failed" }
+        }
+        return { success: true }
+    } catch (error) {
+        console.error("[Storage] Delete cafe badge stamp error:", error)
+        return {
+            success: false,
+            error: error instanceof Error ? error.message : "Delete failed",
+        }
+    }
 }
 
 // ============================================
@@ -506,16 +644,6 @@ export async function uploadBlogImageAction(formData: FormData): Promise<UploadR
 
     const path = generateFilePath(user.id, file.name)
     return uploadFile(STORAGE_BUCKETS.BLOGS, path, file)
-}
-
-/**
- * Delete a blog image
- */
-export async function deleteBlogImageAction(imageUrl: string): Promise<DeleteResponse> {
-    if (!imageUrl) {
-        return { success: true }
-    }
-    return deleteFiles(STORAGE_BUCKETS.BLOGS, [imageUrl])
 }
 
 // ============================================
@@ -550,16 +678,6 @@ export async function uploadEventImageAction(
     return uploadFile(STORAGE_BUCKETS.EVENTS, path, file)
 }
 
-/**
- * Delete an event image
- */
-export async function deleteEventImageAction(imageUrl: string): Promise<DeleteResponse> {
-    if (!imageUrl) {
-        return { success: true }
-    }
-    return deleteFiles(STORAGE_BUCKETS.EVENTS, [imageUrl])
-}
-
 // ============================================
 // Menu Photo Actions
 // ============================================
@@ -588,16 +706,6 @@ export async function uploadMenuPhotoAction(
 
     const path = generateCafeFilePath(cafeId, file.name)
     return uploadFile(STORAGE_BUCKETS.MENU_PHOTOS, path, file)
-}
-
-/**
- * Delete a menu photo
- */
-export async function deleteMenuPhotoAction(imageUrl: string): Promise<DeleteResponse> {
-    if (!imageUrl) {
-        return { success: true }
-    }
-    return deleteFiles(STORAGE_BUCKETS.MENU_PHOTOS, [imageUrl])
 }
 
 // ============================================
@@ -730,7 +838,7 @@ export async function cleanupOrphanedImages(): Promise<CleanupResult> {
 
         // Avatar Images (strip query params for matching)
         const avatarImages = new Set<string>()
-        const profilesResult = await db.select({ avatarUrl: profiles.avatarUrl }).from(profiles).where(isNotNull(profiles.avatarUrl))
+        const profilesResult = await db.select({ avatarUrl: authUser.image }).from(authUser).where(isNotNull(authUser.image))
         for (const p of profilesResult) {
             if (p.avatarUrl) avatarImages.add(p.avatarUrl.split('?')[0])
         }
@@ -877,7 +985,7 @@ function createEmptyCleanupStats() {
 
 /**
  * Process the avatar deletion queue
- * Deletes avatars that were queued when profiles were deleted
+ * Deletes avatars that were queued when users were deleted
  */
 export async function processAvatarDeletionQueue(): Promise<{
     success: boolean
@@ -894,7 +1002,6 @@ export async function processAvatarDeletionQueue(): Promise<{
         return { success: false, processed: 0, error: "Admin access required" }
     }
 
-    const storage = await getStorageProvider()
     let processed = 0
 
     try {
@@ -909,12 +1016,9 @@ export async function processAvatarDeletionQueue(): Promise<{
         }
 
         for (const item of queue) {
-            // Extract path from URL and delete
+            // Resolve the key from the queue row, never from a caller-supplied string
             if (item.avatarUrl) {
-                const path = storage.extractPathFromUrl(item.avatarUrl, STORAGE_BUCKETS.AVATARS)
-                if (path) {
-                    await storage.delete(STORAGE_BUCKETS.AVATARS, [path])
-                }
+                await deleteRowObjectUrls(STORAGE_BUCKETS.AVATARS, [item.avatarUrl])
             }
 
             // Remove from queue

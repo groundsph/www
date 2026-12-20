@@ -14,13 +14,13 @@ generated client fails the build.
 the runtime, and an accidental breaking change. Misses behaviour the schemas do not describe.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/74
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] Every registered route appears in the document with its request, response and error schemas
-- [ ] [test] A change that removes a field or narrows a type fails the document diff
-- [ ] [test] A query parameter with a default is emitted as optional, so a generated client does not
+- [x] [test] Every registered route appears in the document with its request, response and error schemas
+- [x] [test] A change that removes a field or narrows a type fails the document diff
+- [x] [test] A query parameter with a default is emitted as optional, so a generated client does not
   demand it
-- [ ] [inspect] The documentation endpoint is not publicly reachable; the report names how it is protected
-- [ ] [inspect] The document is emitted at a version a Swift client generator supports, and the report
+- [x] [inspect] The documentation endpoint is not publicly reachable; the report names how it is protected
+- [x] [inspect] The document is emitted at a version a Swift client generator supports, and the report
   names that version

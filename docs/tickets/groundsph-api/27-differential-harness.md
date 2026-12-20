@@ -15,13 +15,13 @@ discovered by a user.
 the website's implementation itself has, which the harness inherits as correct.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/70
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] A read operation driven through both implementations returns equivalent results, and a
+- [x] [test] A read operation driven through both implementations returns equivalent results, and a
   deliberate divergence is reported rather than swallowed
-- [ ] [test] A write operation driven through both implementations leaves equivalent stored state
-- [ ] [test] The harness runs against the restored copy of production, not against the empty scratch
+- [x] [test] A write operation driven through both implementations leaves equivalent stored state
+- [x] [test] The harness runs against the restored copy of production, not against the empty scratch
   database
-- [ ] [inspect] The harness is runnable on demand and is not a gate on every change; the report names how
+- [x] [inspect] The harness is runnable on demand and is not a gate on every change; the report names how
   it is invoked

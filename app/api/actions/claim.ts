@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/db"
-import { cafes, cafeClaims, profiles, user } from "@/db/schema"
+import { cafes, cafeClaims, user } from "@/db/schema"
 import { eq, and, desc, inArray } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import { notifyDiscordCafeClaim } from "@/app/api/actions/notify"
@@ -10,6 +10,7 @@ import ClaimApprovedEmail from "@/emails/ClaimApprovedEmail"
 import ClaimRejectedEmail from "@/emails/ClaimRejectedEmail"
 import { getStorageProvider, STORAGE_BUCKETS } from "@/utils/storage"
 import { getModeratorRegionsForCurrentUser } from "@/utils/moderation/region-access"
+import { cafeClaimsColumns } from "./columns"
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
@@ -26,9 +27,9 @@ export async function getOwnershipProofSignedUrl(
 
     // Check admin/moderator role
     const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
+        .select({ role: user.role })
+        .from(user)
+        .where(eq(user.id, currentUser.id))
         .limit(1)
 
     const role = profileResult[0]?.role
@@ -125,9 +126,9 @@ export async function submitCafeClaim(
 
     // Get user profile for notification
     const profileResult = await db
-        .select({ displayName: profiles.displayName, username: profiles.username })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
+        .select({ displayName: user.name, username: user.username })
+        .from(user)
+        .where(eq(user.id, currentUser.id))
         .limit(1)
 
     const userProfile = profileResult[0]
@@ -155,7 +156,7 @@ export async function submitCafeClaim(
         proofText,
         proofDocumentUrl: proofDocumentUrl || allProofUrls[0] || null,
         proofDocumentUrls: allProofUrls.length > 0 ? allProofUrls : null,
-    }).returning()
+    }).returning(cafeClaimsColumns)
 
     if (!inserted) {
         return { success: false, error: "Failed to submit claim" }
@@ -254,8 +255,7 @@ export async function getUserClaimForCafe(cafeId: string): Promise<CafeClaim | n
     if (!currentUser) return null
 
     const result = await db
-        .select()
-        .from(cafeClaims)
+        .select(cafeClaimsColumns).from(cafeClaims)
         .where(and(eq(cafeClaims.cafeId, cafeId), eq(cafeClaims.userId, currentUser.id)))
         .orderBy(desc(cafeClaims.createdAt))
         .limit(1)
@@ -287,9 +287,9 @@ export async function getPendingClaims(): Promise<CafeClaim[]> {
 
     // Check admin role
     const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
+        .select({ role: user.role })
+        .from(user)
+        .where(eq(user.id, currentUser.id))
         .limit(1)
 
     const role = profileResult[0]?.role
@@ -322,13 +322,13 @@ export async function getPendingClaims(): Promise<CafeClaim[]> {
             cafeName: cafes.name,
             cafeSlug: cafes.slug,
             cafeThumbnail: cafes.thumbnail,
-            userDisplayName: profiles.displayName,
-            userUsername: profiles.username,
-            userAvatarUrl: profiles.avatarUrl,
+            userDisplayName: user.name,
+            userUsername: user.username,
+            userAvatarUrl: user.image,
         })
         .from(cafeClaims)
         .leftJoin(cafes, eq(cafeClaims.cafeId, cafes.id))
-        .leftJoin(profiles, eq(cafeClaims.userId, profiles.id))
+        .leftJoin(user, eq(cafeClaims.userId, user.id))
         .where(and(...whereConditions))
         .orderBy(cafeClaims.createdAt)
 
@@ -373,9 +373,9 @@ export async function approveClaim(
 
     // Check admin role
     const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
+        .select({ role: user.role })
+        .from(user)
+        .where(eq(user.id, currentUser.id))
         .limit(1)
 
     const role = profileResult[0]?.role
@@ -433,7 +433,7 @@ export async function approveClaim(
     try {
         // Get claimant profile and email
         const [claimantProfile, claimantUser, cafeData] = await Promise.all([
-            db.select({ displayName: profiles.displayName }).from(profiles).where(eq(profiles.id, claim.userId)).limit(1),
+            db.select({ displayName: user.name }).from(user).where(eq(user.id, claim.userId)).limit(1),
             db.select({ email: user.email }).from(user).where(eq(user.id, claim.userId)).limit(1),
             db.select({ name: cafes.name, slug: cafes.slug }).from(cafes).where(eq(cafes.id, claim.cafeId!)).limit(1),
         ])
@@ -474,9 +474,9 @@ export async function rejectClaim(
 
     // Check admin role
     const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, currentUser.id))
+        .select({ role: user.role })
+        .from(user)
+        .where(eq(user.id, currentUser.id))
         .limit(1)
 
     const role = profileResult[0]?.role
@@ -519,7 +519,7 @@ export async function rejectClaim(
     try {
         if (claim.userId && claim.cafeId) {
             const [claimantProfile, claimantUser, cafeData] = await Promise.all([
-                db.select({ displayName: profiles.displayName }).from(profiles).where(eq(profiles.id, claim.userId)).limit(1),
+                db.select({ displayName: user.name }).from(user).where(eq(user.id, claim.userId)).limit(1),
                 db.select({ email: user.email }).from(user).where(eq(user.id, claim.userId)).limit(1),
                 db.select({ name: cafes.name }).from(cafes).where(eq(cafes.id, claim.cafeId)).limit(1),
             ])

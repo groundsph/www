@@ -14,10 +14,10 @@ record from the authentication table.
 Misses the follow rules themselves.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/57
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] No action in this batch references the profile table
-- [ ] [test] Follower and following lists, follow requests and the following feed return the same rows
-- [ ] [test] Blog author and event creator lookups return the same names and avatars
-- [ ] [inspect] The report names the repeated author-lookup pattern and says how many copies it replaced
+- [x] [test] No action in this batch references the profile table
+- [x] [test] Follower and following lists, follow requests and the following feed return the same rows
+- [x] [test] Blog author and event creator lookups return the same names and avatars
+- [x] [inspect] The report names the repeated author-lookup pattern and says how many copies it replaced

@@ -14,13 +14,13 @@ resolve blog reports and read moderation statistics.
 non-staff caller reaching a queue. Misses the notification a decision sends.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/95
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] A non-staff caller is refused every endpoint in this ticket
-- [ ] [test] A moderator is refused a review or post outside their assigned regions
-- [ ] [test] Moderating a review changes its status and records the decision
-- [ ] [test] Resolving a blog report records the resolution and can archive the post
-- [ ] [test] Rejecting a community post records the reason
-- [ ] [test] The moderation statistics agree with the queues they summarise
-- [ ] [inspect] The report names which actions are region-scoped
+- [x] [test] A non-staff caller is refused every endpoint in this ticket
+- [x] [test] A moderator is refused a review or post outside their assigned regions
+- [x] [test] Moderating a review changes its status and records the decision
+- [x] [test] Resolving a blog report records the resolution and can archive the post
+- [x] [test] Rejecting a community post records the reason
+- [x] [test] The moderation statistics agree with the queues they summarise
+- [x] [inspect] The report names which actions are region-scoped

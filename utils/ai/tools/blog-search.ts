@@ -1,5 +1,5 @@
 import { db } from "@/db"
-import { blogPosts, profiles } from "@/db/schema"
+import { blogPosts, user as authUser } from "@/db/schema"
 import { eq, and, or, ilike, desc } from "drizzle-orm"
 
 export interface BlogPostResult {
@@ -39,10 +39,10 @@ export async function searchBlogPosts(
                 tags: blogPosts.tags,
                 viewsCount: blogPosts.viewsCount,
                 publishedAt: blogPosts.publishedAt,
-                authorName: profiles.displayName,
+                authorName: authUser.name,
             })
             .from(blogPosts)
-            .innerJoin(profiles, eq(blogPosts.authorId, profiles.id))
+            .innerJoin(authUser, eq(blogPosts.authorId, authUser.id))
             .where(
                 and(
                     eq(blogPosts.status, "published"),

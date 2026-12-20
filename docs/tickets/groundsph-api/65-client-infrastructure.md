@@ -14,15 +14,15 @@ service is degraded, report a crash, resolve a shared link, and open the app fro
 file that a device rejects. Misses the client's own behaviour.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/72
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] A client below the minimum supported version receives a distinct status naming the upgrade
-- [ ] [test] Flags are readable without a session and can vary by build
-- [ ] [test] The status endpoint reports a degraded service
-- [ ] [test] The deprecation list is machine-readable and agrees with the deprecation headers
-- [ ] [test] Client error reports are accepted and rate limited
-- [ ] [test] A shared address resolves to a structured target
-- [ ] [test] The associated-domains file is served as JSON with no redirect, from both the apex and the
+- [x] [test] A client below the minimum supported version receives a distinct status naming the upgrade
+- [x] [test] Flags are readable without a session and can vary by build
+- [x] [test] The status endpoint reports a degraded service
+- [x] [test] The deprecation list is machine-readable and agrees with the deprecation headers
+- [x] [test] Client error reports are accepted and rate limited
+- [x] [test] A shared address resolves to a structured target
+- [x] [test] The associated-domains file is served as JSON with no redirect, from both the apex and the
   www host
-- [ ] [inspect] The report names the response status and content type of the associated-domains file
+- [x] [inspect] The report names the response status and content type of the associated-domains file

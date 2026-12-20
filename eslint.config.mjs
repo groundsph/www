@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The standalone API has its own toolchain and ignore rules.
+    "api/**",
   ]),
   {
     rules: {

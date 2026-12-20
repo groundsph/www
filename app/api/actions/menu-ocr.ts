@@ -2,7 +2,8 @@
 
 import { getCurrentUser } from "@/lib/auth"
 import { db } from "@/db"
-import { cafeMenuItems, cafes, menuItemSuggestions, profiles } from "@/db/schema/tables"
+import { cafeMenuItems, cafes, menuItemSuggestions } from "@/db/schema/tables"
+import { user as userTable } from "@/db/schema"
 import { desc, eq } from "drizzle-orm"
 import { revalidateCafePages } from "@/utils/cafe-routes"
 import { canWriteMenuDirectly } from "@/utils/menu/trusted-menu-write"
@@ -194,9 +195,9 @@ async function notifyQueuedMenuScan(cafeId: string, userId: string, itemCount: n
         if (!cafe?.slug) return
 
         const [profile] = await db
-            .select({ displayName: profiles.displayName, username: profiles.username })
-            .from(profiles)
-            .where(eq(profiles.id, userId))
+            .select({ displayName: userTable.name, username: userTable.username })
+            .from(userTable)
+            .where(eq(userTable.id, userId))
             .limit(1)
 
         await notifyDiscordMenuScanBatch(

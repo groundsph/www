@@ -16,15 +16,15 @@ followed by a job rather than a request that carries the image.
 the connection drops and usage metered inside a request that never completed. Misses the model's quality.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/89
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] Generation continues and the answer is retrievable after the client disconnects mid-stream
-- [ ] [test] A reconnect with a last-event identifier replays from the log rather than restarting
-- [ ] [test] Usage is metered by the detached task, so a dropped connection does not leave usage
+- [x] [test] Generation continues and the answer is retrievable after the client disconnects mid-stream
+- [x] [test] A reconnect with a last-event identifier replays from the log rather than restarting
+- [x] [test] Usage is metered by the detached task, so a dropped connection does not leave usage
   unrecorded or a conversation half-written
-- [ ] [test] The stream sends a keep-alive comment often enough that an idle connection is not closed
-- [ ] [test] An OCR job starts from an uploaded object rather than an image in the request body
-- [ ] [test] A stream response is not buffered or compressed by an intermediary
-- [ ] [test] Excerpt generation requires a session
-- [ ] [inspect] The report names the response headers that prevent buffering
+- [x] [test] The stream sends a keep-alive comment often enough that an idle connection is not closed
+- [x] [test] An OCR job starts from an uploaded object rather than an image in the request body
+- [x] [test] A stream response is not buffered or compressed by an intermediary
+- [x] [test] Excerpt generation requires a session
+- [x] [inspect] The report names the response headers that prevent buffering

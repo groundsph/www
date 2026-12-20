@@ -14,13 +14,13 @@ ADR-0002.
 anonymous write. Misses the editorial workflow.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/87
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] Only published posts appear in the list, the featured list and the single-post response
-- [ ] [test] A post attached to a **Test cafe** does not appear
-- [ ] [test] A view count increment is rate limited and an anonymous caller cannot inflate it without
+- [x] [test] Only published posts appear in the list, the featured list and the single-post response
+- [x] [test] A post attached to a **Test cafe** does not appear
+- [x] [test] A view count increment is rate limited and an anonymous caller cannot inflate it without
   limit
-- [ ] [test] A submitted community post is queued for moderation
-- [ ] [test] Reporting a post records the report and is rate limited
-- [ ] [inspect] The differential harness reports the published list as equivalent to the website's own
+- [x] [test] A submitted community post is queued for moderation
+- [x] [test] Reporting a post records the report and is rate limited
+- [x] [inspect] The differential harness reports the published list as equivalent to the website's own

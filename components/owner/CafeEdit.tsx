@@ -18,7 +18,6 @@ import {
 } from "lucide-react"
 import {
     updateCafeAsOwner,
-    deleteCafeImageAsOwner,
     updateCafeImagesAsOwner,
     updateCafeStory,
     setCafeBadgeStamp,
@@ -75,7 +74,8 @@ export default function CafeEdit({
         cafeId: cafe.id,
         initial: { thumbnail: cafe.thumbnail, gallery: cafe.gallery || [] },
         save: (patch) => updateCafeImagesAsOwner(cafe.id, patch),
-        removeFile: (url) => deleteCafeImageAsOwner(cafe.id, url),
+        // The save action deletes images the patch removed, resolving keys
+        // from the stored cafe row, so the hook has no separate delete pass.
     })
 
     const initialCafeRef = useRef(cafe)
@@ -466,9 +466,8 @@ export default function CafeEdit({
                                         }
                                     } else {
                                         // Remove badge stamp
-                                        const prevUrl = cafe.badge_stamp_url
-                                        if (prevUrl) {
-                                            await deleteCafeBadgeStampAction(prevUrl)
+                                        if (cafe.badge_stamp_url) {
+                                            await deleteCafeBadgeStampAction(cafe.id)
                                         }
                                         const result = await removeCafeBadgeStamp(cafe.id)
                                         if (result.success) {

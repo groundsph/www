@@ -9,7 +9,7 @@
  */
 
 import { db } from "@/db"
-import { profiles, cafeVisits, cafes } from "@/db/schema"
+import { user, cafeVisits, cafes } from "@/db/schema"
 import { eq } from "drizzle-orm"
 
 interface PassportVisit {
@@ -33,14 +33,14 @@ async function migrateVisitsData() {
 
     console.log("🚀 Starting visits data migration...")
 
-    // Get all profiles with passport data
-    const allProfiles = await db.select({
-        id: profiles.id,
-        passport: profiles.passport,
-        createdAt: profiles.createdAt,
-    }).from(profiles)
+    // Get all accounts with passport data
+    const allUsers = await db.select({
+        id: user.id,
+        passport: user.passport,
+        createdAt: user.createdAt,
+    }).from(user)
 
-    console.log(`Found ${allProfiles.length} profiles to check\n`)
+    console.log(`Found ${allUsers.length} accounts to check\n`)
 
     // Get all valid cafe IDs for validation
     const validCafes = await db.select({ id: cafes.id }).from(cafes)
@@ -52,8 +52,8 @@ async function migrateVisitsData() {
     let totalInvalidCafes = 0
     let errors = 0
 
-    for (const profile of allProfiles) {
-        const passport = profile.passport as ProfilePassport | null
+    for (const account of allUsers) {
+        const passport = account.passport as ProfilePassport | null
         if (!passport) continue
 
         const visitedIds = passport.visited_ids ?? []
@@ -78,10 +78,10 @@ async function migrateVisitsData() {
             }
 
             // Get the visited_at date, or fall back to profile creation date
-            const visitedAt = visitDatesMap.get(cafeId) ?? profile.createdAt?.toISOString() ?? new Date().toISOString()
+            const visitedAt = visitDatesMap.get(cafeId) ?? account.createdAt?.toISOString() ?? new Date().toISOString()
 
             if (isDryRun) {
-                console.log(`  Would insert: user=${profile.id.slice(0, 8)}..., cafe=${cafeId.slice(0, 8)}..., visited_at=${visitedAt}`)
+                console.log(`  Would insert: user=${account.id.slice(0, 8)}..., cafe=${cafeId.slice(0, 8)}..., visited_at=${visitedAt}`)
                 totalMigrated++
             } else {
                 try {
@@ -89,14 +89,14 @@ async function migrateVisitsData() {
                     const existing = await db.select({ id: cafeVisits.id })
                         .from(cafeVisits)
                         .where(
-                            eq(cafeVisits.userId, profile.id),
+                            eq(cafeVisits.userId, account.id),
                         )
                         .limit(1)
 
                     // For existing users, we'll check if they already have a visit for this cafe
                     const existingForCafe = existing.length > 0 ? await db.select({ id: cafeVisits.id })
                         .from(cafeVisits)
-                        .where(eq(cafeVisits.userId, profile.id))
+                        .where(eq(cafeVisits.userId, account.id))
                         .then(records => records.some(r => r.id === cafeId))
                         : false
 
@@ -106,7 +106,7 @@ async function migrateVisitsData() {
                     }
 
                     await db.insert(cafeVisits).values({
-                        userId: profile.id,
+                        userId: account.id,
                         cafeId: cafeId,
                         visitedAt: new Date(visitedAt),
                     })
@@ -118,7 +118,7 @@ async function migrateVisitsData() {
                         totalSkipped++
                     } else {
                         errors++
-                        console.error(`  ✗ Error migrating visit for user ${profile.id.slice(0, 8)}..., cafe ${cafeId.slice(0, 8)}...:`, error)
+                        console.error(`  ✗ Error migrating visit for user ${account.id.slice(0, 8)}..., cafe ${cafeId.slice(0, 8)}...:`, error)
                     }
                 }
             }

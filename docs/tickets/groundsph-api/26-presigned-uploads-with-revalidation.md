@@ -15,16 +15,16 @@ published so the presigned address is never a trust boundary.
 Misses storage-provider failures.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/69
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] An upload request returns a short-lived presigned address and an upload identifier, and the
+- [x] [test] An upload request returns a short-lived presigned address and an upload identifier, and the
   bytes never pass through the API
-- [ ] [test] A completion call re-reads the stored object and rejects a size, content type or magic byte
+- [x] [test] A completion call re-reads the stored object and rejects a size, content type or magic byte
   that does not match what was declared
-- [ ] [test] An object whose bytes do not match its extension is rejected
-- [ ] [test] The completion call accepts a HEIC/HEIF original from an iOS photo picker, and the
+- [x] [test] An object whose bytes do not match its extension is rejected
+- [x] [test] The completion call accepts a HEIC/HEIF original from an iOS photo picker, and the
   declared accepted-type list is enforced as stated
-- [ ] [test] A caller cannot complete an upload that belongs to someone else
-- [ ] [test] Deleting an upload resolves its key from the row, never from a caller-supplied string
-- [ ] [inspect] The direct multipart path remains for small files only; the report names its size ceiling
+- [x] [test] A caller cannot complete an upload that belongs to someone else
+- [x] [test] Deleting an upload resolves its key from the row, never from a caller-supplied string
+- [x] [inspect] The direct multipart path remains for small files only; the report names its size ceiling

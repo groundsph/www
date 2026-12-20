@@ -15,11 +15,11 @@ table.
 Misses the routing rules the gate enforces.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/61
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] No file in this batch references the profile table
-- [ ] [test] The sitemap lists the same profile URLs as before
-- [ ] [test] The payment webhook still sets and clears supporter status
-- [ ] [test] The request gate still redirects an incomplete profile to setup
-- [ ] [inspect] The report names the Open Graph images and confirms they render the same fields
+- [x] [test] No file in this batch references the profile table
+- [x] [test] The sitemap lists the same profile URLs as before
+- [x] [test] The payment webhook still sets and clears supporter status
+- [x] [test] The request gate still redirects an incomplete profile to setup
+- [x] [inspect] The report names the Open Graph images and confirms they render the same fields

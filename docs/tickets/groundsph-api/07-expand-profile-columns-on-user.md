@@ -15,16 +15,16 @@ website keeps working because the old table is still written and still populated
 columns are empty. Misses anything about the website's own reads, which the cut-over tickets move.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/51
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] Every existing account's profile columns on the authentication table match its profile row
+- [x] [test] Every existing account's profile columns on the authentication table match its profile row
   after backfill, compared column by column
-- [ ] [test] A newly created account has its profile columns populated by the create hook, including the
+- [x] [test] A newly created account has its profile columns populated by the create hook, including the
   username
-- [ ] [test] The profile table is still populated for new accounts, because the trigger still runs
-- [ ] [test] The website's profile pages and profile gate still behave as before
-- [ ] [inspect] The backfill was rehearsed against the restored copy of production before it ran anywhere
+- [x] [test] The profile table is still populated for new accounts, because the trigger still runs
+- [x] [test] The website's profile pages and profile gate still behave as before
+- [x] [inspect] The backfill was rehearsed against the restored copy of production before it ran anywhere
   else, and the report names the rehearsal run
-- [ ] [inspect] The duplicated display-name and avatar columns are not carried across; they map onto the
+- [x] [inspect] The duplicated display-name and avatar columns are not carried across; they map onto the
   authentication table's own name and image fields

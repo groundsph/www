@@ -14,10 +14,10 @@ person's record from the authentication table.
 behaviour each action performs.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/60
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] No action in this batch references the profile table
-- [ ] [test] Every role gate in this batch resolves the same role as before
-- [ ] [test] The one test in this batch that mocks the profile table is updated and passes
-- [ ] [inspect] The report lists the twelve files it changed
+- [x] [test] No action in this batch references the profile table
+- [x] [test] Every role gate in this batch resolves the same role as before
+- [x] [test] The one test in this batch that mocks the profile table is updated and passes
+- [x] [inspect] The report lists the twelve files it changed

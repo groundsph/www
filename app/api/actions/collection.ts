@@ -2,12 +2,13 @@
 
 import { db } from "@/db"
 import { PLACEHOLDER_THUMBNAIL } from "@/utils/extras"
-import { collections, collectionLikes, collectionSaves, cafes, cafeRatingStats, profiles } from "@/db/schema"
+import { collections, collectionLikes, collectionSaves, cafes, cafeRatingStats, user as userTable } from "@/db/schema"
 import { eq, and, desc, sql, inArray } from "drizzle-orm"
 import { auth } from "@/lib/auth"
 import { headers } from "next/headers"
 import { revalidatePath } from "next/cache"
 import { publicCafeConditions } from "@/utils/filters"
+import { collectionsColumns } from "./columns"
 
 // Helper to generate a URL-friendly slug from title
 function generateSlug(title: string): string {
@@ -170,23 +171,15 @@ export async function toggleLikeCollection(collectionId: string) {
         .limit(1)
 
     if (existingLike.length > 0) {
-        // Unlike
+        // Unlike; the database trigger recomputes collections.likes_count.
         await db.delete(collectionLikes).where(eq(collectionLikes.id, existingLike[0].id))
-        await db
-            .update(collections)
-            .set({ likesCount: sql`${collections.likesCount} - 1` })
-            .where(eq(collections.id, collectionId))
         return { liked: false }
     } else {
-        // Like
+        // Like; the database trigger recomputes collections.likes_count.
         await db.insert(collectionLikes).values({
             collectionId,
             userId: user.id,
         })
-        await db
-            .update(collections)
-            .set({ likesCount: sql`${collections.likesCount} + 1` })
-            .where(eq(collections.id, collectionId))
         return { liked: true }
     }
 }
@@ -211,12 +204,12 @@ export async function getCollectionBySlug(slug: string) {
             savesCount: collections.savesCount,
             createdAt: collections.createdAt,
             updatedAt: collections.updatedAt,
-            authorDisplayName: profiles.displayName,
-            authorUsername: profiles.username,
-            authorAvatarUrl: profiles.avatarUrl,
+            authorDisplayName: userTable.name,
+            authorUsername: userTable.username,
+            authorAvatarUrl: userTable.image,
         })
         .from(collections)
-        .leftJoin(profiles, eq(collections.userId, profiles.id))
+        .leftJoin(userTable, eq(collections.userId, userTable.id))
         .where(eq(collections.slug, slug))
         .limit(1)
 
@@ -382,8 +375,7 @@ export async function getCollectionForEdit(id: string) {
     if (!user) throw new Error("You must be logged in")
 
     const result = await db
-        .select()
-        .from(collections)
+        .select(collectionsColumns).from(collections)
         .where(eq(collections.id, id))
         .limit(1)
 

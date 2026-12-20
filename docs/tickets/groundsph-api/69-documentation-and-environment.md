@@ -18,15 +18,15 @@ that the example omits, and a stale inventory that contradicts the code. Misses 
 documentation does not claim.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/107
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [inspect] The project README describes the API: what it is, how to run it locally, the
+- [x] [inspect] The project README describes the API: what it is, how to run it locally, the
   environment variables it needs, and how to run its tests
-- [ ] [inspect] The agent guide describes the API's commands and the two deployed services
-- [ ] [test] Every environment variable the code reads appears in the environment example, and every
+- [x] [inspect] The agent guide describes the API's commands and the two deployed services
+- [x] [test] Every environment variable the code reads appears in the environment example, and every
   variable in the example is read by something
-- [ ] [inspect] The superseded API inventory is marked stale or removed, so nothing points a reader at a
+- [x] [inspect] The superseded API inventory is marked stale or removed, so nothing points a reader at a
   document that undercounts the surface by half
-- [ ] [inspect] The published changelog and the machine-readable deprecation list are described
-- [ ] [inspect] The report names the four dead environment variables it removed and the ones it added
+- [x] [inspect] The published changelog and the machine-readable deprecation list are described
+- [x] [inspect] The report names the four dead environment variables it removed and the ones it added

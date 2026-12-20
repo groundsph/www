@@ -15,12 +15,12 @@ applied inconsistently.
 Misses the behaviour of any individual admin action.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/55
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] No admin action references the profile table
-- [ ] [test] The role gate resolves the same role as before for every admin action that uses it
-- [ ] [test] User listing, role change, moderator-region assignment and badge backfill all return the
+- [x] [test] No admin action references the profile table
+- [x] [test] The role gate resolves the same role as before for every admin action that uses it
+- [x] [test] User listing, role change, moderator-region assignment and badge backfill all return the
   same results as before the change
-- [ ] [inspect] The repeated role query has been replaced by a single call, and the report names how many
+- [x] [inspect] The repeated role query has been replaced by a single call, and the report names how many
   call sites it replaced

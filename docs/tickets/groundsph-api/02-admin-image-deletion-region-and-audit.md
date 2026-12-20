@@ -15,11 +15,11 @@ out of a URL.
 Catches a moderator acting outside their regions. Misses the ownership rules inside a handler.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/49
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] A moderator assigned to one region is refused a cafe image deletion for a cafe in another,
+- [x] [test] A moderator assigned to one region is refused a cafe image deletion for a cafe in another,
   with the same response a missing cafe would produce
-- [ ] [test] An admin is not region-scoped and the deletion succeeds
-- [ ] [test] The audit entry records the cafe and the object actually deleted, derived from the row
-- [ ] [inspect] The audit entry no longer contains a value extracted from a caller-supplied URL
+- [x] [test] An admin is not region-scoped and the deletion succeeds
+- [x] [test] The audit entry records the cafe and the object actually deleted, derived from the row
+- [x] [inspect] The audit entry no longer contains a value extracted from a caller-supplied URL

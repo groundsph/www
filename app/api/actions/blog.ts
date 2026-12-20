@@ -3,7 +3,8 @@
 import { db } from "@/db"
 import { toStoredThumbnail } from "@/utils/extras"
 import { excludeTestCafeReferences, shouldShowTestCafes } from "@/utils/filters"
-import { blogPosts, profiles, cafes } from "@/db/schema"
+import { blogPosts, cafes, user as authUser } from "@/db/schema"
+import { getUserSummaries } from "@/utils/database/user-summary"
 import { eq, and, desc, count, sql, ne, inArray, or, ilike } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import { headers } from "next/headers"
@@ -30,6 +31,7 @@ import { revalidatePath } from "next/cache"
 import { createNotification } from "./user-notifications"
 import { logSystemAction } from "./system-logs"
 import { notifyDiscordBlogSubmission, notifyDiscordBlogApproved } from "./notify"
+import { blogPostsColumns } from "./columns"
 
 // ============================================
 // Helper Functions
@@ -40,9 +42,9 @@ async function isAdminOrModerator(): Promise<boolean> {
     if (!user) return false
 
     const result = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, user.id))
+        .select({ role: authUser.role })
+        .from(authUser)
+        .where(eq(authUser.id, user.id))
         .limit(1)
 
     const role = result[0]?.role
@@ -277,8 +279,7 @@ export async function getPublishedBlogPosts(
     const cafeIds = [...new Set(postsResult.map(p => p.cafeId).filter(Boolean))] as string[]
 
     const [authorsResult, cafesResult] = await Promise.all([
-        authorIds.length > 0 ? db.select({ id: profiles.id, displayName: profiles.displayName, avatarUrl: profiles.avatarUrl, username: profiles.username })
-            .from(profiles).where(inArray(profiles.id, authorIds)) : Promise.resolve([]),
+        getUserSummaries(authorIds),
         cafeIds.length > 0 ? db.select({ id: cafes.id, name: cafes.name, slug: cafes.slug, thumbnail: cafes.thumbnail })
             .from(cafes).where(and(inArray(cafes.id, cafeIds), excludeTestCafeReferences(cafes.id))) : Promise.resolve([]),
     ])
@@ -322,8 +323,7 @@ export async function getBlogPostBySlug(slug: string): Promise<BlogPost | null> 
 
     // Fetch author and cafe
     const [authorResult, cafeResult] = await Promise.all([
-        post.authorId ? db.select({ id: profiles.id, displayName: profiles.displayName, avatarUrl: profiles.avatarUrl, username: profiles.username })
-            .from(profiles).where(eq(profiles.id, post.authorId)).limit(1) : Promise.resolve([]),
+        post.authorId ? getUserSummaries([post.authorId]) : Promise.resolve([]),
         post.cafeId ? db.select({ id: cafes.id, name: cafes.name, slug: cafes.slug, thumbnail: cafes.thumbnail })
             .from(cafes).where(eq(cafes.id, post.cafeId)).limit(1) : Promise.resolve([]),
     ])
@@ -425,8 +425,7 @@ export async function getFeaturedPosts(limit: number = 5): Promise<BlogPost[]> {
     const cafeIds = [...new Set(postsResult.map(p => p.cafeId).filter(Boolean))] as string[]
 
     const [authorsResult, cafesResult] = await Promise.all([
-        authorIds.length > 0 ? db.select({ id: profiles.id, displayName: profiles.displayName, avatarUrl: profiles.avatarUrl, username: profiles.username })
-            .from(profiles).where(inArray(profiles.id, authorIds)) : Promise.resolve([]),
+        getUserSummaries(authorIds),
         cafeIds.length > 0 ? db.select({ id: cafes.id, name: cafes.name, slug: cafes.slug, thumbnail: cafes.thumbnail })
             .from(cafes).where(and(inArray(cafes.id, cafeIds), excludeTestCafeReferences(cafes.id))) : Promise.resolve([]),
     ])
@@ -506,8 +505,7 @@ export async function getAdminBlogPosts(params: AdminBlogParams = {}): Promise<P
     const cafeIds = [...new Set(postsResult.map(p => p.cafeId).filter(Boolean))] as string[]
 
     const [authorsResult, cafesResult] = await Promise.all([
-        authorIds.length > 0 ? db.select({ id: profiles.id, displayName: profiles.displayName, avatarUrl: profiles.avatarUrl, username: profiles.username })
-            .from(profiles).where(inArray(profiles.id, authorIds)) : Promise.resolve([]),
+        getUserSummaries(authorIds),
         cafeIds.length > 0 ? db.select({ id: cafes.id, name: cafes.name, slug: cafes.slug, thumbnail: cafes.thumbnail })
             .from(cafes).where(inArray(cafes.id, cafeIds)) : Promise.resolve([]),
     ])
@@ -542,7 +540,7 @@ export async function getWriterBlogPosts(params: AdminBlogParams = {}): Promise<
     const user = await getCurrentUser()
     if (!user) return { posts: [], total: 0, page: 1, pageSize: 20, hasMore: false }
 
-    const profileResult = await db.select({ role: profiles.role }).from(profiles).where(eq(profiles.id, user.id)).limit(1)
+    const profileResult = await db.select({ role: authUser.role }).from(authUser).where(eq(authUser.id, user.id)).limit(1)
     const role = profileResult[0]?.role
     if (role !== "writer" && role !== "admin") {
         return { posts: [], total: 0, page: 1, pageSize: 20, hasMore: false }
@@ -571,7 +569,7 @@ export async function getWriterBlogPostById(id: string): Promise<BlogPost | null
     const user = await getCurrentUser()
     if (!user) return null
 
-    const profileResult = await db.select({ role: profiles.role }).from(profiles).where(eq(profiles.id, user.id)).limit(1)
+    const profileResult = await db.select({ role: authUser.role }).from(authUser).where(eq(authUser.id, user.id)).limit(1)
     const role = profileResult[0]?.role
     if (role !== "writer" && role !== "admin") return null
 
@@ -588,8 +586,7 @@ export async function getWriterBlogPostById(id: string): Promise<BlogPost | null
 
     if (!postResult[0]) return null
 
-    const authorResult = await db.select({ id: profiles.id, displayName: profiles.displayName, avatarUrl: profiles.avatarUrl, username: profiles.username })
-        .from(profiles).where(eq(profiles.id, user.id)).limit(1)
+    const authorResult = await getUserSummaries([user.id])
 
     return mapBlogPost(postResult[0], authorResult[0], null)
 }
@@ -615,10 +612,7 @@ export async function getOwnerBlogPosts(cafeId: string): Promise<BlogPost[]> {
     if (postsResult.length === 0) return []
 
     const authorIds = [...new Set(postsResult.map(p => p.authorId).filter(Boolean))] as string[]
-    const authorsResult = authorIds.length > 0
-        ? await db.select({ id: profiles.id, displayName: profiles.displayName, avatarUrl: profiles.avatarUrl, username: profiles.username })
-            .from(profiles).where(inArray(profiles.id, authorIds))
-        : []
+    const authorsResult = await getUserSummaries(authorIds)
     const authorMap = new Map(authorsResult.map(a => [a.id, a]))
 
     return postsResult.map(p => mapBlogPost(p, p.authorId ? authorMap.get(p.authorId) : null, null))
@@ -660,9 +654,9 @@ export async function createBlogPost(input: BlogPostInput): Promise<BlogActionRe
     let userRole: string | null = null
     if (!isAdminMod) {
         const profileResult = await db
-            .select({ role: profiles.role })
-            .from(profiles)
-            .where(eq(profiles.id, userId))
+            .select({ role: authUser.role })
+            .from(authUser)
+            .where(eq(authUser.id, userId))
             .limit(1)
         userRole = profileResult[0]?.role ?? null
     }
@@ -737,7 +731,7 @@ export async function createBlogPost(input: BlogPostInput): Promise<BlogActionRe
         crawlId: input.crawl_id || null,
         featured: input.featured || false,
         publishedAt: finalStatus === "published" ? new Date() : null,
-    }).returning()
+    }).returning(blogPostsColumns)
 
     if (!inserted) return { success: false, error: "Failed to create blog post" }
 
@@ -746,9 +740,9 @@ export async function createBlogPost(input: BlogPostInput): Promise<BlogActionRe
     // Notify Discord when the post is awaiting approval (fire-and-forget).
     if (finalStatus === "pending") {
         const authorProfile = await db
-            .select({ displayName: profiles.displayName })
-            .from(profiles)
-            .where(eq(profiles.id, userId))
+            .select({ displayName: authUser.name })
+            .from(authUser)
+            .where(eq(authUser.id, userId))
             .limit(1)
 
         notifyDiscordBlogSubmission(
@@ -929,9 +923,9 @@ export async function approveBlogPost(postId: string): Promise<BlogActionResult>
         let moderatorName: string | undefined
         if (moderator) {
             const modProfile = await db
-                .select({ displayName: profiles.displayName })
-                .from(profiles)
-                .where(eq(profiles.id, moderator.id))
+                .select({ displayName: authUser.name })
+                .from(authUser)
+                .where(eq(authUser.id, moderator.id))
                 .limit(1)
             moderatorName = modProfile[0]?.displayName ?? undefined
         }
@@ -1005,8 +999,7 @@ async function fetchUserBlogsWithPagination(params: UserBlogQueryParams): Promis
         return { posts: [], total: countResult[0]?.count ?? 0, page, pageSize, hasMore: false }
     }
 
-    const authorResult = await db.select({ id: profiles.id, displayName: profiles.displayName, avatarUrl: profiles.avatarUrl, username: profiles.username })
-        .from(profiles).where(eq(profiles.id, userId)).limit(1)
+    const authorResult = await getUserSummaries([userId])
 
     const total = countResult[0]?.count ?? 0
     return {
@@ -1112,8 +1105,7 @@ export async function getBlogPostById(postId: string): Promise<BlogPost | null> 
     if (!isAdmin && !isOwner && !isAuthor) return null
 
     const [authorResult, cafeResult] = await Promise.all([
-        post.authorId ? db.select({ id: profiles.id, displayName: profiles.displayName, avatarUrl: profiles.avatarUrl, username: profiles.username })
-            .from(profiles).where(eq(profiles.id, post.authorId)).limit(1) : Promise.resolve([]),
+        post.authorId ? getUserSummaries([post.authorId]) : Promise.resolve([]),
         post.cafeId ? db.select({ id: cafes.id, name: cafes.name, slug: cafes.slug, thumbnail: cafes.thumbnail })
             .from(cafes).where(eq(cafes.id, post.cafeId)).limit(1) : Promise.resolve([]),
     ])

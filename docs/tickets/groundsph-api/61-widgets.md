@@ -15,14 +15,14 @@ cheap read rather than four aggregations.
 widget that needs more than one request. Misses the widget's own rendering.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/101
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] Each widget endpoint returns everything its widget shows in one response
-- [ ] [test] Every widget payload is under the declared size ceiling, and the report states the measured
+- [x] [test] Each widget endpoint returns everything its widget shows in one response
+- [x] [test] Every widget payload is under the declared size ceiling, and the report states the measured
   size
-- [ ] [test] The daily endpoint returns several days in one response, so a timeline needs one reload
-- [ ] [test] The shared parts are served from a public path and the personal parts are not
-- [ ] [test] A response carries a strong validator and an unchanged request returns no body
-- [ ] [test] No widget endpoint returns an image; the client supplies those
-- [ ] [inspect] The report names the schedule that materialises the per-person snapshot
+- [x] [test] The daily endpoint returns several days in one response, so a timeline needs one reload
+- [x] [test] The shared parts are served from a public path and the personal parts are not
+- [x] [test] A response carries a strong validator and an unchanged request returns no body
+- [x] [test] No widget endpoint returns an image; the client supplies those
+- [x] [inspect] The report names the schedule that materialises the per-person snapshot

@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/db"
-import { reviews, profiles, reviewInteractions, cafes } from "@/db/schema"
+import { reviews, user as userTable, reviewInteractions, cafes } from "@/db/schema"
 import { eq, and, sql, desc } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import { deleteReviewImagesAction } from "@/utils/storage/actions"
@@ -10,6 +10,7 @@ import { revalidatePath } from "next/cache"
 import { checkAndAwardBadges } from "@/utils/badges/badge-logic"
 import { publicCafeConditions } from "@/utils/filters"
 import { ProfilePassport } from "@/utils/types/extra"
+import { reviewsColumns } from "./columns"
 
 export async function createReview(
     cafeId: string,
@@ -42,7 +43,7 @@ export async function createReview(
             images: images?.length > 0 ? images : null,
             status: "published",
         })
-        .returning()
+        .returning(reviewsColumns)
 
     if (!inserted) {
         return { error: "Failed to create review" }
@@ -51,9 +52,9 @@ export async function createReview(
     // Update passport (visited list)
     try {
         const profileResult = await db
-            .select({ passport: profiles.passport })
-            .from(profiles)
-            .where(eq(profiles.id, user.id))
+            .select({ passport: userTable.passport })
+            .from(userTable)
+            .where(eq(userTable.id, user.id))
             .limit(1)
 
         if (profileResult[0]) {
@@ -67,14 +68,14 @@ export async function createReview(
             if (!visitedIds.has(cafeId)) {
                 visitedIds.add(cafeId)
                 await db
-                    .update(profiles)
+                    .update(userTable)
                     .set({
                         passport: {
                             ...passport,
                             visited_ids: Array.from(visitedIds),
                         },
                     })
-                    .where(eq(profiles.id, user.id))
+                    .where(eq(userTable.id, user.id))
             }
         }
     } catch (err) {
@@ -122,7 +123,7 @@ export async function updateReview(
             updatedAt: new Date(),
         })
         .where(and(eq(reviews.id, reviewId), eq(reviews.userId, user.id)))
-        .returning()
+        .returning(reviewsColumns)
 
     if (!updated) {
         return { error: "Failed to update review" }
@@ -136,9 +137,9 @@ export async function deleteReview(reviewId: string) {
     const user = await getCurrentUser()
     if (!user) return { error: "Unauthorized" }
 
-    // Verify ownership and get images
+    // Verify ownership
     const existing = await db
-        .select({ userId: reviews.userId, images: reviews.images })
+        .select({ userId: reviews.userId })
         .from(reviews)
         .where(eq(reviews.id, reviewId))
         .limit(1)
@@ -147,10 +148,8 @@ export async function deleteReview(reviewId: string) {
         return { error: "Unauthorized" }
     }
 
-    // Delete review images from storage
-    if (existing[0].images?.length) {
-        await deleteReviewImagesAction(existing[0].images)
-    }
+    // Delete review images from storage, resolving keys from the review row
+    await deleteReviewImagesAction(reviewId)
 
     await db.delete(reviews).where(eq(reviews.id, reviewId))
 
@@ -163,8 +162,7 @@ export async function getUserReviewForCafe(cafeId: string) {
     if (!user) return null
 
     const result = await db
-        .select()
-        .from(reviews)
+        .select(reviewsColumns).from(reviews)
         .where(and(eq(reviews.cafeId, cafeId), eq(reviews.userId, user.id)))
         .limit(1)
 
@@ -208,31 +206,19 @@ export async function toggleReviewLike(reviewId: string) {
         .limit(1)
 
     if (existing[0]) {
-        // Unlike: delete interaction and decrement count
+        // Unlike: delete the interaction; the database trigger recomputes
+        // reviews.likes_count from review_interactions.
         await db.delete(reviewInteractions).where(eq(reviewInteractions.id, existing[0].id))
-
-        await db
-            .update(reviews)
-            .set({
-                likesCount: sql`GREATEST(0, COALESCE(${reviews.likesCount}, 0) - 1)`,
-            })
-            .where(eq(reviews.id, reviewId))
 
         return { liked: false }
     } else {
-        // Like: insert interaction and increment count
+        // Like: insert the interaction; the database trigger recomputes
+        // reviews.likes_count from review_interactions.
         await db.insert(reviewInteractions).values({
             reviewId,
             userId: user.id,
             interactionType: "like",
         })
-
-        await db
-            .update(reviews)
-            .set({
-                likesCount: sql`COALESCE(${reviews.likesCount}, 0) + 1`,
-            })
-            .where(eq(reviews.id, reviewId))
 
         return { liked: true }
     }
@@ -316,9 +302,9 @@ export async function reportReview(reviewId: string) {
     // Notify Discord
     if (review.cafeName && review.cafeSlug) {
         const reporterProfile = await db
-            .select({ displayName: profiles.displayName, username: profiles.username })
-            .from(profiles)
-            .where(eq(profiles.id, user.id))
+            .select({ displayName: userTable.name, username: userTable.username })
+            .from(userTable)
+            .where(eq(userTable.id, user.id))
             .limit(1)
 
         const reporterName = reporterProfile[0]?.displayName || reporterProfile[0]?.username
@@ -352,15 +338,15 @@ export async function getRecentReviews(limit: number = 6): Promise<{
                 rating: reviews.rating,
                 comment: reviews.comment,
                 createdAt: reviews.createdAt,
-                authorDisplayName: profiles.displayName,
-                authorUsername: profiles.username,
-                authorAvatarUrl: profiles.avatarUrl,
+                authorDisplayName: userTable.name,
+                authorUsername: userTable.username,
+                authorAvatarUrl: userTable.image,
                 cafeName: cafes.name,
                 cafeSlug: cafes.slug,
                 cafeThumbnail: cafes.thumbnail,
             })
             .from(reviews)
-            .innerJoin(profiles, eq(reviews.userId, profiles.id))
+            .innerJoin(userTable, eq(reviews.userId, userTable.id))
             .innerJoin(cafes, eq(reviews.cafeId, cafes.id))
             // `includeDrafts: true` on purpose: this hydrates the cafe attached to
             // an already-published review. The review stays valid content even if
@@ -380,7 +366,7 @@ export async function getRecentReviews(limit: number = 6): Promise<{
             created_at: r.createdAt?.toISOString() ?? null,
             author: {
                 display_name: r.authorDisplayName,
-                username: r.authorUsername,
+                username: r.authorUsername ?? "",
                 avatar_url: r.authorAvatarUrl,
             },
             cafe: {

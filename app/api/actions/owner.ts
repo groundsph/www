@@ -9,7 +9,7 @@ import {
     cafeMenuItems,
     cafeRatingStats,
     reviews,
-    profiles,
+    user as userTable,
     ownerReviewResponses,
     ownerVerificationRequests,
 } from "@/db/schema"
@@ -35,6 +35,8 @@ import { parseCafeImagesPatch } from "@/utils/validation/cafe-images"
 import { recalculatePriceLevel } from "./price-level"
 import { isOwnerEditableField } from "@/utils/owner/owner-editable-fields"
 import { isCafeOwner } from "@/utils/owner/cafe-ownership"
+import { deleteCafeImagesRemovedByPatch } from "@/utils/storage/deletion"
+import { cafesColumns, cafeRatingStatsColumns, ownerReviewResponsesColumns, cafeMenuItemsColumns } from "./columns"
 
 // ============================================
 // Permission Checks
@@ -159,8 +161,7 @@ export async function getCafeForOwnerManagement(cafeId: string): Promise<CafeWit
     if (!isOwner) return null
 
     const cafeResult = await db
-        .select()
-        .from(cafes)
+        .select(cafesColumns).from(cafes)
         .where(eq(cafes.id, cafeId))
         .limit(1)
 
@@ -169,8 +170,7 @@ export async function getCafeForOwnerManagement(cafeId: string): Promise<CafeWit
 
     // Get rating stats
     const ratingsResult = await db
-        .select()
-        .from(cafeRatingStats)
+        .select(cafeRatingStatsColumns).from(cafeRatingStats)
         .where(eq(cafeRatingStats.cafeId, cafeId))
         .limit(1)
 
@@ -432,16 +432,16 @@ export async function updateCafeAsOwner(
  */
 export async function deleteCafeImageAsOwner(
     cafeId: string,
-    imageUrl: string
+    imageIdentifier: string
 ): Promise<OwnerActionResult> {
     const isOwner = await isOwnerOfCafe(cafeId)
     if (!isOwner) {
         return { success: false, error: 'Not authorized to manage this cafe' }
     }
 
-    // Import and call the storage delete function
+    // The storage boundary binds the identifier to this cafe's row.
     const { deleteSingleCafeImageAction } = await import('@/utils/storage/actions')
-    return deleteSingleCafeImageAction(imageUrl)
+    return deleteSingleCafeImageAction(cafeId, imageIdentifier)
 }
 
 /**
@@ -460,6 +460,13 @@ export async function updateCafeImagesAsOwner(
     if (!parsed.ok) return { success: false, error: parsed.error }
 
     try {
+        const previousResult = await db
+            .select({ thumbnail: cafes.thumbnail, gallery: cafes.gallery })
+            .from(cafes)
+            .where(eq(cafes.id, cafeId))
+            .limit(1)
+        const previous = previousResult[0] ?? { thumbnail: null, gallery: null }
+
         await db
             .update(cafes)
             .set({
@@ -468,6 +475,18 @@ export async function updateCafeImagesAsOwner(
                 updatedAt: new Date(),
             })
             .where(eq(cafes.id, cafeId))
+
+        const deletion = await deleteCafeImagesRemovedByPatch(previous, {
+            thumbnail: parsed.value.thumbnail !== undefined
+                ? parsed.value.thumbnail
+                : previous.thumbnail,
+            gallery: parsed.value.gallery !== undefined
+                ? parsed.value.gallery
+                : (previous.gallery ?? []),
+        })
+        if (!deletion.success) {
+            console.warn("Cafe images removed from the row but not storage:", deletion.error)
+        }
 
         revalidatePath("/owner/cafes/[slug]/edit", "page")
         revalidatePath("/cafes/[slug]", "page")
@@ -671,13 +690,13 @@ export async function getCafeReviewsForOwner(cafeId: string): Promise<{
             createdAt: reviews.createdAt,
             isPinnedByOwner: reviews.isPinnedByOwner,
             pinnedAt: reviews.pinnedAt,
-            authorId: profiles.id,
-            authorUsername: profiles.username,
-            authorDisplayName: profiles.displayName,
-            authorAvatarUrl: profiles.avatarUrl,
+            authorId: userTable.id,
+            authorUsername: userTable.username,
+            authorDisplayName: userTable.name,
+            authorAvatarUrl: userTable.image,
         })
         .from(reviews)
-        .leftJoin(profiles, eq(reviews.userId, profiles.id))
+        .leftJoin(userTable, eq(reviews.userId, userTable.id))
         .where(and(
             eq(reviews.cafeId, cafeId),
             eq(reviews.status, 'published')
@@ -689,8 +708,7 @@ export async function getCafeReviewsForOwner(cafeId: string): Promise<{
     // Get owner responses for these reviews
     const reviewIds = reviewsResult.map(r => r.id)
     const responsesResult = await db
-        .select()
-        .from(ownerReviewResponses)
+        .select(ownerReviewResponsesColumns).from(ownerReviewResponses)
         .where(inArray(ownerReviewResponses.reviewId, reviewIds))
 
     const responseMap = new Map(responsesResult.map(r => [r.reviewId, r]))
@@ -905,8 +923,7 @@ export async function unpinReview(
  */
 export async function getCafeMenuItems(cafeId: string): Promise<CafeMenuItem[]> {
     const result = await db
-        .select()
-        .from(cafeMenuItems)
+        .select(cafeMenuItemsColumns).from(cafeMenuItems)
         .where(eq(cafeMenuItems.cafeId, cafeId))
         .orderBy(cafeMenuItems.category, cafeMenuItems.sortOrder)
 
@@ -951,9 +968,9 @@ export async function addMenuItem(
 
     // Check if admin
     const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, user.id))
+        .select({ role: userTable.role })
+        .from(userTable)
+        .where(eq(userTable.id, user.id))
         .limit(1)
 
     const isAdmin = profileResult[0]?.role && ['admin', 'moderator'].includes(profileResult[0].role)
@@ -1001,7 +1018,7 @@ export async function addMenuItem(
             allergens: normalizeAllergens(item.allergens),
             sizeOptions: item.size_options ?? [],
             sortOrder,
-        }).returning()
+        }).returning(cafeMenuItemsColumns)
 
         // Recalculate price level after adding menu item
         await recalculatePriceLevel(cafeId)
@@ -1058,9 +1075,9 @@ export async function updateMenuItem(
 
     // Check if admin
     const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, user.id))
+        .select({ role: userTable.role })
+        .from(userTable)
+        .where(eq(userTable.id, user.id))
         .limit(1)
 
     const isAdmin = profileResult[0]?.role && ['admin', 'moderator'].includes(profileResult[0].role)
@@ -1146,9 +1163,9 @@ export async function deleteMenuItem(itemId: string): Promise<OwnerActionResult>
 
     // Check if admin
     const profileResult = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, user.id))
+        .select({ role: userTable.role })
+        .from(userTable)
+        .where(eq(userTable.id, user.id))
         .limit(1)
 
     const isAdmin = profileResult[0]?.role && ['admin', 'moderator'].includes(profileResult[0].role)
@@ -1208,12 +1225,12 @@ export async function getOwnerResponseForReview(
             response: ownerReviewResponses.response,
             createdAt: ownerReviewResponses.createdAt,
             updatedAt: ownerReviewResponses.updatedAt,
-            ownerUsername: profiles.username,
-            ownerDisplayName: profiles.displayName,
-            ownerAvatarUrl: profiles.avatarUrl,
+            ownerUsername: userTable.username,
+            ownerDisplayName: userTable.name,
+            ownerAvatarUrl: userTable.image,
         })
         .from(ownerReviewResponses)
-        .leftJoin(profiles, eq(ownerReviewResponses.ownerId, profiles.id))
+        .leftJoin(userTable, eq(ownerReviewResponses.ownerId, userTable.id))
         .where(eq(ownerReviewResponses.reviewId, reviewId))
         .limit(1)
 
@@ -1259,12 +1276,12 @@ export async function getOwnerResponsesForCafe(
             response: ownerReviewResponses.response,
             createdAt: ownerReviewResponses.createdAt,
             updatedAt: ownerReviewResponses.updatedAt,
-            ownerUsername: profiles.username,
-            ownerDisplayName: profiles.displayName,
-            ownerAvatarUrl: profiles.avatarUrl,
+            ownerUsername: userTable.username,
+            ownerDisplayName: userTable.name,
+            ownerAvatarUrl: userTable.image,
         })
         .from(ownerReviewResponses)
-        .leftJoin(profiles, eq(ownerReviewResponses.ownerId, profiles.id))
+        .leftJoin(userTable, eq(ownerReviewResponses.ownerId, userTable.id))
         .where(inArray(ownerReviewResponses.reviewId, reviewIds))
 
     return new Map(

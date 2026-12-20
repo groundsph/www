@@ -1,10 +1,11 @@
 "use server"
 
 import { db } from "@/db"
-import { cafePageViews, cafes, profiles } from "@/db/schema"
+import { cafePageViews, cafes, user as userTable } from "@/db/schema"
 import { eq, gte, lte, and, inArray } from "drizzle-orm"
 import { getCurrentUser } from "@/lib/auth"
 import { parse } from "tldts"
+import { cafePageViewsColumns } from "./columns"
 
 export interface SiteAnalytics {
     // Overview stats
@@ -62,9 +63,9 @@ async function isAdmin(): Promise<boolean> {
     if (!user) return false
 
     const result = await db
-        .select({ role: profiles.role })
-        .from(profiles)
-        .where(eq(profiles.id, user.id))
+        .select({ role: userTable.role })
+        .from(userTable)
+        .where(eq(userTable.id, user.id))
         .limit(1)
 
     return result[0]?.role === "admin"
@@ -88,8 +89,7 @@ export async function getSiteAnalytics(days: number = 30): Promise<SiteAnalytics
 
     // Get all page views in the period
     const pageViews = await db
-        .select()
-        .from(cafePageViews)
+        .select(cafePageViewsColumns).from(cafePageViews)
         .where(and(
             gte(cafePageViews.viewedAt, startDate),
             lte(cafePageViews.viewedAt, endDate)

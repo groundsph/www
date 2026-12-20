@@ -176,6 +176,146 @@
       "when": 1797581716613,
       "tag": "0027_add_menu_item_showcase",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797582300000,
+      "tag": "0028_add_media_uploads",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797607980769,
+      "tag": "0029_client_infrastructure",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797608000000,
+      "tag": "0030_rate_limit_buckets",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797608848273,
+      "tag": "0031_shared_invariants",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797609000000,
+      "tag": "0032_discount_claim_idempotency",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797660000000,
+      "tag": "0033_offline_catalogue",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797670000000,
+      "tag": "0034_account_deletion",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797671000000,
+      "tag": "0035_entitlements",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797673000000,
+      "tag": "0036_visits_and_presence",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797674000000,
+      "tag": "0037_ai_durable_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797680000000,
+      "tag": "0038_devices_push_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797681000000,
+      "tag": "0039_widgets",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797682000000,
+      "tag": "0040_inventory_history_entry_type",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797701000000,
+      "tag": "0041_submission_idempotency",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797702000000,
+      "tag": "0042_review_idempotency",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797703000000,
+      "tag": "0043_cafe_report_uniqueness",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797704000000,
+      "tag": "0044_oauth_provider",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797705000000,
+      "tag": "0045_media_idempotency",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797706000000,
+      "tag": "0046_apikey_reference_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797707000000,
+      "tag": "0047_oauth_provider_v17",
+      "breakpoints": true
     }
   ]
 }

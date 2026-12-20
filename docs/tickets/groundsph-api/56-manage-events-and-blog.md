@@ -14,15 +14,15 @@ Constraints), `GLOSSARY.md`.
 writer reaching an editorial action they are not allowed. Misses the notifications a decision sends.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/96
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [test] Publishing and cancelling an event are staff actions; an author cannot publish their own
+- [x] [test] Publishing and cancelling an event are staff actions; an author cannot publish their own
   queued event
-- [ ] [test] Editing an event does not change its status
-- [ ] [test] Approving and rejecting a submitted community event records the decision and notifies the
+- [x] [test] Editing an event does not change its status
+- [x] [test] Approving and rejecting a submitted community event records the decision and notifies the
   submitter
-- [ ] [test] A writer can reach their own posts and is refused an editorial action
-- [ ] [test] Featuring a post is an admin action
-- [ ] [test] A non-staff caller is refused every endpoint in this ticket
-- [ ] [inspect] The report names which blog actions are writer-level and which are staff-level
+- [x] [test] A writer can reach their own posts and is refused an editorial action
+- [x] [test] Featuring a post is an admin action
+- [x] [test] A non-staff caller is refused every endpoint in this ticket
+- [x] [inspect] The report names which blog actions are writer-level and which are staff-level

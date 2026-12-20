@@ -11,10 +11,12 @@ import {
     index,
     customType,
     doublePrecision,
+    bigint,
 } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 import * as enums from "./enums"
+import { user } from "./auth"
 
 import { chatRateLimits } from "./chat-rate-limit"
 import { featureFlags } from "./feature-flags"
@@ -33,28 +35,6 @@ const tsvector = customType<{ data: string }>({
 // ============================================================================
 // USER RELATED TABLES
 // ============================================================================
-
-export const profiles = pgTable("profiles", {
-    id: uuid("id").primaryKey(),
-    username: text("username").notNull().unique(),
-    displayName: text("display_name").notNull(),
-    avatarUrl: text("avatar_url"),
-    bio: text("bio"),
-    role: enums.userRoleEnum("role").default("user"),
-    isSupporter: boolean("is_supporter").default(false),
-    supportSince: timestamp("support_since", { withTimezone: true }),
-    supporterExpiresAt: timestamp("supporter_expires_at", { withTimezone: true }),
-    totalContribution: real("total_contribution").default(0),
-    profileCompleted: boolean("profile_completed").default(false),
-    isPrivate: boolean("is_private").default(false),
-    passport: jsonb("passport"),
-    stats: jsonb("stats"),
-    moderatorRegions: text("moderator_regions").array(),
-    // Allergen tokens from utils/allergens.ts the person prefers to avoid.
-    dietaryAllergens: text("dietary_allergens").array(),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
-})
 
 export const avatarDeletionQueue = pgTable("avatar_deletion_queue", {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -82,7 +62,7 @@ export const userBadges = pgTable("user_badges", {
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     badgeId: uuid("badge_id")
         .notNull()
         .references(() => badgeDefinitions.id, { onDelete: "cascade" }),
@@ -100,6 +80,7 @@ export const cafes = pgTable(
     "cafes",
     {
         id: uuid("id").primaryKey().defaultRandom(),
+        syncId: bigint("sync_id", { mode: "number" }).generatedByDefaultAsIdentity(),
         name: text("name").notNull(),
         slug: text("slug").notNull().unique(),
         description: text("description"),
@@ -154,7 +135,7 @@ export const cafes = pgTable(
         findingHint: text("finding_hint"),
         badgeStampUrl: text("badge_stamp_url"),
         ownerIds: uuid("owner_ids").array(),
-        contributorId: uuid("contributor_id").references(() => profiles.id, { onDelete: "set null" }),
+        contributorId: uuid("contributor_id").references(() => user.id, { onDelete: "set null" }),
         featuredUntil: timestamp("featured_until", { withTimezone: true }),
         isTest: boolean("is_test").default(false).notNull(),
         searchVector: tsvector("search_vector"),
@@ -204,7 +185,7 @@ export const cafeMenuItems = pgTable("cafe_menu_items", {
     // "not declared" never reads as "none".
     allergens: text("allergens").array(),
     sizeOptions: jsonb("size_options").$type<Array<{ label: string; price: number }>>(),
-    lastUpdatedBy: uuid("last_updated_by").references(() => profiles.id),
+    lastUpdatedBy: uuid("last_updated_by").references(() => user.id),
     communitySubmitted: boolean("community_submitted").default(false),
     sortOrder: integer("sort_order").default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
@@ -240,7 +221,7 @@ export const cafeVisits = pgTable("cafe_visits", {
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     cafeId: uuid("cafe_id")
         .notNull()
         .references(() => cafes.id, { onDelete: "cascade" }),
@@ -273,14 +254,14 @@ export const cafeClaims = pgTable("cafe_claims", {
         .references(() => cafes.id, { onDelete: "cascade" }),
     userId: uuid("user_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     proofText: text("proof_text").notNull(),
     proofDocumentUrl: text("proof_document_url"),
     /** Every proof the submitter attached; proofDocumentUrl stays the primary. */
     proofDocumentUrls: jsonb("proof_document_urls").$type<string[]>(),
     status: text("status").default("pending"),
     adminNotes: text("admin_notes"),
-    reviewedBy: uuid("reviewed_by").references(() => profiles.id),
+    reviewedBy: uuid("reviewed_by").references(() => user.id),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 })
@@ -292,12 +273,12 @@ export const cafeEditSuggestions = pgTable("cafe_edit_suggestions", {
         .references(() => cafes.id, { onDelete: "cascade" }),
     userId: uuid("user_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     suggestedChanges: jsonb("suggested_changes").notNull(),
     suggestedImages: jsonb("suggested_images"),
     status: text("status").default("pending"),
     adminNotes: text("admin_notes"),
-    reviewedBy: uuid("reviewed_by").references(() => profiles.id),
+    reviewedBy: uuid("reviewed_by").references(() => user.id),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
@@ -314,7 +295,7 @@ export const reviews = pgTable("reviews", {
         .references(() => cafes.id, { onDelete: "cascade" }),
     userId: uuid("user_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     rating: integer("rating").notNull(),
     comment: text("comment").notNull(),
     images: text("images").array(),
@@ -335,7 +316,7 @@ export const reviewInteractions = pgTable("review_interactions", {
         .references(() => reviews.id, { onDelete: "cascade" }),
     userId: uuid("user_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     interactionType: enums.interactionTypeEnum("interaction_type").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 })
@@ -348,7 +329,7 @@ export const ownerReviewResponses = pgTable("owner_review_responses", {
         .references(() => reviews.id, { onDelete: "cascade" }),
     ownerId: uuid("owner_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     response: text("response").notNull(),
     isEdited: boolean("is_edited").default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
@@ -365,7 +346,7 @@ export const blogPosts = pgTable(
         id: uuid("id").primaryKey().defaultRandom(),
         authorId: uuid("author_id")
             .notNull()
-            .references(() => profiles.id),
+            .references(() => user.id),
         cafeId: uuid("cafe_id").references(() => cafes.id, { onDelete: "set null" }),
         title: text("title").notNull(),
         slug: text("slug").notNull().unique(),
@@ -382,7 +363,7 @@ export const blogPosts = pgTable(
         status: enums.blogStatusEnum("status").default("draft"),
         llmReview: jsonb("llm_review"),
         rejectionReason: text("rejection_reason"),
-        rejectedBy: uuid("rejected_by").references(() => profiles.id),
+        rejectedBy: uuid("rejected_by").references(() => user.id),
         rejectedAt: timestamp("rejected_at", { withTimezone: true }),
         tags: text("tags").array(),
         images: text("images").array(),
@@ -407,12 +388,12 @@ export const blogReports = pgTable("blog_reports", {
         .references(() => blogPosts.id, { onDelete: "cascade" }),
     reporterId: uuid("reporter_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     reason: text("reason").notNull(),
     details: text("details"),
     status: text("status").default("pending"),
     adminNotes: text("admin_notes"),
-    reviewedBy: uuid("reviewed_by").references(() => profiles.id),
+    reviewedBy: uuid("reviewed_by").references(() => user.id),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 })
@@ -421,7 +402,7 @@ export const notifications = pgTable("notifications", {
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     type: text("type").notNull(), // "blog_approved", "blog_rejected", etc.
     title: text("title").notNull(),
     message: text("message").notNull(),
@@ -452,7 +433,7 @@ export const events = pgTable("events", {
     ticketLink: text("ticket_link"),
     status: enums.eventStatusEnum("status").default("draft"),
     cafeId: uuid("cafe_id").references(() => cafes.id, { onDelete: "set null" }),
-    createdBy: uuid("created_by").references(() => profiles.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 })
@@ -482,7 +463,7 @@ export const contributionLogs = pgTable("contribution_logs", {
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     cafeId: uuid("cafe_id")
         .notNull()
         .references(() => cafes.id, { onDelete: "cascade" }),
@@ -499,7 +480,7 @@ export const ownerVerificationRequests = pgTable("owner_verification_requests", 
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     cafeId: uuid("cafe_id")
         .notNull()
         .references(() => cafes.id, { onDelete: "cascade" }),
@@ -508,7 +489,7 @@ export const ownerVerificationRequests = pgTable("owner_verification_requests", 
     notes: text("notes"),
     status: enums.verificationStatusEnum("status").default("pending"),
     adminNotes: text("admin_notes"),
-    reviewedBy: uuid("reviewed_by").references(() => profiles.id),
+    reviewedBy: uuid("reviewed_by").references(() => user.id),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 })
@@ -519,7 +500,7 @@ export const ownerVerificationRequests = pgTable("owner_verification_requests", 
 
 export const supporterSubscriptions = pgTable("supporter_subscriptions", {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id").references(() => profiles.id, { onDelete: "set null" }),
+    userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
     kofiTransactionId: text("kofi_transaction_id").notNull().unique(),
     email: text("email").notNull(),
     fromName: text("from_name").notNull(),
@@ -542,7 +523,7 @@ export const collections = pgTable(
         id: uuid("id").primaryKey().defaultRandom(),
         userId: uuid("user_id")
             .notNull()
-            .references(() => profiles.id, { onDelete: "cascade" }),
+            .references(() => user.id, { onDelete: "cascade" }),
         title: text("title").notNull(),
         slug: text("slug").notNull().unique(),
         description: text("description"),
@@ -553,6 +534,7 @@ export const collections = pgTable(
         viewsCount: integer("views_count").default(0),
         likesCount: integer("likes_count").default(0),
         savesCount: integer("saves_count").default(0),
+        revision: bigint("revision", { mode: "number" }).notNull().default(1),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
     },
@@ -568,7 +550,7 @@ export const collectionLikes = pgTable("collection_likes", {
         .references(() => collections.id, { onDelete: "cascade" }),
     userId: uuid("user_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 })
 
@@ -581,7 +563,7 @@ export const collectionSaves = pgTable(
             .references(() => collections.id, { onDelete: "cascade" }),
         userId: uuid("user_id")
             .notNull()
-            .references(() => profiles.id, { onDelete: "cascade" }),
+            .references(() => user.id, { onDelete: "cascade" }),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     },
     (t) => ({
@@ -600,12 +582,14 @@ export const cafeReports = pgTable("cafe_reports", {
         .references(() => cafes.id, { onDelete: "cascade" }),
     userId: uuid("user_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     reason: text("reason").notNull(), // "permanently_closed", "does_not_exist", "other"
     details: text("details"),
     status: text("status").default("pending"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-})
+}, (t) => ({
+    cafeUserUniqueIdx: uniqueIndex("cafe_reports_cafe_user_unique_idx").on(t.cafeId, t.userId),
+}))
 
 // ============================================================================
 // CAFE CRAWL TABLES
@@ -617,7 +601,7 @@ export const cafeCrawls = pgTable(
         id: uuid("id").primaryKey().defaultRandom(),
         userId: uuid("user_id")
             .notNull()
-            .references(() => profiles.id, { onDelete: "cascade" }),
+            .references(() => user.id, { onDelete: "cascade" }),
         title: text("title").notNull(),
         slug: text("slug").notNull().unique(),
         description: text("description"),
@@ -658,7 +642,7 @@ export const cafeCrawlSaves = pgTable(
             .references(() => cafeCrawls.id, { onDelete: "cascade" }),
         userId: uuid("user_id")
             .notNull()
-            .references(() => profiles.id, { onDelete: "cascade" }),
+            .references(() => user.id, { onDelete: "cascade" }),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     },
     (t) => ({
@@ -675,7 +659,7 @@ export const cafeCrawlLikes = pgTable(
             .references(() => cafeCrawls.id, { onDelete: "cascade" }),
         userId: uuid("user_id")
             .notNull()
-            .references(() => profiles.id, { onDelete: "cascade" }),
+            .references(() => user.id, { onDelete: "cascade" }),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     },
     (t) => ({
@@ -690,12 +674,12 @@ export const cafeCrawlReports = pgTable("cafe_crawl_reports", {
         .references(() => cafeCrawls.id, { onDelete: "cascade" }),
     reporterId: uuid("reporter_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     reason: text("reason").notNull(),
     details: text("details"),
     status: text("status").default("pending"),
     adminNotes: text("admin_notes"),
-    reviewedBy: uuid("reviewed_by").references(() => profiles.id),
+    reviewedBy: uuid("reviewed_by").references(() => user.id),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 })
@@ -709,10 +693,10 @@ export const userFollows = pgTable("user_follows", {
     id: uuid("id").primaryKey().defaultRandom(),
     followerId: uuid("follower_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     followingId: uuid("following_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 }, (t) => ({
     // Prevent duplicate follows
@@ -724,10 +708,10 @@ export const followRequests = pgTable("follow_requests", {
     id: uuid("id").primaryKey().defaultRandom(),
     requesterId: uuid("requester_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     targetId: uuid("target_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     status: text("status").notNull().default("pending"), // pending, accepted, declined
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
@@ -760,7 +744,7 @@ export const monthlyLeaderboardSnapshots = pgTable(
         type: text("type").notNull(), // "user" or "cafe"
         yearMonth: text("year_month").notNull(), // YYYY-MM format
         region: text("region"), // null for global
-        userId: uuid("user_id").references(() => profiles.id, { onDelete: "cascade" }),
+        userId: uuid("user_id").references(() => user.id, { onDelete: "cascade" }),
         cafeId: uuid("cafe_id").references(() => cafes.id, { onDelete: "cascade" }),
         rank: integer("rank").notNull(),
         score: integer("score").notNull(),
@@ -799,7 +783,7 @@ export const systemLogs = pgTable("system_logs", {
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
         .notNull()
-        .references(() => profiles.id, { onDelete: "set null" }),
+        .references(() => user.id, { onDelete: "set null" }),
     action: text("action").notNull(), // "create", "update", "delete", "approve", "reject", "role_change"
     entityType: text("entity_type").notNull(), // "cafe", "blog", "event", "user", "featured", "review", "verification", "mall_cafe_verification", "badge"
     entityId: uuid("entity_id").notNull(),
@@ -825,7 +809,7 @@ export const mallCafeVerifications = pgTable("mall_cafe_verifications", {
         .references(() => cafes.id, { onDelete: "cascade" }),
     submittedBy: uuid("submitted_by")
         .notNull()
-        .references(() => profiles.id, { onDelete: "cascade" }),
+        .references(() => user.id, { onDelete: "cascade" }),
     verificationType: text("verification_type").notNull(), // "owner", "contributor"
     proofDocumentUrl: text("proof_document_url"),
     /** Every proof the submitter attached; proofDocumentUrl stays the primary. */
@@ -835,7 +819,7 @@ export const mallCafeVerifications = pgTable("mall_cafe_verifications", {
     linkedBranchId: uuid("linked_branch_id").references(() => cafes.id, { onDelete: "set null" }),
     notes: text("notes"),
     status: enums.mallVerificationStatusEnum("status").default("pending"),
-    reviewedBy: uuid("reviewed_by").references(() => profiles.id),
+    reviewedBy: uuid("reviewed_by").references(() => user.id),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     adminNotes: text("admin_notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),

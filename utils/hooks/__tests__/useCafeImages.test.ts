@@ -135,4 +135,20 @@ describe("useCafeImages", () => {
         await waitForSettled(() => expect(saved).toHaveLength(1))
         expect(saved[0]).toEqual({ gallery: [second, thumb] })
     })
+    it("works without a separate removeFile when the save action owns deletion", async () => {
+        const saved: unknown[] = []
+        const { result } = renderHook(() => useCafeImages({
+            cafeId: "c1",
+            initial: { thumbnail: thumb, gallery: [second] },
+            save: async (patch) => { saved.push(patch); return { success: true } },
+            debounceMs: 5,
+        }))
+
+        await act(async () => { await result.current.removeGalleryAt(0) })
+        await waitForSettled(() => expect(result.current.saveState.saving).toBe(false))
+        expect(saved).toEqual([{ gallery: [] }])
+        expect(result.current.saveState.error).toBeNull()
+        expect(result.current.gallery).toEqual([])
+    })
+
 })

@@ -56,11 +56,14 @@ mock.module("@/utils/email", () => ({
     },
 }))
 
+// Storage deletions resolve keys from row identifiers only.
 mock.module("@/utils/storage/actions", () => ({
-    deleteCafeImagesAction: () => Promise.resolve({ success: true }),
-    deleteSingleCafeImageAction: () => Promise.resolve({ success: true }),
-    deleteReviewImagesAction: () => Promise.resolve({ success: true }),
-    deleteBadgeImageAction: () => Promise.resolve({ success: true }),
+    deleteCafeImagesAction: (cafeId: string) => Promise.resolve({ success: Boolean(cafeId) }),
+    deleteSingleCafeImageAction: (cafeId: string, imageIdentifier: string) =>
+        Promise.resolve({ success: Boolean(cafeId) && Boolean(imageIdentifier) }),
+    deleteReviewImagesAction: (reviewId: string) => Promise.resolve({ success: Boolean(reviewId) }),
+    deleteBadgeImageAction: (badgeId: string) => Promise.resolve({ success: Boolean(badgeId) }),
+    deleteCafeBadgeStampAction: (cafeId: string) => Promise.resolve({ success: Boolean(cafeId) }),
     cleanupOrphanedImages: () => Promise.resolve({ success: true }),
     processAvatarDeletionQueue: () => Promise.resolve({ success: true }),
 }))
