@@ -88,94 +88,193 @@ export async function verifyAccountPassword(
     return false
 }
 
-async function tableExists(client: Client, name: string): Promise<boolean> {
-    const result = await client.query<{ present: boolean }>(
-        "SELECT to_regclass($1) IS NOT NULL AS present",
-        [name],
+async function loadExistingTables(client: Client): Promise<Set<string>> {
+    const result = await client.query<{ table_name: string }>(
+        `SELECT DISTINCT table_name
+           FROM information_schema.tables
+          WHERE table_schema = ANY (current_schemas(false))`,
     )
-    return Boolean(result.rows[0]?.present)
+    return new Set(result.rows.map((row) => row.table_name))
 }
 
-interface PushCleanupResult {
-    devices: number
-    widgetTokens: number
-    deviceTopics: number
-    preferences: number
-}
-
-/**
- * Push-token tables are owned by the devices capability (ticket 63). They may
- * not exist yet in an environment whose migrations stop earlier, so every
- * delete is guarded by to_regclass and names are resolved through search_path
- * (which also lets tests point at an isolated schema).
- */
-async function deleteDeviceData(
-    client: Client,
-    userId: string,
-): Promise<PushCleanupResult> {
-    const result: PushCleanupResult = {
-        devices: 0,
-        widgetTokens: 0,
-        deviceTopics: 0,
-        preferences: 0,
-    }
-
-    const hasDevices = await tableExists(client, "devices")
-    if (hasDevices) {
-        if (await tableExists(client, "widget_push_tokens")) {
-            const deleted = await client.query(
-                `DELETE FROM widget_push_tokens
-                  WHERE device_id IN (SELECT id FROM devices WHERE user_id = $1)`,
-                [userId],
-            )
-            result.widgetTokens += deleted.rowCount ?? 0
-        }
-        if (await tableExists(client, "device_topics")) {
-            const deleted = await client.query(
-                `DELETE FROM device_topics
-                  WHERE device_id IN (SELECT id FROM devices WHERE user_id = $1)`,
-                [userId],
-            )
-            result.deviceTopics += deleted.rowCount ?? 0
-        }
-        const devices = await client.query(
-            "DELETE FROM devices WHERE user_id = $1",
-            [userId],
-        )
-        result.devices += devices.rowCount ?? 0
-    }
-    if (await tableExists(client, "notification_preferences")) {
-        const deleted = await client.query(
-            "DELETE FROM notification_preferences WHERE user_id = $1",
-            [userId],
-        )
-        result.preferences += deleted.rowCount ?? 0
-    }
-    return result
-}
-
-const PRIVATE_DATA_DELETES: readonly string[] = [
-    "DELETE FROM session WHERE user_id = $1",
-    "DELETE FROM account WHERE user_id = $1",
-    "DELETE FROM passkey WHERE user_id = $1",
-    "DELETE FROM apikey WHERE reference_id = $1",
-    "DELETE FROM notifications WHERE user_id = $1",
-    "DELETE FROM collection_likes WHERE user_id = $1",
-    "DELETE FROM collection_saves WHERE user_id = $1",
-    "DELETE FROM collections WHERE user_id = $1",
-    "DELETE FROM cafe_crawl_likes WHERE user_id = $1",
-    "DELETE FROM cafe_crawl_saves WHERE user_id = $1",
-    "DELETE FROM cafe_crawls WHERE user_id = $1",
-    "DELETE FROM user_follows WHERE follower_id = $1 OR following_id = $1",
-    "DELETE FROM follow_requests WHERE requester_id = $1 OR target_id = $1",
-    "DELETE FROM review_interactions WHERE user_id = $1",
-    "DELETE FROM owner_review_responses WHERE owner_id = $1",
-    "DELETE FROM chat_conversations WHERE user_id = $1",
-    "DELETE FROM chat_feedback WHERE user_id = $1",
-    "DELETE FROM media_uploads WHERE user_id = $1",
-    "DELETE FROM user_badges WHERE user_id = $1",
-    "DELETE FROM contribution_logs WHERE user_id = $1",
+const OPTIONAL_USER_DELETES: readonly (readonly [string, string])[] = [
+    ["blog_posts", "author_id"],
+    ["events", "created_by"],
+    ["cafe_claims", "user_id"],
+    ["cafe_edit_suggestions", "user_id"],
+    ["menu_item_suggestions", "user_id"],
+    ["owner_verification_requests", "user_id"],
+    ["mall_cafe_verifications", "submitted_by"],
+    ["cafe_reports", "user_id"],
+    ["blog_reports", "reporter_id"],
+    ["cafe_crawl_reports", "reporter_id"],
+    ["cafe_submission_idempotency_keys", "user_id"],
+    ["review_idempotency_keys", "user_id"],
+    ["visit_idempotency_keys", "user_id"],
+    ["visit_tokens", "user_id"],
+    ["presence_sessions", "user_id"],
+    ["discount_claim_idempotency_keys", "user_id"],
+    ["media_upload_idempotency_keys", "user_id"],
+    ["sync_reports", "user_id"],
+    ["monthly_leaderboard_snapshots", "user_id"],
+    ["oauth_provider_access_token", "user_id"],
+    ["oauth_provider_refresh_token", "user_id"],
+    ["oauth_provider_consent", "user_id"],
+    ["oauth_provider_client", "user_id"],
+    ["oauth_access_token", "user_id"],
+    ["oauth_application", "user_id"],
+    ["oauth_consent", "user_id"],
+    ["entitlement_account_tokens", "user_id"],
 ]
+
+const OPTIONAL_REVIEWER_CLEARS: readonly (readonly [string, string])[] = [
+    ["blog_posts", "rejected_by"],
+    ["blog_reports", "reviewed_by"],
+    ["cafe_claims", "reviewed_by"],
+    ["cafe_crawl_reports", "reviewed_by"],
+    ["cafe_edit_suggestions", "reviewed_by"],
+    ["mall_cafe_verifications", "reviewed_by"],
+    ["menu_item_suggestions", "reviewed_by"],
+    ["owner_verification_requests", "reviewed_by"],
+]
+
+const OPTIONAL_USER_DETACHES: readonly (readonly [string, string])[] = [
+    ["discount_vouchers", "user_id"],
+    ["voucher_redemption_logs", "user_id"],
+    ["voucher_redemption_logs", "redeemed_by"],
+    ["supporter_subscriptions", "user_id"],
+    ["entitlements", "user_id"],
+    ["system_logs", "user_id"],
+]
+
+const USER_OWNED_DELETES: readonly (readonly [string, string])[] = [
+    ["account", "user_id = UID_UUID"],
+    ["passkey", "user_id = UID_UUID"],
+    ["notifications", "user_id = UID_UUID"],
+    ["collection_likes", "user_id = UID_UUID"],
+    ["collection_saves", "user_id = UID_UUID"],
+    ["collections", "user_id = UID_UUID"],
+    ["cafe_crawl_likes", "user_id = UID_UUID"],
+    ["cafe_crawl_saves", "user_id = UID_UUID"],
+    ["cafe_crawls", "user_id = UID_UUID"],
+    ["user_follows", "follower_id = UID_UUID OR following_id = UID_UUID"],
+    ["follow_requests", "requester_id = UID_UUID OR target_id = UID_UUID"],
+    ["review_interactions", "user_id = UID_UUID"],
+    ["owner_review_responses", "owner_id = UID_UUID"],
+    ["chat_conversations", "user_id = UID_UUID"],
+    ["chat_feedback", "user_id = UID_UUID"],
+    ["media_uploads", "user_id = UID_UUID"],
+    ["user_badges", "user_id = UID_UUID"],
+    ["contribution_logs", "user_id = UID_UUID"],
+    ["widget_snapshots", "user_id = UID_UUID"],
+    ["ai_ocr_jobs", "user_id = UID_UUID"],
+    ["avatar_deletion_queue", "user_id = UID_UUID"],
+]
+
+async function purgeUserData(client: Client, userId: string): Promise<number> {
+    const tables = await loadExistingTables(client)
+    const sessionResult = await client.query("DELETE FROM session WHERE user_id = $1", [
+        userId,
+    ])
+    const sessionsRevoked = sessionResult.rowCount ?? 0
+
+    await client.query(
+        "SELECT set_config('app.account_delete_user_id', $1, true)",
+        [userId],
+    )
+    const userRef = "current_setting('app.account_delete_user_id')"
+    const userUuid = `(${userRef}::uuid)`
+    const statements: string[] = []
+
+    if (tables.has("devices")) {
+        if (tables.has("widget_push_tokens")) {
+            statements.push(
+                `DELETE FROM widget_push_tokens
+                  WHERE device_id IN (SELECT id FROM devices WHERE user_id = ${userUuid})`,
+            )
+        }
+        if (tables.has("device_topics")) {
+            statements.push(
+                `DELETE FROM device_topics
+                  WHERE device_id IN (SELECT id FROM devices WHERE user_id = ${userUuid})`,
+            )
+        }
+        statements.push(`DELETE FROM devices WHERE user_id = ${userUuid}`)
+    }
+    if (tables.has("notification_preferences")) {
+        statements.push(`DELETE FROM notification_preferences WHERE user_id = ${userUuid}`)
+    }
+
+    for (const [table, clause] of USER_OWNED_DELETES) {
+        if (!tables.has(table)) continue
+        statements.push(
+            `DELETE FROM ${table} WHERE ${clause.split("UID_UUID").join(userUuid)}`,
+        )
+    }
+    if (tables.has("apikey")) {
+        statements.push(`DELETE FROM apikey WHERE reference_id = ${userRef}`)
+    }
+    if (tables.has("chat_usage_counters")) {
+        statements.push(
+            `DELETE FROM chat_usage_counters
+              WHERE subject_type = 'user' AND subject_id = ${userRef}`,
+        )
+    }
+
+    if (tables.has("cafes")) {
+        statements.push(
+            `UPDATE cafes SET contributor_id = NULL WHERE contributor_id = ${userUuid}`,
+        )
+        statements.push(
+            `UPDATE cafes
+                SET owner_ids = CASE
+                        WHEN cardinality(array_remove(owner_ids, ${userUuid})) = 0 THEN NULL
+                        ELSE array_remove(owner_ids, ${userUuid})
+                    END,
+                    is_claimed = CASE
+                        WHEN cardinality(array_remove(owner_ids, ${userUuid})) = 0 THEN false
+                        ELSE is_claimed
+                    END
+              WHERE ${userUuid} = ANY(COALESCE(owner_ids, ARRAY[]::uuid[]))`,
+        )
+    }
+    if (tables.has("cafe_visits")) {
+        statements.push(
+            `UPDATE cafe_visits
+                SET companions = array_remove(companions, ${userUuid})
+              WHERE ${userUuid} = ANY(COALESCE(companions, ARRAY[]::uuid[]))`,
+        )
+    }
+    if (tables.has("cafe_menu_items")) {
+        statements.push(
+            `UPDATE cafe_menu_items
+                SET last_updated_by = NULL
+              WHERE last_updated_by = ${userUuid}`,
+        )
+    }
+
+    for (const [table, column] of OPTIONAL_REVIEWER_CLEARS) {
+        if (!tables.has(table)) continue
+        statements.push(
+            `UPDATE ${table} SET ${column} = NULL WHERE ${column} = ${userUuid}`,
+        )
+    }
+    for (const [table, column] of OPTIONAL_USER_DETACHES) {
+        if (!tables.has(table)) continue
+        statements.push(
+            `UPDATE ${table} SET ${column} = NULL WHERE ${column} = ${userUuid}`,
+        )
+    }
+    for (const [table, column] of OPTIONAL_USER_DELETES) {
+        if (!tables.has(table)) continue
+        statements.push(`DELETE FROM ${table} WHERE ${column} = ${userUuid}`)
+    }
+
+    if (statements.length > 0) {
+        await client.query(statements.join(";\n"))
+    }
+    return sessionsRevoked
+}
 
 export async function deleteUserAccount(
     databaseUrl: string | undefined,
@@ -198,38 +297,7 @@ export async function deleteUserAccount(
                 return null
             }
 
-            await deleteDeviceData(client, userId)
-            if (await tableExists(client, "widget_snapshots")) {
-                await client.query(
-                    "DELETE FROM widget_snapshots WHERE user_id = $1",
-                    [userId],
-                )
-            }
-
-            let sessionsRevoked = 0
-            for (const statement of PRIVATE_DATA_DELETES) {
-                const result = await client.query(statement, [userId])
-                if (statement.startsWith("DELETE FROM session")) {
-                    sessionsRevoked = result.rowCount ?? 0
-                }
-            }
-
-            if (await tableExists(client, "ai_ocr_jobs")) {
-                await client.query("DELETE FROM ai_ocr_jobs WHERE user_id = $1", [userId])
-            }
-            if (await tableExists(client, "chat_usage_counters")) {
-                await client.query(
-                    "DELETE FROM chat_usage_counters WHERE subject_type = 'user' AND subject_id = $1",
-                    [userId],
-                )
-            }
-            if (await tableExists(client, "avatar_deletion_queue")) {
-                // The row is kept only long enough for storage cleanup; it is
-                // not part of the tombstone.
-                await client.query("DELETE FROM avatar_deletion_queue WHERE user_id = $1", [
-                    userId,
-                ])
-            }
+            const sessionsRevoked = await purgeUserData(client, userId)
 
             await client.query(
                 `UPDATE "user"
@@ -254,6 +322,10 @@ export async function deleteUserAccount(
                         moderator_regions = NULL,
                         dietary_allergens = NULL,
                         role = 'user',
+                        banned = false,
+                        ban_reason = NULL,
+                        ban_expires = NULL,
+                        is_anonymous = false,
                         updated_at = ($2::timestamptz AT TIME ZONE 'UTC')
                   WHERE id = $1`,
                 [userId, now, hardDeleteAt, anonymizedEmail(userId)],
@@ -453,14 +525,30 @@ export async function hardDeleteExpiredAccounts(
     databaseUrl: string | undefined,
     now: Date = new Date(),
 ): Promise<number> {
-    const result = await withClient(databaseUrl, (client) =>
-        client.query(
-            `DELETE FROM "user"
-              WHERE deleted_at IS NOT NULL
-                AND hard_delete_at IS NOT NULL
-                AND hard_delete_at <= $1`,
-            [now],
-        ),
-    )
-    return result.rowCount ?? 0
+    return withClient(databaseUrl, async (client) => {
+        await client.query("BEGIN")
+        try {
+            const expired = await client.query<{ id: string }>(
+                `SELECT id FROM "user"
+                  WHERE deleted_at IS NOT NULL
+                    AND hard_delete_at IS NOT NULL
+                    AND hard_delete_at <= $1
+                  FOR UPDATE`,
+                [now],
+            )
+            let removed = 0
+            for (const row of expired.rows) {
+                await purgeUserData(client, row.id)
+                const result = await client.query("DELETE FROM \"user\" WHERE id = $1", [
+                    row.id,
+                ])
+                removed += result.rowCount ?? 0
+            }
+            await client.query("COMMIT")
+            return removed
+        } catch (error) {
+            await client.query("ROLLBACK").catch(() => {})
+            throw error
+        }
+    })
 }

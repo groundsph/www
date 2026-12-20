@@ -87933,6 +87933,9 @@
                         "push_tokens_deleted_immediately",
                         "personal_data_anonymised_immediately",
                         "reviews_and_visits_retained_under_tombstone",
+                        "in_app_available",
+                        "in_app_path",
+                        "app_store_requirement",
                         "export_endpoint",
                         "export_format"
                       ],
@@ -87969,6 +87972,15 @@
                         },
                         "reviews_and_visits_retained_under_tombstone": {
                           "type": "boolean"
+                        },
+                        "in_app_available": {
+                          "type": "boolean"
+                        },
+                        "in_app_path": {
+                          "type": "string"
+                        },
+                        "app_store_requirement": {
+                          "type": "string"
                         },
                         "export_endpoint": {
                           "type": "string"

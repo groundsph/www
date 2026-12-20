@@ -23,7 +23,7 @@ export default function PrivacyPage() {
                 Privacy Policy
             </h1>
             <p className='text-text/50 text-sm mb-8'>
-                Last updated: April 9, 2026
+                Last updated: December 20, 2026
             </p>
 
             <div className='prose prose-neutral max-w-none space-y-8'>
@@ -223,11 +223,18 @@ export default function PrivacyPage() {
                     <ul className='list-disc list-inside text-text/80 mt-3 space-y-1'>
                         <li>Access your personal information</li>
                         <li>Correct inaccurate information</li>
-                        <li>Request deletion of your account and data</li>
+                        <li>
+                            Delete your account and data directly in the app
+                            from Profile → Settings → Privacy → Delete
+                            Account. This in-app deletion option is provided
+                            for privacy and App Store requirements, including
+                            Apple Guideline 5.1.1(v).
+                        </li>
                         <li>Opt out of promotional communications</li>
                     </ul>
                     <p className='text-text/80 leading-relaxed mt-3'>
-                        To exercise these rights, contact us at{" "}
+                        You can also request deletion or exercise these rights
+                        by contacting us at{" "}
                         <a
                             href='mailto:legal@grounds.ph'
                             className='text-primary hover:underline'

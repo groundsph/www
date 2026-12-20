@@ -206,10 +206,12 @@ export default function AccountTermsPage() {
                         <li>We are required to do so by law</li>
                     </ul>
                     <p className='text-text/80 leading-relaxed mt-4'>
-                        You may delete your account at any time through your
-                        profile settings. Upon deletion, your personal data will
-                        be removed, but some content you&apos;ve contributed may
-                        remain on the platform in an anonymized form.
+                        You may delete your account at any time from Profile →
+                        Settings → Privacy → Delete Account. Upon deletion, your
+                        personal data will be removed, but some content
+                        you&apos;ve contributed (such as published reviews and
+                        visits) may remain on the platform in an anonymized
+                        form.
                     </p>
                 </section>
 

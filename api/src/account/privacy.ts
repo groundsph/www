@@ -30,6 +30,9 @@ export interface PrivacyInventory {
         push_tokens_deleted_immediately: boolean
         personal_data_anonymised_immediately: boolean
         reviews_and_visits_retained_under_tombstone: boolean
+        in_app_available: boolean
+        in_app_path: string
+        app_store_requirement: string
         export_endpoint: string
         export_format: string
     }
@@ -59,7 +62,15 @@ export function buildPrivacyInventory(): PrivacyInventory {
             },
             {
                 category: "user_content",
-                fields: ["reviews", "photos", "collections", "crawls", "blog_posts"],
+                fields: [
+                    "reviews",
+                    "photos",
+                    "collections",
+                    "crawls",
+                    "blog_posts",
+                    "events",
+                    "cafe_submissions",
+                ],
                 purpose: "The content the person publishes on GroundsPH.",
                 shared_with: [],
             },
@@ -165,6 +176,10 @@ export function buildPrivacyInventory(): PrivacyInventory {
             push_tokens_deleted_immediately: true,
             personal_data_anonymised_immediately: true,
             reviews_and_visits_retained_under_tombstone: true,
+            in_app_available: true,
+            in_app_path: "Profile → Settings → Privacy → Delete Account",
+            app_store_requirement:
+                "Available in-app for privacy and App Store compliance, including Apple Guideline 5.1.1(v).",
             export_endpoint: "GET /v1/me/export",
             export_format: "application/zip",
         },

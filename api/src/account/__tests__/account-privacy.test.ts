@@ -205,8 +205,10 @@ async function seedFixture(options: { withDevices?: boolean } = {}): Promise<Fix
 async function cleanupFixture(fixture: Fixture): Promise<void> {
     await withClient(databaseUrl!, async (client) => {
         await client.query(`DROP SCHEMA IF EXISTS ${fixture.schemaName} CASCADE`)
-        await client.query("DELETE FROM \"user\" WHERE id = $1", [fixture.userId])
+        await client.query("DELETE FROM blog_posts WHERE author_id = $1", [fixture.userId])
+        await client.query("DELETE FROM events WHERE created_by = $1", [fixture.userId])
         await client.query("DELETE FROM cafes WHERE id = $1", [fixture.cafeId])
+        await client.query("DELETE FROM \"user\" WHERE id = $1", [fixture.userId])
     })
 }
 
@@ -419,6 +421,130 @@ describe("account deletion", () => {
     )
 
     test.skipIf(databaseUrl === null)(
+        "deleting an account removes authored content and detaches submitted cafes",
+        async () => {
+            const fixture = await seedFixture()
+            const app = appFor(fixture)
+            const suffix = fixture.userId.slice(0, 8)
+
+            await withClient(databaseUrl!, async (client) => {
+                await client.query(
+                    `UPDATE cafes
+                        SET contributor_id = $1,
+                            owner_ids = ARRAY[$1::uuid],
+                            is_claimed = true
+                      WHERE id = $2`,
+                    [fixture.userId, fixture.cafeId],
+                )
+                await client.query(
+                    `INSERT INTO cafe_menu_items
+                        (id, cafe_id, name, category, price, last_updated_by)
+                     VALUES (gen_random_uuid(), $1, 'Account Fixture Latte', 'coffee', 120, $2)`,
+                    [fixture.cafeId, fixture.userId],
+                )
+                await client.query(
+                    `INSERT INTO blog_posts
+                        (id, author_id, title, slug, content)
+                     VALUES (gen_random_uuid(), $1, 'Account Fixture Blog', $2, 'Body')`,
+                    [fixture.userId, `account-fixture-blog-${suffix}`],
+                )
+                await client.query(
+                    `INSERT INTO events (id, title, start_date, created_by)
+                     VALUES (gen_random_uuid(), 'Account Fixture Event', now(), $1)`,
+                    [fixture.userId],
+                )
+                await client.query(
+                    `INSERT INTO cafe_claims
+                        (id, cafe_id, user_id, proof_text)
+                     VALUES (gen_random_uuid(), $1, $2, 'Fixture claim')`,
+                    [fixture.cafeId, fixture.userId],
+                )
+                await client.query(
+                    `INSERT INTO cafe_edit_suggestions
+                        (id, cafe_id, user_id, suggested_changes)
+                     VALUES (gen_random_uuid(), $1, $2, '{}'::jsonb)`,
+                    [fixture.cafeId, fixture.userId],
+                )
+                await client.query(
+                    `INSERT INTO menu_item_suggestions
+                        (id, cafe_id, user_id, type, suggested_data)
+                     VALUES (gen_random_uuid(), $1, $2, 'add', '{}'::jsonb)`,
+                    [fixture.cafeId, fixture.userId],
+                )
+                await client.query(
+                    `INSERT INTO owner_verification_requests
+                        (id, cafe_id, user_id, verification_type)
+                     VALUES (gen_random_uuid(), $1, $2, 'owner')`,
+                    [fixture.cafeId, fixture.userId],
+                )
+                await client.query(
+                    `UPDATE cafe_visits SET companions = ARRAY[$1::uuid] WHERE user_id = $1`,
+                    [fixture.userId],
+                )
+            })
+
+            const response = await app.handle(
+                deleteRequest({ confirm: "DELETE", password: fixture.password }),
+            )
+            expect(response.status).toBe(200)
+
+            await withClient(databaseUrl!, async (client) => {
+                const cafe = await client.query<{
+                    contributor_id: string | null
+                    owner_ids: string[] | null
+                    is_claimed: boolean
+                }>(
+                    "SELECT contributor_id, owner_ids, is_claimed FROM cafes WHERE id = $1",
+                    [fixture.cafeId],
+                )
+                expect(cafe.rows[0]?.contributor_id).toBeNull()
+                expect(cafe.rows[0]?.owner_ids).toBeNull()
+                expect(cafe.rows[0]?.is_claimed).toBe(false)
+
+                const blogs = await client.query<{ count: string }>(
+                    "SELECT count(*)::text AS count FROM blog_posts WHERE author_id = $1",
+                    [fixture.userId],
+                )
+                expect(Number(blogs.rows[0]?.count)).toBe(0)
+
+                const events = await client.query<{ count: string }>(
+                    "SELECT count(*)::text AS count FROM events WHERE created_by = $1",
+                    [fixture.userId],
+                )
+                expect(Number(events.rows[0]?.count)).toBe(0)
+
+                for (const [table, column] of [
+                    ["cafe_claims", "user_id"],
+                    ["cafe_edit_suggestions", "user_id"],
+                    ["menu_item_suggestions", "user_id"],
+                    ["owner_verification_requests", "user_id"],
+                ] as const) {
+                    const rows = await client.query<{ count: string }>(
+                        `SELECT count(*)::text AS count FROM ${table} WHERE ${column} = $1`,
+                        [fixture.userId],
+                    )
+                    expect(Number(rows.rows[0]?.count)).toBe(0)
+                }
+
+                const menuItems = await client.query<{ last_updated_by: string | null }>(
+                    "SELECT last_updated_by FROM cafe_menu_items WHERE cafe_id = $1",
+                    [fixture.cafeId],
+                )
+                expect(menuItems.rowCount).toBeGreaterThan(0)
+                expect(menuItems.rows.every((row) => row.last_updated_by === null)).toBe(true)
+
+                const visit = await client.query<{ companions: string[] | null }>(
+                    "SELECT companions FROM cafe_visits WHERE user_id = $1",
+                    [fixture.userId],
+                )
+                expect(visit.rowCount).toBe(1)
+                expect(visit.rows[0]?.companions ?? []).not.toContain(fixture.userId)
+            })
+        },
+        15_000,
+    )
+
+    test.skipIf(databaseUrl === null)(
         "the account's reviews and visits survive under a tombstoned account",
         async () => {
             const fixture = await seedFixture()
@@ -605,6 +731,9 @@ describe("privacy inventory", () => {
                     push_tokens_deleted_immediately: boolean
                     personal_data_anonymised_immediately: boolean
                     reviews_and_visits_retained_under_tombstone: boolean
+                    in_app_available: boolean
+                    in_app_path: string
+                    app_store_requirement: string
                     export_endpoint: string
                 }
             }
@@ -647,6 +776,9 @@ describe("privacy inventory", () => {
             expect(body.deletion.push_tokens_deleted_immediately).toBe(true)
             expect(body.deletion.personal_data_anonymised_immediately).toBe(true)
             expect(body.deletion.reviews_and_visits_retained_under_tombstone).toBe(true)
+            expect(body.deletion.in_app_available).toBe(true)
+            expect(body.deletion.in_app_path).toContain("Settings")
+            expect(body.deletion.app_store_requirement).toContain("5.1.1(v)")
         }
     })
 })

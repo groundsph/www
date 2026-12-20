@@ -39,6 +39,7 @@ import {
 } from "@/app/api/actions/api-keys"
 import { getUserRole } from "@/app/api/actions/admin"
 import PrivacySettings from "./PrivacySettings"
+import DeleteAccount from "./DeleteAccount"
 
 interface Session {
     id: string
@@ -1321,6 +1322,7 @@ export default function Settings() {
                                         Control who can see your profile and activity
                                     </p>
                                     <PrivacySettings initialIsPrivate={false} />
+                                    <DeleteAccount />
                                 </motion.div>
                             )}
 
