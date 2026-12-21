@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "bun --watch src/index.ts",
     "start": "bun src/index.ts",
+    "daily": "bun src/daily/cli.ts",
     "migrate": "bun src/migrate.ts",
     "test": "bun test --isolate",
     "typecheck": "tsc --noEmit",

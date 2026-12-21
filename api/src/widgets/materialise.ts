@@ -110,10 +110,12 @@ async function saveSnapshotsBatch(
 }
 
 /**
- * The scheduled snapshot materialiser. Runs as the `widget-snapshots` Dokploy
- * schedule job (`0 4 * * *`, `bun run --cwd api widgets:materialise`) and
- * writes one fresh row per active person for home, journey and activity. The
- * shared daily/leaderboard slice is computed once per run.
+ * The scheduled snapshot materialiser. Runs as the `widget-snapshots` step of
+ * the unified `daily` Dokploy schedule job (`0 4 * * *`, `bun run --cwd api
+ * daily`, see `api/src/daily/run.ts`) and writes one fresh row per active
+ * person for home, journey and activity. The shared daily/leaderboard slice is
+ * computed once per run. `bun run --cwd api widgets:materialise` runs this job
+ * alone for a manual refresh.
  */
 export async function materialiseWidgetSnapshots(
     options: MaterialiseOptions = {},

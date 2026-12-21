@@ -41,7 +41,8 @@ bun run typecheck             # tsc --noEmit
 bun run openapi:generate      # rewrite api/openapi.json
 bun run openapi:check         # fail if api/openapi.json is stale
 bun run openapi:diff <before.json> <after.json>
-bun run widgets:materialise     # rebuild per-person widget snapshots (scheduled job)
+bun run widgets:materialise     # rebuild per-person widget snapshots (manual; part of the daily job)
+bun run daily                 # every daily job in one run (the `daily` Dokploy schedule job)
 ```
 
 - Source the root environment before running or testing the API:
@@ -166,7 +167,10 @@ branch, with separate watch paths so a push to one does not rebuild the other:
   check on `/healthz`, and `start-first` / rollback updates.
 - Scheduled Dokploy jobs, never run in the container start command:
   - `drizzle-migrations`, cron `0 3 * * *`, command `bun run --cwd api migrate`.
-  - `widget-snapshots`, cron `0 4 * * *`, command `bun run --cwd api widgets:materialise`.
+  - `daily`, cron `0 4 * * *`, command `bun run --cwd api daily` — the unified daily
+    job (subscriptions, vouchers, hidden gems, leaderboard snapshots, log cleanup,
+    widget snapshots) under advisory lock `2026122101`; see
+    `docs/deployments/2026-12-18-api-deployment.md` §Daily jobs.
 - Full deployment notes: `docs/deployments/2026-12-18-api-deployment.md`.
 
 - **Dokploy builds automatically on `prod` changes to GitHub.** Pushing to Gitea alone does *not*

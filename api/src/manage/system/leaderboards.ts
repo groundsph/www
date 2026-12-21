@@ -227,7 +227,7 @@ interface UserLeaderboardEntry {
     score: number
 }
 
-async function computeUserLeaderboardLive(
+export async function computeUserLeaderboardLive(
     yearMonth: string,
     region: string | null,
     limit: number,
@@ -369,7 +369,7 @@ interface CafeLeaderboardEntry {
     avgRating: number | null
 }
 
-async function computeCafeLeaderboardLive(
+export async function computeCafeLeaderboardLive(
     yearMonth: string,
     region: string | null,
     limit: number,

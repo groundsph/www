@@ -14,7 +14,10 @@
       "branch": "prod",
       "buildType": "railpack",
       "buildPath": "/",
-      "watchPaths": ["**", "!api/**"],
+      "watchPaths": [
+        "**",
+        "!api/**"
+      ],
       "port": 3000,
       "domain": "grounds.ph"
     },
@@ -54,9 +57,9 @@
           "command": "bun run --cwd api migrate"
         },
         {
-          "name": "widget-snapshots",
+          "name": "daily",
           "cron": "0 4 * * *",
-          "command": "bun run --cwd api widgets:materialise"
+          "command": "bun run --cwd api daily"
         }
       ]
     }

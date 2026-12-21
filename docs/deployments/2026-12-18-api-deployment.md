@@ -70,6 +70,34 @@ service. Before the API application is created on Dokploy,
   while history stops earlier are reconciled, after which a genuinely new
   journaled migration applies once and re-runs are idempotent.
 
+## Daily jobs
+
+One scheduled job runs all daily work: the `daily` Dokploy schedule job
+(`0 4 * * *`, `bun run --cwd api daily`) on the API application. It replaces
+the standalone `widget-snapshots` job and removes the need to call the System's
+`/api/cron/daily` endpoint, which had no lock and ran inside a web request.
+
+`api/src/daily/run.ts` runs the jobs sequentially, each isolated in its own
+try/catch, and holds PostgreSQL session advisory lock `2026122101` for the whole
+run (`pg_try_advisory_lock`, distinct from the migration runner's key): an
+overlapping invocation logs that it skipped and exits 0. Any failed job makes
+the CLI exit 1 so the Dokploy run is marked failed.
+
+Order and source modules (each takes the run's instant; nothing reads the
+ambient clock, and month boundaries come from `api/src/manila.ts`):
+
+| Job | Module | What it does |
+| :--- | :--- | :--- |
+| `expire-subscriptions` | `daily/subscriptions.ts` | clears `is_supporter` and the `GroundsPH Supporter` badge when `supporter_expires_at` has passed (NULL = lifetime) |
+| `expire-vouchers` | `daily/vouchers.ts` | marks `active` campaigns past `end_date` and `available`/`claimed` vouchers past `expires_at` as `expired` |
+| `evaluate-hidden-gems` | `daily/hidden-gems.ts` | evaluates hidden-gem cafes against the previous Manila month; graduates at `HIDDEN_GEM_VISITOR_THRESHOLD` (default 50); marks the evaluated period |
+| `snapshot-leaderboards` | `daily/leaderboards.ts` | writes `monthly_leaderboard_snapshots` for the previous Manila month, global plus every region, reusing `computeUserLeaderboardLive` / `computeCafeLeaderboardLive` |
+| `cleanup-system-logs` | `daily/logs.ts` | deletes `system_logs` older than `site_settings.log_retention_days` (default 180) |
+| `widget-snapshots` | `daily/widgets.ts` | refreshes per-person widget snapshots via `materialiseWidgetSnapshots` |
+
+`bun run --cwd api widgets:materialise` stays available for a manual widget
+refresh; it is no longer a separate schedule entry.
+
 ## Failed build behaviour
 
 `deploy/dokploy.json` enables `start-first` updates with `failureAction: rollback`

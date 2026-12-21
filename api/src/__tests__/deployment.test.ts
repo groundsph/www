@@ -120,6 +120,25 @@ describe("Dokploy deployment manifest", () => {
         expect(migrationJob!.command).toContain("migrate")
     })
 
+    test("the unified daily job is the single schedule entry for daily work", () => {
+        const manifest = readManifest()
+        const api = manifest.applications["groundsph-api"]
+        const pkg = JSON.parse(
+            fs.readFileSync(path.join(repoRoot, "api", "package.json"), "utf8")
+        ) as { scripts: Record<string, string> }
+        const dailyJobs = (api.scheduleJobs ?? []).filter((job) =>
+            job.name === "daily" || job.name === "widget-snapshots"
+        )
+        expect(dailyJobs.length).toBe(1)
+        expect(dailyJobs[0]!.name).toBe("daily")
+        expect(dailyJobs[0]!.cron).toBe("0 4 * * *")
+        expect(dailyJobs[0]!.command).toBe("bun run --cwd api daily")
+        expect(pkg.scripts.daily).toBeDefined()
+        // The individual job scripts stay callable by hand.
+        expect(pkg.scripts["widgets:materialise"]).toContain("materialise")
+        expect(api.scheduleJobs?.some((job) => job.command.includes("migrate"))).toBe(true)
+    })
+
     test("the tunnel route for the public hostname targets the API application", () => {
         const manifest = readManifest()
         const api = manifest.applications["groundsph-api"]
