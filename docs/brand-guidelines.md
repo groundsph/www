@@ -46,10 +46,10 @@ Quick links: [Brand](#1-brand-at-a-glance) · [Logo](#2-logo-system) · [Colour]
 
 Bare "Grounds" is retired from copy — navigation, metadata titles, headings, prose, badge
 copy, AI prompts and Discord footers all say **GroundsPH**, guarded by
-`utils/__tests__/brand-usage.test.ts`. Three places keep the bare word on purpose: the
-two-tone UI lockup (`Grounds<span>PH</span>`, §2.2), the "Grounds Supporter" badge whose
-stored database name is looked up by name (gap 8 in §12), and real-world names / outbound
-User-Agent strings that are not brand copy.
+`utils/__tests__/brand-usage.test.ts`. Two places keep the bare word on purpose: the
+two-tone UI lockup (`Grounds<span>PH</span>`, §2.2), and real-world names / outbound
+User-Agent strings that are not brand copy. The supporter badge is named **GroundsPH
+Supporter** (gap 8 in §12).
 
 ### 1.2 Brand personality
 
@@ -214,7 +214,8 @@ Functional colour is allowed **only** for status, never for decoration or emphas
 | `#D4AF37` (gold) | `components/temp/cafeDetails-new.tsx` (23 occurrences) | **Legacy prototype.** Not a brand colour. Do not copy from this file |
 | `#8B4513` (saddle brown) | `app/manifest.ts` `theme_color`, badge default `icon_color` | Brand-adjacent, but **not** a token. See [§12](#12-known-gaps--decisions-needed) |
 | `#D2691E`, `#F4A460`, `#FFD700` | `components/ui/MilestoneCelebration.tsx` confetti | Celebration confetti only |
-| `#1A1A1A`, `#FF5E5B` | Assorted one-offs | Not brand — remove on touch |
+| `#1A1A1A` | Assorted one-offs | Not brand — remove on touch |
+| `#FF5E5B` (retired Ko-fi coral) | Formerly on the donate and claim screens | Not brand — **removed** from `/donate` and `/profile/claim-supporter` in the Buy Me a Coffee migration (2026-12-21) |
 
 ### 3.5 Colour rules
 
@@ -454,6 +455,11 @@ Every interactive element gets `[&_button]:cursor-pointer` from the root layout 
 | Accent band | `bg-secondary` with cream text | "Found a spot we missed?" CTA |
 | Segmented control | `bg-text/5` track, `bg-background` active thumb | Passport tabs |
 
+> **Committed design-note exception:** a committed design note may prescribe an exact card border
+> tint for a named surface — for example, the `/donate` Buy Me a Coffee card uses `border-primary/30`
+> per `docs/design/2026-12-21-buymeacoffee-migration.md` §A. The exception applies only to the named
+> surface; every other card/panel keeps `bg-tertiary` + `border-border`.
+
 ### 6.5 Motion
 
 | Duration | Use |
@@ -628,7 +634,7 @@ TAGLINE      Discover the finest cafes across the archipelago
 | 5 | Two wordmark lockups with different casing (`Grounds` / `GROUNDS`) | Both are fine *in their places* — but there is no documented rule | Rule adopted here: UI lockup = sentence case, hero lockup = uppercase. Keep it that way |
 | 6 | Badge default `icon_color` is `#8B4513` | New badges ship off-palette | Default to `#74512D` |
 | 7 | `public/og-image.jpg` is a static export carrying the old `GROUNDS.` lockup | Every social card still shows the dotted lockup | Re-export the 1200×630 card without the period (composition in §7.3) |
-| 8 | The "Grounds Supporter" badge's stored `name` still carries the retired short name | Copy should read `GroundsPH Supporter`, but the name is matched in code (`app/api/webhooks/kofi/route.ts`, `app/api/cron/daily/check-subscriptions/logic.ts`) and exists as a row in prod | Rename with an additive migration: add the new row, re-point awards, archive the old one (never in-place `UPDATE`) |
+| 8 | ~~The "Grounds Supporter" badge's stored `name` still carries the retired short name~~ | **Resolved** — the badge is named **GroundsPH Supporter**; additive migration `0048_supporter_ledger_and_badge_rename.sql` added the new definition and re-pointed existing holders, keeping their awards, and badge lookups use the new name | Guarded by `utils/badges/__tests__/badge-logic-cutover.test.ts`; `utils/__tests__/brand-usage.test.ts` no longer whitelists the old name |
 
 ---
 

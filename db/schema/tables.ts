@@ -501,7 +501,9 @@ export const ownerVerificationRequests = pgTable("owner_verification_requests", 
 export const supporterSubscriptions = pgTable("supporter_subscriptions", {
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
-    kofiTransactionId: text("kofi_transaction_id").notNull().unique(),
+    provider: text("provider").notNull().default("kofi"),
+    kofiTransactionId: text("kofi_transaction_id").unique(),
+    externalTransactionId: text("external_transaction_id").unique(),
     email: text("email").notNull(),
     fromName: text("from_name").notNull(),
     amount: real("amount").notNull(),
@@ -510,7 +512,25 @@ export const supporterSubscriptions = pgTable("supporter_subscriptions", {
     isSubscription: boolean("is_subscription").default(false),
     isFirstSubscription: boolean("is_first_subscription").default(false),
     tierName: text("tier_name"),
+    periodEndAt: timestamp("period_end_at", { withTimezone: true }),
+    supporterExpiresAt: timestamp("supporter_expires_at", { withTimezone: true }),
+    isLifetime: boolean("is_lifetime").notNull().default(false),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+})
+
+/**
+ * Buy Me a Coffee event deliveries already applied, keyed by the provider's
+ * event id so a replayed delivery is acknowledged without mutating state.
+ */
+export const webhookEvents = pgTable("webhook_events", {
+    eventId: text("event_id").primaryKey(),
+    type: text("type").notNull(),
+    liveMode: boolean("live_mode").notNull(),
+    attempt: integer("attempt").notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
 })
 
 // ============================================================================

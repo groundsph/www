@@ -11,6 +11,32 @@ clients must tolerate. Removing or retyping a field requires a new major version
 Compatibility aliases (for example a `data` key alongside a named array key, and snake_case +
 camelCase pagination fields such as `page_size`/`pageSize`) are retained for pre-1.0 compatibility.
 
+## 2026-12-21 — Buy Me a Coffee supporter migration
+
+- New inbound webhook route `POST /v1/inbound/webhooks/buymeacoffee` for Buy Me a Coffee signed
+  events. The route verifies `x-signature-sha256` as a hex HMAC-SHA256 of the raw request body
+  against `BMC_WEBHOOK_SIGNING_SECRET` in constant time, rejects a missing or invalid signature
+  with `401`, records each `event_id` idempotently, and responds `200` for processed, duplicate,
+  ignored and `live_mode: false` test events. One-time donations, memberships, recurring
+  donations, refunds and cancellations update the provider-neutral supporter ledger and recompute
+  Supporter status and the GroundsPH Supporter badge; `membership.paused`, extras, commissions
+  and wishlist events are acknowledged without mutation. No Buy Me a Coffee REST API is used.
+- `POST /v1/me/supporter/claim` now accepts `email` and its `bmc_email` alias. The supplied email
+  must match the signed-in account's email (case-insensitive, trimmed); an omitted email defaults
+  to the account email. Response fields are unchanged. `kofi_email` is rejected as a validation
+  error.
+- **Removed (owner-approved removal, not a deprecation):** the `POST /v1/inbound/webhooks/kofi`
+  inbound route and the `kofi_email` claim body field are removed immediately. This is an
+  explicit owner-approved exception to the twelve-month-plus-one-app-release deprecation window
+  in [api-deprecations.md](api-deprecations.md); Buy Me a Coffee is the only support platform and
+  nothing in production calls the Ko-fi route after the switch. Historical Ko-fi supporter
+  payments and statuses are preserved.
+- `entitlement_source` gains the `buymeacoffee` value (no entitlement rows are written by this
+  change), and the account export includes the supporter payment `provider` and
+  `external_transaction_id` fields.
+- `api/openapi.json` is regenerated: the Ko-fi inbound route and `kofi_email` no longer appear,
+  and the Buy Me a Coffee route does.
+
 ## 2026-12-19 — v1 API platform
 
 - The standalone Bun + Elysia API is served under `/v1` with a uniform error envelope,

@@ -1,7 +1,8 @@
+import { and, eq, isNull } from "drizzle-orm"
+import { supporterSubscriptions, user } from "../../../db/schema"
+import { getDatabase } from "../db"
 import { getPgPool as getPool } from "../pg"
-import { calculateSupporterExpiry } from "./supporter"
-
-export const SUPPORTER_BADGE_NAME = "Grounds Supporter"
+import { recomputeSupporterForUser } from "../supporters"
 
 export interface CafeForClaim {
     id: string
@@ -338,8 +339,9 @@ export async function findUnclaimedSupporterPayment(
         `SELECT id, amount, currency, is_subscription
            FROM supporter_subscriptions
           WHERE user_id IS NULL
-            AND lower(email) = lower($1)
-          ORDER BY created_at DESC
+            AND revoked_at IS NULL
+            AND lower(btrim(email)) = lower(btrim($1))
+          ORDER BY created_at DESC NULLS LAST, id DESC
           LIMIT 1`,
         [email],
     )
@@ -362,85 +364,65 @@ export interface SupporterClaimOutcome {
     badgeAwarded: boolean
 }
 
+/**
+ * Link the chosen unclaimed payment to the account with a conditional update
+ * (so concurrent claims cannot both win), then recompute supporter status and
+ * the GroundsPH Supporter badge through the shared capability in one
+ * transaction.
+ */
 export async function claimSupporterPayment(input: {
     userId: string
     payment: SupporterPayment
     now: Date
 }): Promise<SupporterClaimOutcome> {
-    const expiry = calculateSupporterExpiry(
-        input.payment.amount,
-        input.payment.currency ?? "USD",
-        input.payment.isSubscription ?? false,
-        input.now,
-    )
-    const client = await getPool().connect()
-    try {
-        await client.query("BEGIN")
+    return getDatabase().transaction(async (tx) => {
+        // Lock the account row first, matching the webhook path's lock order,
+        // so concurrent claims/ingest for the same account serialize.
+        const [account] = await tx
+            .select({ id: user.id })
+            .from(user)
+            .where(eq(user.id, input.userId))
+            .for("update")
+            .limit(1)
+        if (!account) {
+            throw new Error("Supporter account disappeared during claim")
+        }
 
-        const linked = await client.query(
-            `UPDATE supporter_subscriptions
-                SET user_id = $1
-              WHERE id = $2 AND user_id IS NULL
-              RETURNING id`,
-            [input.userId, input.payment.id],
-        )
-        if (linked.rows.length === 0) {
-            await client.query("COMMIT")
+        const linked = await tx
+            .update(supporterSubscriptions)
+            .set({ userId: input.userId })
+            .where(
+                and(
+                    eq(supporterSubscriptions.id, input.payment.id),
+                    isNull(supporterSubscriptions.userId),
+                    isNull(supporterSubscriptions.revokedAt),
+                ),
+            )
+            .returning({ id: supporterSubscriptions.id })
+
+        if (linked.length === 0) {
             return {
                 linked: false,
                 supportSince: null,
                 supporterExpiresAt: null,
-                isLifetime: expiry === null,
+                isLifetime: false,
                 badgeAwarded: false,
             }
         }
 
-        const updated = await client.query(
-            `UPDATE "user"
-                SET is_supporter = true,
-                    supporter_expires_at = $2,
-                    support_since = COALESCE(support_since, $3)
-              WHERE id = $1
-              RETURNING support_since, supporter_expires_at`,
-            [input.userId, expiry, input.now],
-        )
-        if (updated.rows.length === 0) {
-            throw new Error("Supporter account disappeared during claim")
-        }
+        // The account row is locked above, so recompute always finds it.
+        const recomputed = (await recomputeSupporterForUser(tx, input.userId, {
+            now: input.now,
+        }))!
 
-        const badgeResult = await client.query(
-            `SELECT id FROM badge_definitions WHERE name = $1 LIMIT 1`,
-            [SUPPORTER_BADGE_NAME],
-        )
-        let badgeAwarded = false
-        if (badgeResult.rows[0]) {
-            const awarded = await client.query(
-                `INSERT INTO user_badges (user_id, badge_id, awarded_at)
-                 VALUES ($1, $2, $3)
-                 ON CONFLICT (user_id, badge_id) DO NOTHING
-                 RETURNING id`,
-                [input.userId, badgeResult.rows[0].id, input.now],
-            )
-            badgeAwarded = awarded.rows.length > 0
-        }
-
-        await client.query("COMMIT")
-
-        const row = updated.rows[0]
         return {
             linked: true,
-            supportSince: toNullableDate(row.support_since) ?? input.now,
-            supporterExpiresAt:
-                expiry === null
-                    ? null
-                    : (toNullableDate(row.supporter_expires_at) ?? expiry),
-            isLifetime: expiry === null,
-            badgeAwarded,
+            supportSince: recomputed.supportSince,
+            supporterExpiresAt: recomputed.supporterExpiresAt,
+            isLifetime:
+                recomputed.isSupporter &&
+                recomputed.supporterExpiresAt === null,
+            badgeAwarded: recomputed.badgeAwarded,
         }
-    } catch (error) {
-        await client.query("ROLLBACK").catch(() => {})
-        throw error
-    } finally {
-        client.release()
-    }
+    })
 }

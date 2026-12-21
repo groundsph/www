@@ -13,7 +13,7 @@ export const BADGE_NAMES = {
     ISLAND_HOPPER: "Island Hopper",
     KAPE_NG_PAMBANSA: "Kape-ng Pambansa",
     EYE_SPY: "Eye Spy",
-    GROUNDS_SUPPORTER: "Grounds Supporter",
+    GROUNDS_SUPPORTER: "GroundsPH Supporter",
     // Visit badges
     REGULAR: "Regular",
     LOYAL_CUSTOMER: "Loyal Customer",

@@ -56,3 +56,12 @@ one. Entries are sorted by endpoint then method.
 `/healthz` and `/readyz` remain deprecated-but-functional until their sunset date (`2027-12-11`)
 and are still the container/Dokploy health probes. Public clients should use the versioned platform
 endpoints instead.
+
+## Owner-approved removals
+
+On 2026-12-21 the project owner approved the immediate removal of the retired Ko-fi inbound route
+(`POST /v1/inbound/webhooks/kofi`) and the `kofi_email` supporter-claim body field as an explicit
+exception to the twelve-month-plus-one-app-release policy above. Buy Me a Coffee is the only
+support platform, so no production client calls the removed route or field. The removal is
+recorded in [api-changelog.md](api-changelog.md); removed routes and fields are not deprecations
+and are not part of the machine-readable list.

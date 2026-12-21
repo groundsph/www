@@ -75,8 +75,7 @@ grounds-website/
 │   │   ├── auth/               Better Auth catch-all route
 │   │   ├── chat/               AI chat endpoint
 │   │   ├── cron/               Scheduled job endpoints
-│   │   ├── storage/            File upload endpoints
-│   │   └── webhooks/           Ko-fi, HelixPay webhooks
+│   │   └── storage/            File upload endpoints
 │   ├── cafes/                  Cafe detail pages
 │   ├── blog/                   Blog listing and detail pages
 │   ├── community/              Community pages
@@ -246,7 +245,7 @@ reads:
 | `OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_API_KEY`, `OPENAI_COMPATIBLE_MODEL`, `OPENAI_COMPATIBLE_EXCERPT_MODEL`, `OPENAI_COMPATIBLE_OCR_MODEL`, `BLOG_CHECK_MODEL` | No | OpenAI-compatible AI features; leave empty to disable |
 | `AI_CHAT_LIMIT`, `AI_CHAT_WINDOW_DAYS`, `AI_STREAM_KEEPALIVE_MS` | No | AI chat usage quota and stream keepalive (defaults: 30 messages per 7 days, 5000 ms) |
 | `DISCORD_WEBHOOK_URL` | No | Staff notifications |
-| `KOFI_WEBHOOK_VERIFICATION_TOKEN` | For Ko-fi webhook | Verifies inbound Ko-fi webhook notifications |
+| `BMC_WEBHOOK_SIGNING_SECRET` | For Buy Me a Coffee webhook | Verifies inbound Buy Me a Coffee webhook signatures (`x-signature-sha256` HMAC-SHA256 over the raw body). API-only; the System hosts no webhook route |
 | `APP_STORE_ROOT_CA_PEM` | No | Overrides the embedded Apple Root CA - G3 for App Store Server Notifications V2 verification |
 | `CHAT_ENABLED`, `DISCOUNTS_ENABLED` | No | `true`/`false`/`1`/`0` overrides for the chat and discount feature flags |
 | `API_VERSION`, `API_MIN_CLIENT_VERSION` (aliases `MIN_CLIENT_VERSION`, `MIN_APP_VERSION`), `API_LATEST_CLIENT_VERSION` (aliases `LATEST_CLIENT_VERSION`, `LATEST_APP_VERSION`), `API_MAINTENANCE` (aliases `MAINTENANCE_MODE`, `MAINTENANCE`), `MAINTENANCE_MESSAGE`, `APP_STORE_URL` (alias `STORE_URL`), `API_TIMEZONE` (alias `TIMEZONE`), `API_BASE_URL` (alias `API_BASE`), `CDN_BASE_URL` (aliases `CDN_BASE`, `R2_PUBLIC_URL`), `API_HEARTBEAT_SECONDS` (alias `HEARTBEAT_SECONDS`), `MAX_UPLOAD_BYTES`, `DEFAULT_PAGE_SIZE`, `PRESENCE_SAMPLES_PER_DAY`, `CLIENT_ERROR_RATE_LIMIT_MAX`, `CLIENT_ERROR_RATE_LIMIT_WINDOW_SECONDS` | No | Platform metadata, client version gate and limits reported by `/v1/platform/meta` and the platform status/error endpoints |
@@ -361,7 +360,6 @@ lists every variable the System and API read, including the API-only settings do
 | `CHAT_ENABLED` | Set to "false" to disable AI chat |
 | `DISCOUNTS_ENABLED` | Set to "false" to disable discount campaigns |
 | `DISCORD_WEBHOOK_URL` | Discord webhook for notifications |
-| `KOFI_WEBHOOK_VERIFICATION_TOKEN` | Ko-fi webhook verification token |
 | `HIDDEN_GEM_VISITOR_THRESHOLD` | Threshold for hidden gem evaluation |
 | `APPLE_APP_ID` / `APPLE_TEAM_ID` + `APPLE_BUNDLE_ID` | iOS associated domain app ID (defaults: `TEAMID.com.groundsph.app`) |
 | `GOOGLE_SITE_VERIFICATION`, `YANDEX_SITE_VERIFICATION`, `YAHOO_SITE_VERIFICATION` | Search-engine verification meta tokens |
@@ -436,10 +434,10 @@ Tests live in `__tests__/` directories next to their source files.
 
 ## Webhooks and Cron Jobs
 
-### Ko-fi webhook
+### Buy Me a Coffee webhook
 
-- Endpoint: `POST /api/webhooks/kofi`
-- Required: `KOFI_WEBHOOK_VERIFICATION_TOKEN`
+- Endpoint: `POST https://api.grounds.ph/v1/inbound/webhooks/buymeacoffee` (API only; the System hosts no webhook route)
+- Required: `BMC_WEBHOOK_SIGNING_SECRET` (API-only; verifies the `x-signature-sha256` HMAC-SHA256 signature over the raw request body)
 
 ### Cron endpoints (protected by `CRON_SECRET`)
 

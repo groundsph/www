@@ -471,8 +471,9 @@ export async function collectAccountExport(
                 [userId],
             )
             const supporterPayments = await client.query<Record<string, unknown>>(
-                `SELECT kofi_transaction_id, email, from_name, amount, currency, message,
-                        is_subscription, is_first_subscription, tier_name, created_at
+                `SELECT provider, external_transaction_id, kofi_transaction_id, email,
+                        from_name, amount, currency, message, is_subscription,
+                        is_first_subscription, tier_name, created_at
                    FROM supporter_subscriptions
                   WHERE user_id = $1
                   ORDER BY created_at`,

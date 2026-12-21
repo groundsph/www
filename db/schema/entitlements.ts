@@ -11,7 +11,7 @@ import { user } from "./auth"
 
 /**
  * Where an entitlement came from. Only in-app purchases have a store
- * notification; web, Ko-fi and admin grants are recorded out of band and are
+ * notification; web, Buy Me a Coffee and admin grants are recorded out of band and are
  * readable through the API but never sold through it.
  */
 export const entitlementSourceEnum = pgEnum("entitlement_source", [
@@ -19,6 +19,7 @@ export const entitlementSourceEnum = pgEnum("entitlement_source", [
     "iap",
     "kofi",
     "admin",
+    "buymeacoffee",
 ])
 
 export const entitlements = pgTable(

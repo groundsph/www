@@ -29,6 +29,7 @@ interface Fixture {
     passwordHash: string
     schemaName: string
     dbUrl: string
+    supporterPaymentIds: string[]
 }
 
 const createdFixtures: Fixture[] = []
@@ -49,7 +50,9 @@ async function withClient<T>(url: string, fn: (client: Client) => Promise<T>): P
     }
 }
 
-async function seedFixture(options: { withDevices?: boolean } = {}): Promise<Fixture> {
+async function seedFixture(
+    options: { withDevices?: boolean; phoneNumber?: string } = {},
+): Promise<Fixture> {
     const userId = randomUUID()
     const cafeId = randomUUID()
     const schemaName = `acct_test_${userId.replace(/-/g, "").slice(0, 16)}`
@@ -76,6 +79,7 @@ async function seedFixture(options: { withDevices?: boolean } = {}): Promise<Fix
         passwordHash,
         schemaName,
         dbUrl,
+        supporterPaymentIds: [],
     }
     createdFixtures.push(fixture)
 
@@ -114,7 +118,7 @@ async function seedFixture(options: { withDevices?: boolean } = {}): Promise<Fix
                 `del_${userId.replace(/-/g, "").slice(0, 16)}`,
                 "https://cdn.grounds.ph/avatar.png",
                 "Personal bio that must be gone",
-                "+639171234567",
+                options.phoneNumber ?? "+639171234567",
                 { country: "PH" },
                 { visits: 2 },
                 ["Metro Manila"],
@@ -205,6 +209,12 @@ async function seedFixture(options: { withDevices?: boolean } = {}): Promise<Fix
 async function cleanupFixture(fixture: Fixture): Promise<void> {
     await withClient(databaseUrl!, async (client) => {
         await client.query(`DROP SCHEMA IF EXISTS ${fixture.schemaName} CASCADE`)
+        if (fixture.supporterPaymentIds.length > 0) {
+            await client.query(
+                "DELETE FROM supporter_subscriptions WHERE id = ANY($1::uuid[])",
+                [fixture.supporterPaymentIds.splice(0)],
+            )
+        }
         await client.query("DELETE FROM blog_posts WHERE author_id = $1", [fixture.userId])
         await client.query("DELETE FROM events WHERE created_by = $1", [fixture.userId])
         await client.query("DELETE FROM cafes WHERE id = $1", [fixture.cafeId])
@@ -584,6 +594,71 @@ describe("account deletion", () => {
     )
 
     test.skipIf(databaseUrl === null)(
+        "deleting an account detaches supporter payments and clears supporter status",
+        async () => {
+            const fixture = await seedFixture()
+            const app = appFor(fixture)
+            const paymentId = randomUUID()
+            const externalTransactionId = `bmc-${paymentId}`
+            await withClient(databaseUrl!, async (client) => {
+                await client.query(
+                    `INSERT INTO supporter_subscriptions
+                        (id, user_id, provider, external_transaction_id, email, from_name, amount, currency,
+                         is_subscription, is_first_subscription, tier_name, created_at)
+                     VALUES ($1, $2, 'buymeacoffee', $3, $4, 'Delete Me', 12, 'USD', false, false, 'Supporter', now())`,
+                    [
+                        paymentId,
+                        fixture.userId,
+                        externalTransactionId,
+                        `person-${fixture.userId}@example.test`,
+                    ],
+                )
+            })
+            fixture.supporterPaymentIds.push(paymentId)
+
+            const response = await app.handle(
+                deleteRequest({ confirm: "DELETE", password: fixture.password }),
+            )
+            expect(response.status).toBe(200)
+
+            await withClient(databaseUrl!, async (client) => {
+                const userRow = await client.query<{
+                    is_supporter: boolean
+                    support_since: Date | null
+                    supporter_expires_at: Date | null
+                }>(
+                    `SELECT is_supporter, support_since, supporter_expires_at
+                       FROM "user"
+                      WHERE id = $1`,
+                    [fixture.userId],
+                )
+                expect(userRow.rows[0]?.is_supporter).toBe(false)
+                expect(userRow.rows[0]?.support_since).toBeNull()
+                expect(userRow.rows[0]?.supporter_expires_at).toBeNull()
+
+                const payment = await client.query<{
+                    id: string
+                    user_id: string | null
+                    provider: string
+                    external_transaction_id: string | null
+                }>(
+                    `SELECT id, user_id, provider, external_transaction_id
+                       FROM supporter_subscriptions
+                      WHERE id = $1`,
+                    [paymentId],
+                )
+                expect(payment.rowCount).toBe(1)
+                expect(payment.rows[0]?.user_id).toBeNull()
+                expect(payment.rows[0]?.provider).toBe("buymeacoffee")
+                expect(payment.rows[0]?.external_transaction_id).toBe(
+                    externalTransactionId,
+                )
+            })
+        },
+        15_000,
+    )
+
+    test.skipIf(databaseUrl === null)(
         "a deleted account cannot be read through an endpoint",
         async () => {
             const fixture = await seedFixture()
@@ -694,6 +769,101 @@ describe("account export", () => {
     )
 
     test.skipIf(databaseUrl === null)(
+        "the export carries provider and external transaction id for the caller's supporter payments only",
+        async () => {
+            const fixture = await seedFixture()
+            const other = await seedFixture({ phoneNumber: "+639171234569" })
+            const app = appFor(fixture)
+            const paymentIds = [randomUUID(), randomUUID(), randomUUID()]
+            const [kofiPaymentId, bmcPaymentId, otherPaymentId] = paymentIds as [
+                string,
+                string,
+                string,
+            ]
+            const kofiTransactionId = `kofi-${kofiPaymentId}`
+            const bmcExternalTransactionId = `bmc-${bmcPaymentId}`
+            const otherExternalTransactionId = `bmc-${otherPaymentId}`
+            const createdAt = new Date(Date.UTC(2026, 11, 1, 0, 0, 0))
+            await withClient(databaseUrl!, async (client) => {
+                await client.query(
+                    `INSERT INTO supporter_subscriptions
+                        (id, user_id, provider, kofi_transaction_id, external_transaction_id,
+                         email, from_name, amount, currency, message, is_subscription,
+                         is_first_subscription, tier_name, created_at)
+                     VALUES
+                        ($1, $2, 'kofi', $3, NULL, $4, 'Caller', 5, 'USD', 'legacy', false, false, 'Coffee', $5),
+                        ($6, $2, 'buymeacoffee', NULL, $7, $4, 'Caller', 10, 'USD', 'new', true, true, 'Supporter', $5),
+                        ($8, $9, 'buymeacoffee', NULL, $10, $11, 'Other', 20, 'USD', 'other', false, false, NULL, $5)`,
+                    [
+                        kofiPaymentId,
+                        fixture.userId,
+                        kofiTransactionId,
+                        `person-${fixture.userId}@example.test`,
+                        createdAt,
+                        bmcPaymentId,
+                        bmcExternalTransactionId,
+                        otherPaymentId,
+                        other.userId,
+                        otherExternalTransactionId,
+                        `person-${other.userId}@example.test`,
+                    ],
+                )
+            })
+            fixture.supporterPaymentIds.push(kofiPaymentId, bmcPaymentId)
+            other.supporterPaymentIds.push(otherPaymentId)
+
+            const response = await app.handle(
+                new Request("http://localhost/v1/me/export"),
+            )
+            expect(response.status).toBe(200)
+            const zip = new Uint8Array(await response.arrayBuffer())
+            const json = JSON.parse(readStoredZipFile(zip, "groundsph-data.json")) as {
+                supporter_payments: Array<Record<string, unknown>>
+            }
+
+            expect(json.supporter_payments).toHaveLength(2)
+            const kofiPayment = json.supporter_payments.find(
+                (payment) => payment.kofi_transaction_id === kofiTransactionId,
+            )
+            const bmcPayment = json.supporter_payments.find(
+                (payment) =>
+                    payment.external_transaction_id === bmcExternalTransactionId,
+            )
+            expect(kofiPayment).toBeDefined()
+            expect(bmcPayment).toBeDefined()
+            expect(kofiPayment?.provider).toBe("kofi")
+            expect(kofiPayment?.external_transaction_id).toBeNull()
+            expect(bmcPayment?.provider).toBe("buymeacoffee")
+            expect(bmcPayment?.external_transaction_id).toBe(bmcExternalTransactionId)
+
+            const existingFields = [
+                "kofi_transaction_id",
+                "email",
+                "from_name",
+                "amount",
+                "currency",
+                "message",
+                "is_subscription",
+                "is_first_subscription",
+                "tier_name",
+                "created_at",
+            ]
+            for (const field of existingFields) {
+                expect(Object.keys(bmcPayment!)).toContain(field)
+                expect(Object.keys(kofiPayment!)).toContain(field)
+            }
+            expect(Object.keys(bmcPayment!)).toEqual(
+                expect.arrayContaining(["provider", "external_transaction_id"]),
+            )
+
+            const serialized = JSON.stringify(json.supporter_payments)
+            expect(serialized).not.toContain(otherExternalTransactionId)
+            expect(serialized).not.toContain(`person-${other.userId}@example.test`)
+        },
+        15_000,
+    )
+
+    test.skipIf(databaseUrl === null)(
         "the export requires a session",
         async () => {
             const fixture = await seedFixture()
@@ -779,6 +949,32 @@ describe("privacy inventory", () => {
             expect(body.deletion.in_app_available).toBe(true)
             expect(body.deletion.in_app_path).toContain("Settings")
             expect(body.deletion.app_store_requirement).toContain("5.1.1(v)")
+        }
+    })
+
+    test("the privacy inventory names no payment provider specifically", async () => {
+        const app = createApp({
+            databaseUrl: "postgres://nobody:nobody@127.0.0.1:1/unreachable",
+        })
+        const response = await app.handle(
+            new Request("http://localhost/v1/platform/meta/privacy"),
+        )
+        expect(response.status).toBe(200)
+        const body = (await response.json()) as {
+            data_collected: Array<{ category: string; fields: string[] }>
+        }
+        const paymentRecords = body.data_collected.find(
+            (entry) => entry.category === "payment_records",
+        )
+        expect(paymentRecords?.fields).toEqual([
+            "supporter_subscription",
+            "amount",
+            "currency",
+            "transaction_id",
+        ])
+        const serialized = JSON.stringify(body).toLowerCase()
+        for (const provider of ["kofi", "ko-fi", "buymeacoffee", "buy me a coffee"]) {
+            expect(serialized).not.toContain(provider)
         }
     })
 })

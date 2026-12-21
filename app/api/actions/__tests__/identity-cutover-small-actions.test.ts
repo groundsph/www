@@ -56,6 +56,7 @@ let updates: UpdateRecord[] = []
 let deletes: Array<{ table: unknown }> = []
 
 let mockModeratorRegions: string[] = []
+let mockCookie: string | null = null
 let mockIsCafeOwner = false
 let mockCanWriteMenuDirectly = false
 let mockCafe = { id: "cafe-1", name: "Kape Lolo", slug: "kape-lolo" }
@@ -113,7 +114,12 @@ function makeSelectBuilder(selection?: Record<string, unknown>) {
 mock.module("next/headers", () => ({
     headers: () =>
         Promise.resolve({
-            get: (key: string) => (key === "host" ? "localhost:3000" : null),
+            get: (key: string) =>
+                key === "host"
+                    ? "localhost:3000"
+                    : key === "cookie"
+                      ? mockCookie
+                      : null,
         }),
 }))
 
@@ -278,6 +284,7 @@ beforeEach(() => {
     selectResponder = () => []
     insertResponder = () => []
     mockModeratorRegions = []
+    mockCookie = null
     mockIsCafeOwner = false
     mockCanWriteMenuDirectly = false
     mockCafe = { id: "cafe-1", name: "Kape Lolo", slug: "kape-lolo" }
@@ -474,37 +481,75 @@ describe("cut-over: author and submitter lookups read the user table", () => {
         expectNoProfileQueries()
     })
 
-    it("claim-supporter reads and updates supporter status on user", async () => {
+    it("claim-supporter delegates to the API with the session cookie and email", async () => {
         currentUser = { id: "user-1" }
-        selectResponder = (record) => {
-            if (record.table === user) return [{ isSupporter: false }]
-            if (record.table === supporterSubscriptions) {
-                return [
-                    {
-                        id: "payment-1",
-                        userId: null,
-                        email: "alice@example.com",
-                        fromName: "Alice",
-                        amount: 10,
-                        currency: "USD",
-                        isSubscription: false,
-                    },
-                ]
-            }
-            return []
+        mockCookie = "better-auth.session_token=abc"
+        selectResponder = () => []
+
+        const originalFetch = globalThis.fetch
+        const calls: Array<{ url: string; init?: RequestInit }> = []
+        const apiBaseBefore = process.env.API_BASE_URL
+        const publicApiBefore = process.env.NEXT_PUBLIC_API_URL
+        process.env.API_BASE_URL = "https://api.example.test"
+        delete process.env.NEXT_PUBLIC_API_URL
+        globalThis.fetch = (async (
+            input: RequestInfo | URL,
+            init?: RequestInit
+        ) => {
+            calls.push({ url: String(input), init })
+            return new Response(
+                JSON.stringify({
+                    success: true,
+                    already_supporter: false,
+                    is_lifetime: false,
+                    badge_awarded: true,
+                    support_since: "2026-12-01T00:00:00.000Z",
+                    supporter_expires_at: "2026-12-31T00:00:00.000Z",
+                }),
+                {
+                    status: 200,
+                    headers: { "content-type": "application/json" },
+                }
+            )
+        }) as typeof fetch
+
+        try {
+            const result = await claimSupporter.claimSupporterStatus("alice@example.com")
+
+            expect(result).toEqual({
+                success: true,
+                alreadySupporter: false,
+                badgeAwarded: true,
+                isLifetime: false,
+            })
+            expect(calls).toHaveLength(1)
+            expect(calls[0].url).toBe(
+                "https://api.example.test/v1/me/supporter/claim"
+            )
+            expect(calls[0].init?.method).toBe("POST")
+            expect(new Headers(calls[0].init?.headers).get("cookie")).toBe(
+                "better-auth.session_token=abc"
+            )
+            expect(JSON.parse(String(calls[0].init?.body))).toEqual({
+                email: "alice@example.com",
+            })
+
+            // The System no longer reads or writes the supporter ledger.
+            expect(selects).toHaveLength(0)
+            expect(
+                selects.filter((q) => q.table === supporterSubscriptions)
+            ).toHaveLength(0)
+            expect(updates).toHaveLength(0)
+            expect(inserts).toHaveLength(0)
+            expectNoProfileQueries()
+        } finally {
+            globalThis.fetch = originalFetch
+            if (apiBaseBefore === undefined) delete process.env.API_BASE_URL
+            else process.env.API_BASE_URL = apiBaseBefore
+            if (publicApiBefore === undefined)
+                delete process.env.NEXT_PUBLIC_API_URL
+            else process.env.NEXT_PUBLIC_API_URL = publicApiBefore
         }
-
-        const result = await claimSupporter.claimSupporterStatus("alice@example.com")
-
-        expect(result.success).toBe(true)
-        const userQuery = selects.find((q) => q.table === user)
-        expect(userQuery?.selection?.isSupporter).toBe(user.isSupporter)
-        const userUpdate = updates.find((u) => u.table === user)
-        expect(userUpdate?.set).toMatchObject({
-            isSupporter: true,
-        })
-        expect(userUpdate?.set?.supportSince).toBeInstanceOf(Date)
-        expectNoProfileQueries()
     })
 
     it("menu-ocr names the submitter from user when queuing a scan", async () => {

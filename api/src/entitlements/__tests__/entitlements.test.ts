@@ -264,6 +264,8 @@ describe.skipIf(!live)("entitlements and App Store webhook", () => {
     const createdTransactions: string[] = []
     const createdNotificationUuids: string[] = []
     const createdTokens: string[] = []
+    const createdPayments: string[] = []
+    const createdExternalTransactionIds: string[] = []
 
     async function createUser(label: string): Promise<string> {
         const id = crypto.randomUUID()
@@ -331,10 +333,31 @@ describe.skipIf(!live)("entitlements and App Store webhook", () => {
                 [tokens],
             )
         }
+        if (createdPayments.length > 0) {
+            await client.query(
+                "DELETE FROM supporter_subscriptions WHERE id = ANY($1::uuid[])",
+                [createdPayments.splice(0)],
+            )
+        }
+        if (createdExternalTransactionIds.length > 0) {
+            await client.query(
+                "DELETE FROM supporter_subscriptions WHERE external_transaction_id = ANY($1::text[])",
+                [createdExternalTransactionIds.splice(0)],
+            )
+        }
         if (createdUsers.length > 0) {
+            const users = createdUsers.splice(0)
             await client.query("DELETE FROM entitlements WHERE user_id = ANY($1::uuid[])", [
-                createdUsers.splice(0),
+                users,
             ])
+            await client.query("DELETE FROM user_badges WHERE user_id = ANY($1::uuid[])", [
+                users,
+            ])
+            await client.query(
+                "DELETE FROM supporter_subscriptions WHERE user_id = ANY($1::uuid[])",
+                [users],
+            )
+            await client.query('DELETE FROM "user" WHERE id = ANY($1::uuid[])', [users])
         }
     })
 
@@ -604,5 +627,84 @@ describe.skipIf(!live)("entitlements and App Store webhook", () => {
             expect([404, 405]).toContain(response.status)
         }
         expect((await entitlementRows(userId)).length).toBe(countBefore)
+    })
+
+    test("historical kofi entitlements stay readable and buymeacoffee entitlements are accepted and returned", async () => {
+        const app = buildApp()
+        const userId = await createUser("entitle_sources")
+        const supportSince = new Date(Date.UTC(2026, 0, 1, 0, 0, 0))
+        const expiresAt = new Date(Date.UTC(2027, 10, 1, 0, 0, 0))
+        await client.query(
+            `UPDATE "user"
+                SET is_supporter = true, support_since = $2, supporter_expires_at = $3
+              WHERE id = $1`,
+            [userId, supportSince, expiresAt],
+        )
+        const kofiTransactionId = trackTransaction(`kofi-${crypto.randomUUID()}`)
+        const bmcTransactionId = trackTransaction(`bmc-${crypto.randomUUID()}`)
+        await client.query(
+            `INSERT INTO entitlements
+                (user_id, product_id, source, original_transaction_id, expires_at)
+             VALUES
+                ($1, 'grounds_supporter', 'kofi', $2, $4),
+                ($1, 'grounds_supporter', 'buymeacoffee', $3, $4)`,
+            [userId, kofiTransactionId, bmcTransactionId, expiresAt],
+        )
+
+        const read = await app.handle(authedRequest("/v1/me/entitlements", "GET", userId))
+        expect(read.status).toBe(200)
+        const body = (await read.json()) as EntitlementResponse
+        expect(body.supporter).toEqual({
+            is_supporter: true,
+            support_since: supportSince.toISOString(),
+            supporter_expires_at: expiresAt.toISOString(),
+        })
+        expect(body.entitlements).toHaveLength(2)
+        expect(body.entitlements.map((item) => item.source).sort()).toEqual([
+            "buymeacoffee",
+            "kofi",
+        ])
+        expect(body.entitlements.every((item) => item.status === "active")).toBe(true)
+    })
+
+    test("the supporter claim flow writes no entitlement rows", async () => {
+        const app = buildApp()
+        const userId = await createUser("entitle_claim")
+        const accountRows = await client.query<{ email: string }>(
+            'SELECT email FROM "user" WHERE id = $1',
+            [userId],
+        )
+        const email = accountRows.rows[0]!.email
+        const paymentId = crypto.randomUUID()
+        const externalTransactionId = `bmc-${paymentId}`
+        createdPayments.push(paymentId)
+        createdExternalTransactionIds.push(externalTransactionId)
+        await client.query(
+            `INSERT INTO supporter_subscriptions
+                (id, provider, external_transaction_id, email, from_name, amount, currency,
+                 is_subscription, supporter_expires_at, created_at)
+             VALUES ($1, 'buymeacoffee', $2, $3, 'Claimer', 10, 'USD', false, $4, now())`,
+            [paymentId, externalTransactionId, email, new Date(Date.now() + 30 * 86_400_000)],
+        )
+
+        expect(await entitlementRows(userId)).toHaveLength(0)
+        const claim = await app.handle(
+            authedRequest("/v1/me/supporter/claim", "POST", userId, { email }),
+        )
+        expect(claim.status).toBe(200)
+        const claimBody = (await claim.json()) as {
+            success: boolean
+            already_supporter: boolean
+        }
+        expect(claimBody.success).toBe(true)
+        expect(claimBody.already_supporter).toBe(false)
+
+        const rows = await client.query<{ count: number }>(
+            `SELECT count(*)::int AS count
+               FROM entitlements
+              WHERE user_id = $1 OR original_transaction_id = $2`,
+            [userId, externalTransactionId],
+        )
+        expect(rows.rows[0]?.count).toBe(0)
     })
 })

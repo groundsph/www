@@ -10,11 +10,12 @@ import { isUuid, type AppStoreNotification } from "./app-store"
 import { withEntitlementsDatabase } from "./database"
 
 export type EntitlementStatus = "active" | "expired" | "revoked"
+export type EntitlementSource = "web" | "iap" | "kofi" | "admin" | "buymeacoffee"
 
 export interface EntitlementView {
     id: string
     product_id: string
-    source: "web" | "iap" | "kofi" | "admin"
+    source: EntitlementSource
     status: EntitlementStatus
     expires_at: string | null
     revoked_at: string | null
@@ -36,7 +37,7 @@ export interface EntitlementsRead {
 interface EntitlementRow {
     id: string
     productId: string
-    source: "web" | "iap" | "kofi" | "admin"
+    source: EntitlementSource
     expiresAt: Date | null
     revokedAt: Date | null
     originalTransactionId: string | null

@@ -39118,13 +39118,13 @@
         }
       }
     },
-    "/v1/inbound/webhooks/kofi": {
+    "/v1/inbound/webhooks/buymeacoffee": {
       "post": {
-        "operationId": "postV1InboundWebhooksKofi",
+        "operationId": "postV1InboundWebhooksBuymeacoffee",
         "tags": [
           "inbound"
         ],
-        "summary": "Ko-fi payment webhook",
+        "summary": "Buy Me a Coffee webhook",
         "x-auth-requirement": "public",
         "security": [],
         "responses": {
@@ -82797,11 +82797,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "kofi_email": {
+                  "email": {
                     "maxLength": 320,
                     "type": "string"
                   },
-                  "email": {
+                  "bmc_email": {
                     "maxLength": 320,
                     "type": "string"
                   }

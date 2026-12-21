@@ -91,8 +91,8 @@ const mallVerificationBodySchema = t.Object({
 
 const supporterClaimBodySchema = t.Optional(
     t.Object({
-        kofi_email: t.Optional(t.String({ maxLength: 320 })),
         email: t.Optional(t.String({ maxLength: 320 })),
+        bmc_email: t.Optional(t.String({ maxLength: 320 })),
     }),
 )
 
@@ -536,25 +536,25 @@ export function ownerVerificationPlugin(
             async (context) => {
                 const viewer = requireViewer(context)
                 const body = (context.body ?? {}) as {
-                    kofi_email?: string
                     email?: string
+                    bmc_email?: string
                 }
                 const account = await getSupporterAccount(viewer.id)
                 if (!account) throw new ApiError("unauthenticated")
 
-                const kofiEmail = body.kofi_email?.trim() ?? ""
-                const aliasEmail = body.email?.trim() ?? ""
+                const email = body.email?.trim() ?? ""
+                const bmcEmail = body.bmc_email?.trim() ?? ""
                 if (
-                    kofiEmail.length > 0 &&
-                    aliasEmail.length > 0 &&
-                    kofiEmail.toLowerCase() !== aliasEmail.toLowerCase()
+                    email.length > 0 &&
+                    bmcEmail.length > 0 &&
+                    email.toLowerCase() !== bmcEmail.toLowerCase()
                 ) {
                     validationError(
-                        "kofi_email",
+                        "bmc_email",
                         "Conflicting email addresses were supplied",
                     )
                 }
-                const providedEmail = kofiEmail || aliasEmail
+                const providedEmail = email || bmcEmail
                 if (providedEmail.length > 0) {
                     if (
                         providedEmail.toLowerCase() !==
@@ -598,7 +598,7 @@ export function ownerVerificationPlugin(
                 })
                 if (!outcome.linked) {
                     validationError(
-                        "kofi_email",
+                        "email",
                         "That supporter payment has already been claimed",
                     )
                 }
@@ -617,6 +617,19 @@ export function ownerVerificationPlugin(
             {
                 auth: "session",
                 body: supporterClaimBodySchema,
+                transform({ body }) {
+                    if (
+                        body !== null &&
+                        typeof body === "object" &&
+                        !Array.isArray(body) &&
+                        Object.hasOwn(body, "kofi_email")
+                    ) {
+                        validationError(
+                            "kofi_email",
+                            "Ko-fi email claims are no longer supported",
+                        )
+                    }
+                },
                 response: { 200: supporterClaimResponseSchema },
                 detail: {
                     tags: ["me"],

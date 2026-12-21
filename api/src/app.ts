@@ -18,7 +18,7 @@ import {
     ownerDiscountsPlugin,
     type DiscountsOptions,
 } from "./discounts"
-import { inboundRoutes } from "./inbound/kofi"
+import { inboundRoutes } from "./inbound/buymeacoffee"
 import { mediaPlugin, type MediaOptions } from "./media"
 import { inventoryPlugin } from "./inventory"
 import {

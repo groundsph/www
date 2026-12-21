@@ -320,7 +320,7 @@ export default function Profile() {
     // Self-heal badges on profile load.
     //
     // Badge rules run on their natural triggers (check-in, review, cafe approval,
-    // Ko-fi). This catches accounts that were already active before a rule
+    // Buy Me a Coffee webhook). This catches accounts that were already active before a rule
     // existed — e.g. travellers who checked in across island groups back when
     // Island Hopper / Kape-ng Pambansa only counted reviews.
     const badgeSyncRef = useRef(false)

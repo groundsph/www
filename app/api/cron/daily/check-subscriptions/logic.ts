@@ -48,7 +48,7 @@ export async function checkSubscriptions(): Promise<CheckSubscriptionsResult> {
         const badgeResult = await db
             .select({ id: badgeDefinitions.id })
             .from(badgeDefinitions)
-            .where(eq(badgeDefinitions.name, "Grounds Supporter"))
+            .where(eq(badgeDefinitions.name, "GroundsPH Supporter"))
             .limit(1)
 
         const supporterBadgeId = badgeResult[0]?.id

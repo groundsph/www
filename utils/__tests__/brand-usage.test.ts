@@ -24,14 +24,10 @@ const FORBIDDEN = [
 /**
  * The few places the bare word legitimately survives:
  * - the two-tone UI lockup renders `Grounds<span>PH</span>` (the reference form)
- * - "Grounds Supporter" is the badge's stored name, looked up by name in the
- *   database (kofi webhook + daily subscription cron), so it cannot be renamed
- *   in code alone
  * - real-world names and outbound User-Agent strings are not brand copy
  */
 const ALLOWED_LINES = [
     /Grounds<span/,
-    /Grounds Supporter/,
     /The High Grounds Cafe/,
     /Grounds-CafeApp/,
     /Grounds Coffee App/,

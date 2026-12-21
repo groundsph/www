@@ -1,16 +1,8 @@
 "use server"
 
-import { db } from "@/db"
-import { user as userTable, supporterSubscriptions } from "@/db/schema"
-import { eq, isNull, desc, and } from "drizzle-orm"
+import { revalidatePath } from "next/cache"
+import { headers } from "next/headers"
 import { getCurrentUser } from "@/lib/auth"
-import { checkAndAwardBadges } from "@/utils/badges/badge-logic"
-import {
-    convertToUSD,
-    LIFETIME_THRESHOLD_USD,
-    ONE_TIME_DURATION_DAYS,
-    GRACE_PERIOD_DAYS
-} from "@/utils/kofi"
 
 export interface ClaimResult {
     success: boolean
@@ -20,122 +12,124 @@ export interface ClaimResult {
     isLifetime?: boolean
 }
 
-/**
- * Calculate expiry based on stored payment data
- */
-function calculateExpiryFromPayment(
-    amount: number,
-    currency: string,
-    isSubscription: boolean
-): Date | null {
-    const amountUSD = convertToUSD(amount, currency)
+interface ClaimApiResponse {
+    success?: boolean
+    already_supporter?: boolean
+    badge_awarded?: boolean
+    is_lifetime?: boolean
+    error?: { code?: string; message?: string }
+}
 
-    // Subscriptions: 1 month + grace period
-    if (isSubscription) {
-        const expiry = new Date()
-        expiry.setDate(expiry.getDate() + 30 + GRACE_PERIOD_DAYS)
-        return expiry
+function supporterServiceBaseUrl(): string {
+    const configured =
+        process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_URL
+    if (configured) return configured.replace(/\/+$/, "")
+    return process.env.NODE_ENV === "production"
+        ? "https://api.grounds.ph"
+        : "http://localhost:3001"
+}
+
+function claimErrorMessage(
+    status: number,
+    code: string | undefined,
+    message: string | undefined
+): string {
+    if (code === "unauthenticated" || status === 401) {
+        return "You must be signed in to claim supporter status."
     }
-
-    // One-time >= threshold: lifetime
-    if (amountUSD >= LIFETIME_THRESHOLD_USD) {
-        return null
+    if (code === "forbidden") {
+        return message || "You do not have permission to claim supporter status."
     }
-
-    // One-time below threshold: 1 month
-    const expiry = new Date()
-    expiry.setDate(expiry.getDate() + ONE_TIME_DURATION_DAYS)
-    return expiry
+    if (
+        code === "validation_failed" ||
+        code === "not_found" ||
+        code === "malformed_request"
+    ) {
+        return message || "We could not claim your supporter status. Please try again."
+    }
+    if (status >= 500) {
+        return "The supporter service is unavailable. Please try again."
+    }
+    return message || "Unable to claim supporter status. Please try again."
 }
 
 /**
- * Claim supporter status by verifying Ko-fi email
- * Looks up the email in supporter_subscriptions and links to the user's account
+ * Claim supporter status through the deployed API.
+ * The API owns payment linking, supporter status recomputation and badge
+ * awards; this action only forwards the browser session cookie and email.
  */
-export async function claimSupporterStatus(kofiEmail: string): Promise<ClaimResult> {
+export async function claimSupporterStatus(email: string): Promise<ClaimResult> {
     const user = await getCurrentUser()
     if (!user) {
-        return { success: false, error: "You must be logged in to claim supporter status" }
-    }
-
-    // Check if user is already a supporter
-    const profileResult = await db
-        .select({ isSupporter: userTable.isSupporter })
-        .from(userTable)
-        .where(eq(userTable.id, user.id))
-        .limit(1)
-
-    if (profileResult[0]?.isSupporter) {
-        return { success: true, alreadySupporter: true }
-    }
-
-    // Look for a Ko-fi payment with this email that hasn't been linked yet
-    const paymentResult = await db
-        .select({
-            id: supporterSubscriptions.id,
-            userId: supporterSubscriptions.userId,
-            email: supporterSubscriptions.email,
-            fromName: supporterSubscriptions.fromName,
-            amount: supporterSubscriptions.amount,
-            currency: supporterSubscriptions.currency,
-            isSubscription: supporterSubscriptions.isSubscription,
-        })
-        .from(supporterSubscriptions)
-        .where(and(
-            eq(supporterSubscriptions.email, kofiEmail.toLowerCase().trim()),
-            isNull(supporterSubscriptions.userId)
-        ))
-        .orderBy(desc(supporterSubscriptions.createdAt))
-        .limit(1)
-
-    const payment = paymentResult[0]
-    if (!payment) {
         return {
             success: false,
-            error: "No unclaimed Ko-fi payment found with this email. Make sure you've donated and the email matches exactly."
+            error: "You must be signed in to claim supporter status.",
         }
     }
 
-    // Calculate expiry based on payment
-    const expiryDate = calculateExpiryFromPayment(
-        payment.amount,
-        payment.currency ?? 'USD',
-        payment.isSubscription ?? false
-    )
-    const isLifetime = expiryDate === null
-
-    // Link the payment to this user
+    let cookie: string | null
     try {
-        await db.update(supporterSubscriptions)
-            .set({ userId: user.id })
-            .where(eq(supporterSubscriptions.id, payment.id))
+        const requestHeaders = await headers()
+        cookie = requestHeaders.get("cookie")
     } catch (error) {
-        console.error("[Claim Supporter] Error linking payment:", error)
-        return { success: false, error: "Failed to link payment. Please try again." }
+        console.error("[Claim Supporter] Failed to read request headers:", error)
+        return {
+            success: false,
+            error: "You must be signed in to claim supporter status.",
+        }
+    }
+    if (!cookie) {
+        return {
+            success: false,
+            error: "You must be signed in to claim supporter status.",
+        }
     }
 
-    // Update user's supporter status with expiry
     try {
-        await db.update(userTable)
-            .set({
-                isSupporter: true,
-                supportSince: new Date(),
-                supporterExpiresAt: expiryDate,
-            })
-            .where(eq(userTable.id, user.id))
+        const response = await fetch(
+            `${supporterServiceBaseUrl()}/v1/me/supporter/claim`,
+            {
+                method: "POST",
+                headers: {
+                    "content-type": "application/json",
+                    cookie,
+                },
+                body: JSON.stringify({ email }),
+                cache: "no-store",
+            }
+        )
+
+        let payload: ClaimApiResponse | null = null
+        try {
+            payload = (await response.json()) as ClaimApiResponse
+        } catch {
+            payload = null
+        }
+
+        if (!response.ok) {
+            return {
+                success: false,
+                error: claimErrorMessage(
+                    response.status,
+                    payload?.error?.code,
+                    payload?.error?.message
+                ),
+            }
+        }
+
+        revalidatePath("/profile/claim-supporter")
+
+        return {
+            success: true,
+            alreadySupporter: payload?.already_supporter ?? false,
+            badgeAwarded: payload?.badge_awarded ?? false,
+            isLifetime: payload?.is_lifetime ?? false,
+        }
     } catch (error) {
-        console.error("[Claim Supporter] Error updating profile:", error)
-        return { success: false, error: "Failed to update supporter status." }
+        console.error("[Claim Supporter] API request failed:", error)
+        return {
+            success: false,
+            error: "The supporter service is unavailable. Please try again.",
+        }
     }
-
-    // Award badge
-    let badgeAwarded = false
-    try {
-        const badges = await checkAndAwardBadges(user.id, { supporter: true })
-        badgeAwarded = badges.length > 0
-    } catch (err) {
-        console.error("[Claim Supporter] Error awarding badge:", err)
-    }
-
-    return { success: true, badgeAwarded, isLifetime }
 }

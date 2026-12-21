@@ -1306,12 +1306,18 @@ export type Database = {
           created_at: string | null
           currency: string | null
           email: string
+          external_transaction_id: string | null
           from_name: string
           id: string
           is_first_subscription: boolean | null
+          is_lifetime: boolean
           is_subscription: boolean | null
-          kofi_transaction_id: string
+          kofi_transaction_id: string | null
           message: string | null
+          period_end_at: string | null
+          provider: string
+          revoked_at: string | null
+          supporter_expires_at: string | null
           tier_name: string | null
           user_id: string | null
         }
@@ -1320,12 +1326,18 @@ export type Database = {
           created_at?: string | null
           currency?: string | null
           email: string
+          external_transaction_id?: string | null
           from_name: string
           id?: string
           is_first_subscription?: boolean | null
+          is_lifetime?: boolean
           is_subscription?: boolean | null
-          kofi_transaction_id: string
+          kofi_transaction_id?: string | null
           message?: string | null
+          period_end_at?: string | null
+          provider?: string
+          revoked_at?: string | null
+          supporter_expires_at?: string | null
           tier_name?: string | null
           user_id?: string | null
         }
@@ -1334,12 +1346,18 @@ export type Database = {
           created_at?: string | null
           currency?: string | null
           email?: string
+          external_transaction_id?: string | null
           from_name?: string
           id?: string
           is_first_subscription?: boolean | null
+          is_lifetime?: boolean
           is_subscription?: boolean | null
-          kofi_transaction_id?: string
+          kofi_transaction_id?: string | null
           message?: string | null
+          period_end_at?: string | null
+          provider?: string
+          revoked_at?: string | null
+          supporter_expires_at?: string | null
           tier_name?: string | null
           user_id?: string | null
         }
@@ -1391,6 +1409,30 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      webhook_events: {
+        Row: {
+          attempt: number
+          event_id: string
+          live_mode: boolean
+          received_at: string
+          type: string
+        }
+        Insert: {
+          attempt: number
+          event_id: string
+          live_mode: boolean
+          received_at?: string
+          type: string
+        }
+        Update: {
+          attempt?: number
+          event_id?: string
+          live_mode?: boolean
+          received_at?: string
+          type?: string
+        }
+        Relationships: []
       }
     }
     Views: {

@@ -1,11 +1,13 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test"
 import { getTableName } from "drizzle-orm"
+import { PgDialect } from "drizzle-orm/pg-core"
 import { user as authUser, badgeDefinitions, userBadges } from "@/db/schema"
 
 type Row = Record<string, unknown>
 
 let rowsFor: (table: unknown) => Row[] = () => []
 const queriedTables: unknown[] = []
+const whereConditions: Array<{ table: unknown; condition: unknown }> = []
 const insertedRows: Array<{ table: unknown; values: Row }> = []
 
 function makeSelectChain() {
@@ -18,7 +20,10 @@ function makeSelectChain() {
     }
     chain.innerJoin = () => chain
     chain.leftJoin = () => chain
-    chain.where = () => chain
+    chain.where = (condition: unknown) => {
+        whereConditions.push({ table, condition })
+        return chain
+    }
     chain.groupBy = () => chain
     chain.orderBy = () => chain
     chain.limit = () => Promise.resolve(rowsFor(table))
@@ -56,6 +61,7 @@ const {
 beforeEach(() => {
     rowsFor = () => []
     queriedTables.length = 0
+    whereConditions.length = 0
     insertedRows.length = 0
 })
 
@@ -70,7 +76,17 @@ describe("badge logic cutover", () => {
 
         const awarded = await checkSupporterBadge("user-1")
 
+        expect(BADGE_NAMES.GROUNDS_SUPPORTER).toBe("GroundsPH Supporter")
         expect(awarded).toEqual([BADGE_NAMES.GROUNDS_SUPPORTER])
+        const badgeWhere = whereConditions.find(
+            (entry) => entry.table === badgeDefinitions
+        )
+        expect(badgeWhere).toBeDefined()
+        const compiled = new PgDialect().sqlToQuery(
+            badgeWhere!.condition as never
+        )
+        expect(compiled.params).toContain("GroundsPH Supporter")
+        expect(compiled.params).not.toContain("Grounds Supporter")
         expect(queriedTables.includes(authUser)).toBe(true)
         expect(queriedTables.map((table) => getTableName(table as never))).not.toContain("profiles")
         expect(insertedRows).toEqual([

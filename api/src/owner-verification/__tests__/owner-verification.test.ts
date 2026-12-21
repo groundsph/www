@@ -1,7 +1,9 @@
-import { afterEach, describe, expect, test } from "bun:test"
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import crypto from "node:crypto"
 import { Client } from "pg"
 import { localDatabaseUrl } from "../../__tests__/support"
+
+setDefaultTimeout(30_000)
 
 process.env.BETTER_AUTH_SECRET ??= "test-secret-at-least-32-characters-long"
 process.env.BETTER_AUTH_URL ??= "https://localhost:3000"
@@ -161,7 +163,7 @@ function errorOf(json: Record<string, unknown>): ErrorEnvelope["error"] {
 
 const createdUserIds: string[] = []
 const createdCafeIds: string[] = []
-const createdKofiTransactionIds: string[] = []
+const createdExternalTransactionIds: string[] = []
 const createdBadgeIds: string[] = []
 
 async function withClient<T>(fn: (client: Client) => Promise<T>): Promise<T> {
@@ -284,15 +286,49 @@ async function createSupporterPayment(
         amount?: number
         currency?: string
         isSubscription?: boolean
+        createdAt?: Date
+        supporterExpiresAt?: Date | null
+        isLifetime?: boolean
+        revokedAt?: Date | null
+        legacyKofi?: boolean
     } = {},
 ): Promise<{ id: string }> {
     const id = crypto.randomUUID()
     const transactionId = `test-${id}`
+    const createdAt = options.createdAt ?? new Date()
+    const isLifetime = options.isLifetime ?? false
+    const supporterExpiresAt = isLifetime
+        ? null
+        : options.supporterExpiresAt !== undefined
+          ? options.supporterExpiresAt
+          : new Date(createdAt.getTime() + 30 * 86_400_000)
     await withClient(async (client) => {
+        if (options.legacyKofi) {
+            await client.query(
+                `INSERT INTO supporter_subscriptions
+                    (id, provider, kofi_transaction_id, email, from_name, amount,
+                     currency, is_subscription, revoked_at, created_at)
+                 VALUES ($1, 'kofi', $2, $3, $4, $5, $6, $7, $8, $9)`,
+                [
+                    id,
+                    transactionId,
+                    email,
+                    "Test Supporter",
+                    options.amount ?? 10,
+                    options.currency ?? "USD",
+                    options.isSubscription ?? false,
+                    options.revokedAt ?? null,
+                    createdAt,
+                ],
+            )
+            return
+        }
         await client.query(
             `INSERT INTO supporter_subscriptions
-                (id, kofi_transaction_id, email, from_name, amount, currency, is_subscription)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                (id, provider, external_transaction_id, email, from_name, amount,
+                 currency, is_subscription, is_lifetime, supporter_expires_at,
+                 revoked_at, created_at)
+             VALUES ($1, 'buymeacoffee', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
             [
                 id,
                 transactionId,
@@ -301,14 +337,29 @@ async function createSupporterPayment(
                 options.amount ?? 10,
                 options.currency ?? "USD",
                 options.isSubscription ?? false,
+                isLifetime,
+                supporterExpiresAt,
+                options.revokedAt ?? null,
+                createdAt,
             ],
         )
     })
-    createdKofiTransactionIds.push(transactionId)
+    createdExternalTransactionIds.push(transactionId)
     return { id }
 }
 
 async function createSupporterBadge(): Promise<string> {
+    const existing = await withClient(async (client) => {
+        const result = await client.query(
+            `SELECT id FROM badge_definitions
+              WHERE name = $1
+              ORDER BY created_at ASC NULLS LAST, id ASC
+              LIMIT 1`,
+            ["GroundsPH Supporter"],
+        )
+        return result.rows[0]?.id as string | undefined
+    })
+    if (existing) return existing
     const id = crypto.randomUUID()
     await withClient(async (client) => {
         await client.query(
@@ -317,7 +368,7 @@ async function createSupporterBadge(): Promise<string> {
              VALUES ($1, $2, $3, $4, $5, $6)`,
             [
                 id,
-                "Grounds Supporter",
+                "GroundsPH Supporter",
                 "Supported GroundsPH",
                 "https://cdn.test/badges/supporter.png",
                 "monetary",
@@ -327,6 +378,52 @@ async function createSupporterBadge(): Promise<string> {
     })
     createdBadgeIds.push(id)
     return id
+}
+
+async function seedSupporterState(
+    userId: string,
+    options: {
+        badgeId: string
+        supportSince: Date
+        supporterExpiresAt: Date | null
+    },
+): Promise<void> {
+    await withClient(async (client) => {
+        await client.query(
+            `UPDATE "user"
+                SET is_supporter = true,
+                    support_since = $2,
+                    supporter_expires_at = $3
+              WHERE id = $1`,
+            [userId, options.supportSince, options.supporterExpiresAt],
+        )
+        await client.query(
+            `INSERT INTO user_badges (user_id, badge_id, awarded_at)
+             VALUES ($1, $2, $3)
+             ON CONFLICT (user_id, badge_id) DO NOTHING`,
+            [userId, options.badgeId, new Date("2026-01-01T00:00:00.000Z")],
+        )
+    })
+}
+
+async function getPaymentUserId(id: string): Promise<string | null> {
+    return withClient(async (client) => {
+        const result = await client.query(
+            "SELECT user_id FROM supporter_subscriptions WHERE id = $1",
+            [id],
+        )
+        return (result.rows[0]?.user_id as string | null | undefined) ?? null
+    })
+}
+
+async function countSupporterBadges(userId: string): Promise<number> {
+    return countRows(
+        `SELECT count(*)::int AS count
+           FROM user_badges ub
+           JOIN badge_definitions bd ON bd.id = ub.badge_id
+          WHERE ub.user_id = $1 AND bd.name = $2`,
+        [userId, "GroundsPH Supporter"],
+    )
 }
 
 async function countRows(
@@ -363,16 +460,16 @@ afterEach(async () => {
     if (
         createdUserIds.length === 0 &&
         createdCafeIds.length === 0 &&
-        createdKofiTransactionIds.length === 0 &&
+        createdExternalTransactionIds.length === 0 &&
         createdBadgeIds.length === 0
     ) {
         return
     }
     await withClient(async (client) => {
-        if (createdKofiTransactionIds.length > 0) {
+        if (createdExternalTransactionIds.length > 0) {
             await client.query(
                 "DELETE FROM supporter_subscriptions WHERE kofi_transaction_id = ANY($1::text[])",
-                [createdKofiTransactionIds],
+                [createdExternalTransactionIds],
             )
         }
         if (createdCafeIds.length > 0) {
@@ -436,7 +533,7 @@ afterEach(async () => {
     })
     createdUserIds.length = 0
     createdCafeIds.length = 0
-    createdKofiTransactionIds.length = 0
+    createdExternalTransactionIds.length = 0
     createdBadgeIds.length = 0
 })
 
@@ -787,17 +884,178 @@ describe("owner verification, claims, mall verification and supporter claim", ()
     )
 
     test.skipIf(liveDatabaseUrl === null)(
-        "claiming supporter status requires proof the caller owns the payment; supplying another person's address is refused",
+        "claims the newest unclaimed payment with the account email, recomputes state, awards the badge, and returns the existing key set",
+        async () => {
+            const storage = new MemoryStorage()
+            const app = buildApp(storage)
+            const user = await createUser()
+            await createSupporterBadge()
+            const olderPayment = await createSupporterPayment(user.email, {
+                createdAt: new Date("2026-11-01T00:00:00.000Z"),
+                supporterExpiresAt: new Date("2099-01-02T00:00:00.000Z"),
+            })
+            const newestPayment = await createSupporterPayment(user.email, {
+                createdAt: new Date("2026-12-01T00:00:00.000Z"),
+                supporterExpiresAt: new Date("2099-01-01T00:00:00.000Z"),
+            })
+
+            const before = await getJson(app, "/v1/me/supporter/claim", user.id)
+            expect(before.response.status).toBe(200)
+            expect(before.json).toMatchObject({
+                is_supporter: false,
+                support_since: null,
+                supporter_expires_at: null,
+                claim_email: user.email,
+                can_claim: true,
+            })
+
+            const claimed = await postJson(
+                app,
+                "/v1/me/supporter/claim",
+                user.id,
+                { email: user.email },
+            )
+            expect(claimed.response.status).toBe(200)
+            expect(Object.keys(claimed.json).sort()).toEqual([
+                "already_supporter",
+                "badge_awarded",
+                "is_lifetime",
+                "success",
+                "support_since",
+                "supporter_expires_at",
+            ])
+            expect(claimed.json).toMatchObject({
+                success: true,
+                already_supporter: false,
+                is_lifetime: false,
+                badge_awarded: true,
+                support_since: "2026-12-01T00:00:00.000Z",
+                supporter_expires_at: "2099-01-01T00:00:00.000Z",
+            })
+
+            expect(await getPaymentUserId(newestPayment.id)).toBe(user.id)
+            expect(await getPaymentUserId(olderPayment.id)).toBeNull()
+
+            const userAfter = await getUserRow(user.id)
+            expect(userAfter?.is_supporter).toBe(true)
+            expect(
+                new Date(userAfter?.support_since as string).toISOString(),
+            ).toBe("2026-12-01T00:00:00.000Z")
+            expect(
+                new Date(
+                    userAfter?.supporter_expires_at as string,
+                ).toISOString(),
+            ).toBe("2099-01-01T00:00:00.000Z")
+            expect(await countSupporterBadges(user.id)).toBe(1)
+
+            const after = await getJson(app, "/v1/me/supporter/claim", user.id)
+            expect(after.response.status).toBe(200)
+            expect(after.json).toMatchObject({
+                is_supporter: true,
+                support_since: "2026-12-01T00:00:00.000Z",
+                supporter_expires_at: "2099-01-01T00:00:00.000Z",
+                claim_email: user.email,
+                can_claim: false,
+            })
+
+            const claimedAgain = await postJson(
+                app,
+                "/v1/me/supporter/claim",
+                user.id,
+                { email: user.email },
+            )
+            expect(claimedAgain.response.status).toBe(200)
+            expect(claimedAgain.json).toMatchObject({
+                success: true,
+                already_supporter: true,
+                is_lifetime: false,
+                badge_awarded: false,
+                support_since: "2026-12-01T00:00:00.000Z",
+                supporter_expires_at: "2099-01-01T00:00:00.000Z",
+            })
+            expect(await getPaymentUserId(newestPayment.id)).toBe(user.id)
+            expect(await countSupporterBadges(user.id)).toBe(1)
+        },
+        30_000,
+    )
+
+    test.skipIf(liveDatabaseUrl === null)(
+        "accepts bmc_email as an alias and rejects kofi_email with a validation error without linking",
+        async () => {
+            const storage = new MemoryStorage()
+            const app = buildApp(storage)
+            const user = await createUser()
+            await createSupporterBadge()
+            const payment = await createSupporterPayment(
+                user.email.toUpperCase(),
+                {
+                    createdAt: new Date("2026-12-01T00:00:00.000Z"),
+                    supporterExpiresAt: new Date("2099-01-01T00:00:00.000Z"),
+                },
+            )
+
+            const retired = await postJson(
+                app,
+                "/v1/me/supporter/claim",
+                user.id,
+                { kofi_email: user.email },
+            )
+            expect(retired.response.status).toBe(422)
+            expect(errorOf(retired.json).code).toBe("validation_failed")
+            expect(await getPaymentUserId(payment.id)).toBeNull()
+
+            const retiredWithEmail = await postJson(
+                app,
+                "/v1/me/supporter/claim",
+                user.id,
+                { email: user.email, kofi_email: user.email },
+            )
+            expect(retiredWithEmail.response.status).toBe(422)
+            expect(errorOf(retiredWithEmail.json).code).toBe(
+                "validation_failed",
+            )
+            expect(await getPaymentUserId(payment.id)).toBeNull()
+
+            const before = await getJson(app, "/v1/me/supporter/claim", user.id)
+            expect(before.json.can_claim).toBe(true)
+
+            const claimed = await postJson(
+                app,
+                "/v1/me/supporter/claim",
+                user.id,
+                { bmc_email: `  ${user.email.toUpperCase()}  ` },
+            )
+            expect(claimed.response.status).toBe(200)
+            expect(claimed.json).toMatchObject({
+                success: true,
+                already_supporter: false,
+                is_lifetime: false,
+                badge_awarded: true,
+                support_since: "2026-12-01T00:00:00.000Z",
+                supporter_expires_at: "2099-01-01T00:00:00.000Z",
+            })
+            expect(await getPaymentUserId(payment.id)).toBe(user.id)
+        },
+        30_000,
+    )
+
+    test.skipIf(liveDatabaseUrl === null)(
+        "refuses another person's email with 403 forbidden and leaves the victim payment, state and badge unchanged",
         async () => {
             const storage = new MemoryStorage()
             const app = buildApp(storage)
             const attacker = await createUser()
-            const victimEmail = `victim-${crypto.randomUUID()}@example.test`
-            const victimPayment = await createSupporterPayment(victimEmail, {
-                amount: 10,
-                currency: "USD",
+            const victim = await createUser()
+            const badgeId = await createSupporterBadge()
+            await seedSupporterState(victim.id, {
+                badgeId,
+                supportSince: new Date("2026-01-01T00:00:00.000Z"),
+                supporterExpiresAt: new Date("2099-02-01T00:00:00.000Z"),
             })
-            await createSupporterBadge()
+            const victimPayment = await createSupporterPayment(victim.email, {
+                createdAt: new Date("2026-12-01T00:00:00.000Z"),
+                supporterExpiresAt: new Date("2099-01-01T00:00:00.000Z"),
+            })
 
             const before = await getJson(
                 app,
@@ -805,13 +1063,15 @@ describe("owner verification, claims, mall verification and supporter claim", ()
                 attacker.id,
             )
             expect(before.response.status).toBe(200)
-            expect(before.json.is_supporter).toBe(false)
-            expect(before.json.claim_email).toBe(attacker.email)
-            expect(before.json.can_claim).toBe(false)
+            expect(before.json).toMatchObject({
+                is_supporter: false,
+                claim_email: attacker.email,
+                can_claim: false,
+            })
 
             for (const body of [
-                { kofi_email: victimEmail },
-                { email: victimEmail },
+                { email: victim.email },
+                { bmc_email: victim.email },
             ]) {
                 const refused = await postJson(
                     app,
@@ -823,119 +1083,329 @@ describe("owner verification, claims, mall verification and supporter claim", ()
                 expect(errorOf(refused.json).code).toBe("forbidden")
             }
 
-            const afterRefusal = await withClient(async (client) => {
-                const payment = await client.query(
-                    "SELECT user_id FROM supporter_subscriptions WHERE id = $1",
-                    [victimPayment.id],
-                )
-                const userRow = await client.query(
-                    "SELECT is_supporter FROM \"user\" WHERE id = $1",
-                    [attacker.id],
-                )
-                return {
-                    paymentUserId: payment.rows[0]?.user_id ?? null,
-                    isSupporter: userRow.rows[0]?.is_supporter ?? null,
-                }
-            })
-            expect(afterRefusal.paymentUserId).toBeNull()
-            expect(afterRefusal.isSupporter).toBe(false)
+            expect(await getPaymentUserId(victimPayment.id)).toBeNull()
+            const victimAfter = await getUserRow(victim.id)
+            expect(victimAfter?.is_supporter).toBe(true)
+            expect(
+                new Date(victimAfter?.support_since as string).toISOString(),
+            ).toBe("2026-01-01T00:00:00.000Z")
+            expect(
+                new Date(
+                    victimAfter?.supporter_expires_at as string,
+                ).toISOString(),
+            ).toBe("2099-02-01T00:00:00.000Z")
+            expect(await countSupporterBadges(victim.id)).toBe(1)
 
-            const ownPayment = await createSupporterPayment(attacker.email, {
-                amount: 10,
-                currency: "USD",
-            })
+            const attackerAfter = await getUserRow(attacker.id)
+            expect(attackerAfter?.is_supporter).toBe(false)
+            expect(attackerAfter?.support_since).toBeNull()
+            expect(attackerAfter?.supporter_expires_at).toBeNull()
+            expect(await countSupporterBadges(attacker.id)).toBe(0)
+        },
+        30_000,
+    )
 
-            const eligible = await getJson(
+    test.skipIf(liveDatabaseUrl === null)(
+        "returns not found with no change when no unclaimed non-revoked payment matches, and a revoked payment alone is not claimable",
+        async () => {
+            const storage = new MemoryStorage()
+            const app = buildApp(storage)
+            const user = await createUser()
+            await createSupporterBadge()
+            const revokedPayment = await createSupporterPayment(user.email, {
+                createdAt: new Date("2026-12-01T00:00:00.000Z"),
+                supporterExpiresAt: new Date("2099-01-01T00:00:00.000Z"),
+                revokedAt: new Date("2026-12-05T00:00:00.000Z"),
+            })
+            const otherEmailPayment = await createSupporterPayment(
+                `other-${crypto.randomUUID()}@example.test`,
+                {
+                    createdAt: new Date("2026-12-01T00:00:00.000Z"),
+                    supporterExpiresAt: new Date("2099-01-01T00:00:00.000Z"),
+                },
+            )
+
+            const before = await getJson(app, "/v1/me/supporter/claim", user.id)
+            expect(before.response.status).toBe(200)
+            expect(before.json.can_claim).toBe(false)
+
+            const missing = await postJson(
                 app,
                 "/v1/me/supporter/claim",
-                attacker.id,
+                user.id,
+                {},
             )
-            expect(eligible.response.status).toBe(200)
-            expect(eligible.json.can_claim).toBe(true)
+            expect(missing.response.status).toBe(404)
+            expect(errorOf(missing.json).code).toBe("not_found")
 
-            const beforeClaimMs = Date.now()
+            expect(await getPaymentUserId(revokedPayment.id)).toBeNull()
+            expect(await getPaymentUserId(otherEmailPayment.id)).toBeNull()
+            const userAfter = await getUserRow(user.id)
+            expect(userAfter?.is_supporter).toBe(false)
+            expect(userAfter?.support_since).toBeNull()
+            expect(userAfter?.supporter_expires_at).toBeNull()
+            expect(await countSupporterBadges(user.id)).toBe(0)
+        },
+        30_000,
+    )
+
+    test.skipIf(liveDatabaseUrl === null)(
+        "omitting the email defaults to the signed-in account email and succeeds",
+        async () => {
+            const storage = new MemoryStorage()
+            const app = buildApp(storage)
+            const user = await createUser()
+            await createSupporterBadge()
+            const payment = await createSupporterPayment(user.email, {
+                createdAt: new Date("2026-12-01T00:00:00.000Z"),
+                supporterExpiresAt: new Date("2099-01-01T00:00:00.000Z"),
+            })
+
             const claimed = await postJson(
                 app,
                 "/v1/me/supporter/claim",
-                attacker.id,
-                { kofi_email: attacker.email },
+                user.id,
+                {},
             )
             expect(claimed.response.status).toBe(200)
-            expect(claimed.json.success).toBe(true)
-            expect(claimed.json.already_supporter).toBe(false)
-            expect(claimed.json.is_lifetime).toBe(false)
-            expect(claimed.json.badge_awarded).toBe(true)
-            const expiresAt = Date.parse(String(claimed.json.supporter_expires_at))
-            const thirtyDays = 30 * 86_400_000
-            expect(expiresAt).toBeGreaterThanOrEqual(beforeClaimMs + thirtyDays - 5000)
-            expect(expiresAt).toBeLessThanOrEqual(Date.now() + thirtyDays + 5000)
-
-            const linked = await withClient(async (client) => {
-                const payment = await client.query(
-                    "SELECT user_id FROM supporter_subscriptions WHERE id = $1",
-                    [ownPayment.id],
-                )
-                const victim = await client.query(
-                    "SELECT user_id FROM supporter_subscriptions WHERE id = $1",
-                    [victimPayment.id],
-                )
-                const badges = await client.query(
-                    `SELECT count(*)::int AS count
-                       FROM user_badges ub
-                       JOIN badge_definitions bd ON bd.id = ub.badge_id
-                      WHERE ub.user_id = $1 AND bd.name = $2`,
-                    [attacker.id, "Grounds Supporter"],
-                )
-                return {
-                    ownPaymentUserId: payment.rows[0]?.user_id ?? null,
-                    victimPaymentUserId: victim.rows[0]?.user_id ?? null,
-                    badgeCount: badges.rows[0]?.count ?? 0,
-                }
+            expect(claimed.json).toMatchObject({
+                success: true,
+                already_supporter: false,
+                is_lifetime: false,
+                badge_awarded: true,
+                support_since: "2026-12-01T00:00:00.000Z",
+                supporter_expires_at: "2099-01-01T00:00:00.000Z",
             })
-            expect(linked.ownPaymentUserId).toBe(attacker.id)
-            expect(linked.victimPaymentUserId).toBeNull()
-            expect(linked.badgeCount).toBeGreaterThanOrEqual(1)
+            expect(await getPaymentUserId(payment.id)).toBe(user.id)
+        },
+        30_000,
+    )
 
-            const userAfter = await getUserRow(attacker.id)
+    test.skipIf(liveDatabaseUrl === null)(
+        "an already-supporter account receives already_supporter with no state change and can_claim false",
+        async () => {
+            const storage = new MemoryStorage()
+            const app = buildApp(storage)
+            const user = await createUser()
+            const badgeId = await createSupporterBadge()
+            await seedSupporterState(user.id, {
+                badgeId,
+                supportSince: new Date("2026-01-01T00:00:00.000Z"),
+                supporterExpiresAt: new Date("2099-02-01T00:00:00.000Z"),
+            })
+            const unclaimed = await createSupporterPayment(user.email, {
+                createdAt: new Date("2026-12-01T00:00:00.000Z"),
+                supporterExpiresAt: new Date("2099-01-01T00:00:00.000Z"),
+            })
+
+            const before = await getJson(app, "/v1/me/supporter/claim", user.id)
+            expect(before.response.status).toBe(200)
+            expect(before.json).toMatchObject({
+                is_supporter: true,
+                support_since: "2026-01-01T00:00:00.000Z",
+                supporter_expires_at: "2099-02-01T00:00:00.000Z",
+                claim_email: user.email,
+                can_claim: false,
+            })
+
+            const claimed = await postJson(
+                app,
+                "/v1/me/supporter/claim",
+                user.id,
+                { email: user.email },
+            )
+            expect(claimed.response.status).toBe(200)
+            expect(claimed.json).toMatchObject({
+                success: true,
+                already_supporter: true,
+                is_lifetime: false,
+                badge_awarded: false,
+                support_since: "2026-01-01T00:00:00.000Z",
+                supporter_expires_at: "2099-02-01T00:00:00.000Z",
+            })
+
+            expect(await getPaymentUserId(unclaimed.id)).toBeNull()
+            const userAfter = await getUserRow(user.id)
             expect(userAfter?.is_supporter).toBe(true)
-            expect(userAfter?.support_since).toBeTruthy()
+            expect(
+                new Date(userAfter?.support_since as string).toISOString(),
+            ).toBe("2026-01-01T00:00:00.000Z")
             expect(
                 new Date(
-                    userAfter?.supporter_expires_at as Date | string,
-                ).getTime(),
-            ).toBe(expiresAt)
+                    userAfter?.supporter_expires_at as string,
+                ).toISOString(),
+            ).toBe("2099-02-01T00:00:00.000Z")
+            expect(await countSupporterBadges(user.id)).toBe(1)
+        },
+        30_000,
+    )
 
-            const claimedAgain = await postJson(
-                app,
-                "/v1/me/supporter/claim",
-                attacker.id,
-                {},
-            )
-            expect(claimedAgain.response.status).toBe(200)
-            expect(claimedAgain.json.already_supporter).toBe(true)
-
-            const after = await getJson(
-                app,
-                "/v1/me/supporter/claim",
-                attacker.id,
-            )
-            expect(after.json.is_supporter).toBe(true)
-            expect(after.json.can_claim).toBe(false)
-
-            const lifetimeUser = await createUser()
-            await createSupporterPayment(lifetimeUser.email, {
+    test.skipIf(liveDatabaseUrl === null)(
+        "a lifetime payment claims with is_lifetime true and a null supporter expiry",
+        async () => {
+            const storage = new MemoryStorage()
+            const app = buildApp(storage)
+            const user = await createUser()
+            await createSupporterBadge()
+            const payment = await createSupporterPayment(user.email, {
                 amount: 50,
                 currency: "USD",
+                isLifetime: true,
+                supporterExpiresAt: null,
+                createdAt: new Date("2026-12-01T00:00:00.000Z"),
             })
-            const lifetimeClaim = await postJson(
+
+            const claimed = await postJson(
                 app,
                 "/v1/me/supporter/claim",
-                lifetimeUser.id,
-                {},
+                user.id,
+                { email: user.email },
             )
-            expect(lifetimeClaim.response.status).toBe(200)
-            expect(lifetimeClaim.json.is_lifetime).toBe(true)
-            expect(lifetimeClaim.json.supporter_expires_at).toBeNull()
+            expect(claimed.response.status).toBe(200)
+            expect(claimed.json).toMatchObject({
+                success: true,
+                already_supporter: false,
+                is_lifetime: true,
+                badge_awarded: true,
+                support_since: "2026-12-01T00:00:00.000Z",
+                supporter_expires_at: null,
+            })
+            expect(await getPaymentUserId(payment.id)).toBe(user.id)
+
+            const userAfter = await getUserRow(user.id)
+            expect(userAfter?.is_supporter).toBe(true)
+            expect(userAfter?.supporter_expires_at).toBeNull()
+            expect(await countSupporterBadges(user.id)).toBe(1)
+
+            const again = await postJson(
+                app,
+                "/v1/me/supporter/claim",
+                user.id,
+                { email: user.email },
+            )
+            expect(again.response.status).toBe(200)
+            expect(again.json).toMatchObject({
+                success: true,
+                already_supporter: true,
+                is_lifetime: true,
+                badge_awarded: false,
+                support_since: "2026-12-01T00:00:00.000Z",
+                supporter_expires_at: null,
+            })
+            expect(await getPaymentUserId(payment.id)).toBe(user.id)
+            expect(await countSupporterBadges(user.id)).toBe(1)
+        },
+        30_000,
+    )
+
+    test.skipIf(liveDatabaseUrl === null)(
+        "claiming an unclaimed legacy Ko-fi payment derives supporter status and expiry from created_at",
+        async () => {
+            const storage = new MemoryStorage()
+            const app = buildApp(storage)
+            const user = await createUser()
+            await createSupporterBadge()
+            const createdAt = new Date(Date.now() - 5 * 86_400_000)
+            const payment = await createSupporterPayment(user.email, {
+                amount: 12,
+                currency: "USD",
+                createdAt,
+                legacyKofi: true,
+            })
+
+            const claimed = await postJson(
+                app,
+                "/v1/me/supporter/claim",
+                user.id,
+                { email: user.email },
+            )
+            expect(claimed.response.status).toBe(200)
+            expect(claimed.json).toMatchObject({
+                success: true,
+                already_supporter: false,
+                is_lifetime: false,
+                badge_awarded: true,
+                support_since: createdAt.toISOString(),
+                supporter_expires_at: new Date(
+                    createdAt.getTime() + 30 * 86_400_000,
+                ).toISOString(),
+            })
+            expect(await getPaymentUserId(payment.id)).toBe(user.id)
+            expect(await countSupporterBadges(user.id)).toBe(1)
+        },
+        30_000,
+    )
+
+    test.skipIf(liveDatabaseUrl === null)(
+        "claiming an unclaimed legacy Ko-fi payment at or above 45 USD-equivalent yields lifetime status",
+        async () => {
+            const storage = new MemoryStorage()
+            const app = buildApp(storage)
+            const user = await createUser()
+            await createSupporterBadge()
+            const createdAt = new Date(Date.now() - 5 * 86_400_000)
+            const payment = await createSupporterPayment(user.email, {
+                amount: 50,
+                currency: "USD",
+                createdAt,
+                legacyKofi: true,
+            })
+
+            const claimed = await postJson(
+                app,
+                "/v1/me/supporter/claim",
+                user.id,
+                { email: user.email },
+            )
+            expect(claimed.response.status).toBe(200)
+            expect(claimed.json).toMatchObject({
+                success: true,
+                already_supporter: false,
+                is_lifetime: true,
+                badge_awarded: true,
+                support_since: createdAt.toISOString(),
+                supporter_expires_at: null,
+            })
+            expect(await getPaymentUserId(payment.id)).toBe(user.id)
+            expect(await countSupporterBadges(user.id)).toBe(1)
+        },
+        30_000,
+    )
+
+    test.skipIf(liveDatabaseUrl === null)(
+        "concurrent claims link the payment once and create a single badge row",
+        async () => {
+            const storage = new MemoryStorage()
+            const app = buildApp(storage)
+            const user = await createUser()
+            await createSupporterBadge()
+            const payment = await createSupporterPayment(user.email, {
+                createdAt: new Date("2026-12-01T00:00:00.000Z"),
+                supporterExpiresAt: new Date("2099-01-01T00:00:00.000Z"),
+            })
+
+            const results = await Promise.all([
+                postJson(app, "/v1/me/supporter/claim", user.id, {}),
+                postJson(app, "/v1/me/supporter/claim", user.id, {}),
+            ])
+            const winners = results.filter(
+                (result) =>
+                    result.response.status === 200 &&
+                    result.json.already_supporter === false,
+            )
+            expect(winners).toHaveLength(1)
+            const loser = results.find((result) => result !== winners[0])!
+            if (loser.response.status === 200) {
+                expect(loser.json.already_supporter).toBe(true)
+            } else {
+                expect(loser.response.status).toBe(422)
+                expect(errorOf(loser.json).code).toBe("validation_failed")
+            }
+
+            expect(await getPaymentUserId(payment.id)).toBe(user.id)
+            expect(await countSupporterBadges(user.id)).toBe(1)
+            const userAfter = await getUserRow(user.id)
+            expect(userAfter?.is_supporter).toBe(true)
         },
         30_000,
     )

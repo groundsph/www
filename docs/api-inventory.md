@@ -9,12 +9,15 @@
 >
 > Generated: 2025-07-17
 > Purpose (historical): Originally an inventory of Next.js API routes and server actions for migration planning to Elysia.js.
+>
+> Updated 2026-12-21: the System Ko-fi webhook route is removed, `claimSupporterStatus` delegates to
+> the API, and the API Buy Me a Coffee inbound route and supporter-claim contract are recorded below.
 
 ---
 
 ## 1. API ROUTES (Next.js Route Handlers)
 
-These 11 endpoints live in `app/api/**/route.ts` and will need to be ported to Elysia route handlers.
+These 10 endpoints live in `app/api/**/route.ts` and will need to be ported to Elysia route handlers.
 
 | # | Route | Method | Purpose | File |
 |---|-------|--------|---------|------|
@@ -28,7 +31,9 @@ These 11 endpoints live in `app/api/**/route.ts` and will need to be ported to E
 | 8 | `/api/ocr/stream` | POST | SSE streaming OCR endpoint. Accepts `cafeId` and `imageBase64`. Sends image to AI, extracts menu items, deduplicates against existing items, returns parsed items via SSE | `app/api/ocr/stream/route.ts` |
 | 9 | `/api/profile/[userId]` | GET | Fetches a user's public profile by userId. Returns profile data with owned cafe count. Returns 404 if not found | `app/api/profile/[userId]/route.ts` |
 | 10 | `/api/storage/upload` | POST | Handles file uploads via multipart form data. Accepts `file`, `bucket`, `cafeId`. Validates file type/size per bucket. Uploads to configured storage provider (Supabase or R2) | `app/api/storage/upload/route.ts` |
-| 11 | `/api/webhooks/kofi` | POST, GET | Ko-fi webhook handler. POST: receives Ko-fi payment notifications, verifies webhook token, records payment, updates supporter status, awards badges, sends Discord notification. GET: returns status message | `app/api/webhooks/kofi/route.ts` |
+
+The System hosts no Ko-fi webhook route; the removed `POST, GET /api/webhooks/kofi` is replaced by
+the API-only Buy Me a Coffee route listed in [§4](#4-api-service-api-elysia).
 
 ---
 
@@ -600,7 +605,7 @@ All files with `"use server"` directive. These are RPC-style functions called di
 
 | Function | Description |
 |----------|-------------|
-| `claimSupporterStatus(kofiEmail)` | Links a Ko-fi payment to a user account by email, calculates expiry, awards badges |
+| `claimSupporterStatus(email)` | Delegates to the API `POST /v1/me/supporter/claim`, forwarding the browser session cookie and `{ email }`; the API enforces ownership, links the payment, recomputes supporter status and awards the badge |
 
 **File: `app/api/actions/ai.ts`**
 
@@ -666,7 +671,7 @@ These are server actions located in `utils/` that are called from components.
 
 | Category | Count |
 |----------|-------|
-| **API Routes (route.ts)** | **11** |
+| **API Routes (route.ts)** | **10** |
 | **Server Action files** | **47** |
 | **Total exported functions** | **~180+** |
 
@@ -703,3 +708,18 @@ These are server actions located in `utils/` that are called from components.
 5. **Cron** → Elysia has a cron plugin or use an external scheduler
 6. **Webhooks** → Standard POST handlers in Elysia
 7. **File upload** → Elysia supports multipart form data via `@elysiajs/eden` or native `body` parsing
+
+---
+
+## 4. API SERVICE (api/, Elysia)
+
+The standalone Bun + Elysia API in `api/` owns supporter payments and the supporter-claim
+contract. Relevant routes for the Buy Me a Coffee migration:
+
+| Route | Method | Purpose | Source |
+|-------|--------|---------|--------|
+| `/v1/inbound/webhooks/buymeacoffee` | POST | Buy Me a Coffee signed webhook (API only; the System hosts no webhook route). Verifies `x-signature-sha256` HMAC-SHA256 over the raw body, records supporter payments in the provider-neutral ledger, recomputes Supporter status and badge, and sends the Discord notification best-effort | `api/src/inbound/buymeacoffee.ts` |
+| `/v1/me/supporter/claim` | GET, POST | GET reports `can_claim`, the account email and current supporter fields. POST accepts `email` or `bmc_email` (which must match the signed-in account's email, case-insensitive); the retired `kofi_email` field is rejected as a validation error | `api/src/owner-verification/plugin.ts` |
+
+The retired `/v1/inbound/webhooks/kofi` route is removed (owner-approved removal, recorded in
+[`docs/api-changelog.md`](api-changelog.md)).

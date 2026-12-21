@@ -316,6 +316,13 @@
       "when": 1797707000000,
       "tag": "0047_oauth_provider_v17",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797708000000,
+      "tag": "0048_supporter_ledger_and_badge_rename",
+      "breakpoints": true
     }
   ]
 }

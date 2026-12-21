@@ -3,10 +3,8 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { getTableName } from "drizzle-orm"
 import { PgDialect } from "drizzle-orm/pg-core"
-import { NextRequest } from "next/server"
 import { user as authUser } from "@/db/schema"
 
-process.env.KOFI_WEBHOOK_VERIFICATION_TOKEN = "test-token"
 delete process.env.DISCORD_WEBHOOK_URL
 
 /**
@@ -15,7 +13,6 @@ delete process.env.DISCORD_WEBHOOK_URL
  */
 const BATCH_FILES = [
     "app/sitemap.ts",
-    "app/api/webhooks/kofi/route.ts",
     "app/api/cron/daily/check-subscriptions/logic.ts",
     "app/api/profile/[userId]/route.ts",
     "app/community/[slug]/opengraph-image.tsx",
@@ -46,7 +43,6 @@ type QueryRecord = {
 
 let records: QueryRecord[] = []
 let respond: (record: QueryRecord, index: number) => unknown[] = () => []
-const badgeCalls: unknown[] = []
 
 function makeSelectBuilder(record: QueryRecord) {
     const index = records.length - 1
@@ -139,15 +135,7 @@ mock.module("@/db", () => ({
     },
 }))
 
-mock.module("@/utils/badges/badge-logic", () => ({
-    checkAndAwardBadges: (userId: string, flags: unknown) => {
-        badgeCalls.push({ userId, flags })
-        return Promise.resolve([])
-    },
-}))
-
 const { default: sitemap } = await import("@/app/sitemap")
-const { POST } = await import("@/app/api/webhooks/kofi/route")
 const { checkSubscriptions } = await import(
     "@/app/api/cron/daily/check-subscriptions/logic"
 )
@@ -155,7 +143,6 @@ const { checkSubscriptions } = await import(
 beforeEach(() => {
     records = []
     respond = () => []
-    badgeCalls.length = 0
 })
 
 function tableName(table: unknown): string {
@@ -222,87 +209,6 @@ describe("sitemap cutover", () => {
     })
 })
 
-describe("payment webhook cutover", () => {
-    it("still sets supporter status on the authentication user table", async () => {
-        let userSelectCount = 0
-        respond = (record) => {
-            if (record.kind === "select" && record.from === authUser) {
-                userSelectCount++
-                if (userSelectCount === 1) {
-                    return [{ id: "user-1", email: "supporter@example.com" }]
-                }
-                return [
-                    {
-                        isSupporter: false,
-                        supportSince: null,
-                        supporterExpiresAt: null,
-                    },
-                ]
-            }
-            return []
-        }
-
-        const payload = {
-            verification_token: "test-token",
-            message_id: "msg-1",
-            timestamp: "2026-12-11T00:00:00.000Z",
-            type: "Donation",
-            is_public: true,
-            from_name: "Test Supporter",
-            message: "Keep it up",
-            amount: "10.00",
-            url: "https://ko-fi.com/groundsph",
-            email: "supporter@example.com",
-            currency: "USD",
-            is_subscription_payment: false,
-            is_first_subscription_payment: false,
-            kofi_transaction_id: "kofi-1",
-            shop_items: null,
-            tier_name: null,
-            shipping: null,
-        }
-
-        const request = new NextRequest(
-            "https://localhost:3000/api/webhooks/kofi",
-            {
-                method: "POST",
-                headers: { "content-type": "application/x-www-form-urlencoded" },
-                body: new URLSearchParams({
-                    data: JSON.stringify(payload),
-                }).toString(),
-            }
-        )
-
-        const response = await POST(request)
-        const body = (await response.json()) as Record<string, unknown>
-
-        expect(response.status).toBe(200)
-        expect(body.success).toBe(true)
-        expect(body.userFound).toBe(true)
-        expect(body.supporterUpdated).toBe(true)
-
-        const insert = records.find((record) => record.kind === "insert")
-        expect(insert).toBeDefined()
-        expect(tableName(insert!.table)).toBe("supporter_subscriptions")
-        expect((insert!.values as Record<string, unknown>).userId).toBe("user-1")
-
-        const update = records.find((record) => record.kind === "update")
-        expect(update).toBeDefined()
-        expect(tableName(update!.table)).toBe("user")
-        const set = update!.set as Record<string, unknown>
-        expect(set.isSupporter).toBe(true)
-        expect(set.supportSince).toBeInstanceOf(Date)
-        expect(set.supporterExpiresAt).toBeInstanceOf(Date)
-
-        expect(badgeCalls).toHaveLength(1)
-        expect(
-            records
-                .filter((record) => record.kind === "select" && record.from)
-                .map((record) => tableName(record.from))
-        ).not.toContain("profiles")
-    })
-})
-
 describe("scheduled subscription check cutover", () => {
     it("still clears expired supporter status on the authentication user table", async () => {
         const expiredAt = new Date("2026-01-01T00:00:00.000Z")
@@ -345,5 +251,35 @@ describe("scheduled subscription check cutover", () => {
                 .filter((record) => record.kind === "select" && record.from)
                 .map((record) => tableName(record.from))
         ).not.toContain("profiles")
+
+        const badgeLookup = records.find(
+            (record) =>
+                record.kind === "select" &&
+                record.from &&
+                tableName(record.from) === "badge_definitions"
+        )
+        expect(badgeLookup).toBeDefined()
+        const badgeWhere = new PgDialect().sqlToQuery(
+            badgeLookup!.whereCondition as never
+        )
+        expect(badgeWhere.params).toContain("GroundsPH Supporter")
+        expect(badgeWhere.params).not.toContain("Grounds Supporter")
+    })
+
+    it("never sweeps a lifetime supporter whose expiry is null", async () => {
+        respond = () => []
+        await checkSubscriptions()
+
+        const supporterQuery = records.find(
+            (record) => record.kind === "select" && record.from === authUser
+        )
+        expect(supporterQuery).toBeDefined()
+        const compiled = new PgDialect().sqlToQuery(
+            supporterQuery!.whereCondition as never
+        )
+        expect(compiled.sql).toContain("is not null")
+        expect(compiled.sql).toContain("supporter_expires_at")
+        expect(records.some((record) => record.kind === "update")).toBe(false)
+        expect(records.some((record) => record.kind === "delete")).toBe(false)
     })
 })

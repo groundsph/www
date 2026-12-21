@@ -54,7 +54,7 @@ export async function getBadgeByName(
  * Re-run the badge sweep for the signed-in user.
  *
  * Badge rules are evaluated on their natural triggers (check-in, review, cafe
- * approval, Ko-fi webhook). This action exists as a safety net so an account
+ * approval, Buy Me a Coffee webhook). This action exists as a safety net so an account
  * that was active before a rule existed can repair itself by visiting its own
  * profile — it can only ever touch the caller's own badges.
  */

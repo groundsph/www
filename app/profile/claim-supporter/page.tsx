@@ -4,7 +4,7 @@ import ClaimSupporter from "@/components/profile/ClaimSupporter"
 export const metadata: Metadata = {
     title: "Claim Supporter Badge",
     description:
-        "Link your Ko-fi donation to receive your Grounds Supporter badge",
+        "Link your Buy Me a Coffee donation to receive your GroundsPH Supporter badge",
 }
 
 export default function ClaimSupporterPage() {

@@ -133,8 +133,25 @@ A single redeemable code issued from a **Campaign**, held by one person and rede
 _Avoid_: coupon, code, ticket, gift card, pass
 
 **Supporter**:
-A person who has paid to back the platform, and the status and badges that follow from it.
+A person who has paid to back the platform, and the status and badges that follow from it. Status is
+derived from their **Supporter payments** and ends when none of them is valid.
 _Avoid_: patron, donor, subscriber, member
+
+**Supporter payment**:
+One payment recorded from a **Support platform** — a one-time donation, a membership, or a recurring
+donation — kept in the supporter ledger with its provider, its own expiry contribution, and whether
+it was refunded or cancelled.
+_Avoid_: donation (for the stored record), transaction, tip, contribution
+
+**Support platform**:
+An external service through which people pay to back the project. Buy Me a Coffee is the current
+one; Ko-fi is retired. Its signed webhook is the only source of a **Supporter payment**.
+_Avoid_: payment provider, donor site, tip jar; and no provider name used as the concept itself
+
+**GroundsPH Supporter badge**:
+The badge a **Supporter** displays on their profile, held for as long as Supporter status does and
+removed when it lapses. Lifetime payments keep it indefinitely.
+_Avoid_: Grounds Supporter (the retired stored name), supporter badge, donor badge
 
 ### Delivery
 
@@ -171,3 +188,7 @@ _Avoid_: feature-complete, port, migration, rewrite
   proposed `/v1/checkins` and a `checkin_token`. Resolved: the word is banned for the concept. The
   endpoint records a **Visit**; the token is a **Visit token**. "Checking in" survives only as the verb
   a person performs.
+- "Grounds Supporter" was the stored name of the badge while product copy reads **GroundsPH Supporter**.
+  Resolved: the badge is the **GroundsPH Supporter badge**; the old name is retired.
+- "Ko-fi" was used as a word for the support platform itself. Resolved: the concept is a **Support
+  platform**; Ko-fi is retired and Buy Me a Coffee is the current one.

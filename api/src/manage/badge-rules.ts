@@ -8,7 +8,7 @@ export const BADGE_NAME = {
     CONNOISSEUR: "Connoisseur",
     ISLAND_HOPPER: "Island Hopper",
     KAPE_NG_PAMBANSA: "Kape-ng Pambansa",
-    GROUNDS_SUPPORTER: "Grounds Supporter",
+    GROUNDS_SUPPORTER: "GroundsPH Supporter",
     REGULAR: "Regular",
     LOYAL_CUSTOMER: "Loyal Customer",
 } as const
