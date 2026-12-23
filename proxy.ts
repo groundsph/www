@@ -28,26 +28,97 @@ function shouldSkipAuth(pathname: string): boolean {
 }
 
 /**
- * Get authenticated user from session token
+ * Session cookie names Better Auth can set, in preference order. Production
+ * uses the `__Secure-` prefixed name; the unprefixed one is a fallback for
+ * older or non-secure configurations.
  */
-async function getAuthUser(token: string) {
+const SESSION_COOKIE_NAMES = [
+    "__Secure-better-auth.session_token",
+    "better-auth.session_token",
+] as const
+
+/**
+ * Extract every session token the request carries, in preference order.
+ *
+ * A browser can hold both a legacy host-only session cookie (set before
+ * cross-subdomain cookies were enabled) and the current `Domain=grounds.ph`
+ * cookie for the same name, and sends both. Next's `request.cookies.get()`
+ * takes the first match while Better Auth takes the last, so reading a single
+ * cookie can disagree with the client session and bounce a signed-in user to
+ * `/auth`. Collect all candidates; the live session row decides which token
+ * wins. Within a cookie name the last (most recently set) value is preferred,
+ * matching Better Auth's own parser, and `__Secure-` wins over the unprefixed
+ * cookie.
+ */
+function sessionTokensFromRequest(request: NextRequest): string[] {
+    const header = request.headers.get("cookie")
+    if (!header) return []
+
+    const valuesByName = new Map<string, string[]>()
+    for (const part of header.split(";")) {
+        const separator = part.indexOf("=")
+        if (separator === -1) continue
+        const name = part.slice(0, separator).trim()
+        if (!(SESSION_COOKIE_NAMES as readonly string[]).includes(name)) continue
+
+        let rawValue = part.slice(separator + 1).trim()
+        if (
+            rawValue.length >= 2 &&
+            rawValue.startsWith('"') &&
+            rawValue.endsWith('"')
+        ) {
+            rawValue = rawValue.slice(1, -1)
+        }
+
+        let decodedValue = rawValue
+        try {
+            decodedValue = decodeURIComponent(rawValue)
+        } catch {
+            // Malformed percent-encoding: use the raw cookie value.
+        }
+
+        // Signed cookie format is `token.signature`.
+        const signatureIndex = decodedValue.lastIndexOf(".")
+        const token = signatureIndex > 0 ? decodedValue.slice(0, signatureIndex) : decodedValue
+        if (!token) continue
+
+        const values = valuesByName.get(name) ?? []
+        values.push(token)
+        valuesByName.set(name, values)
+    }
+
+    const tokens: string[] = []
+    for (const name of SESSION_COOKIE_NAMES) {
+        const values = valuesByName.get(name)
+        if (!values) continue
+        for (const token of [...values].reverse()) {
+            if (!tokens.includes(token)) tokens.push(token)
+        }
+    }
+    return tokens
+}
+
+/**
+ * Get authenticated user from session tokens, trying each candidate until one
+ * matches a live session row.
+ */
+async function getAuthUser(tokens: string[]) {
     try {
-        // Split token to handle signed cookies (token.signature format)
-        const tokenValue = token.split(".")[0]
+        for (const token of tokens) {
+            const sessionResult = await db
+                .select({
+                    user: user,
+                    session: session,
+                })
+                .from(session)
+                .innerJoin(user, eq(session.userId, user.id))
+                .where(eq(session.token, token))
+                .limit(1)
 
-        const sessionResult = await db
-            .select({
-                user: user,
-                session: session,
-            })
-            .from(session)
-            .innerJoin(user, eq(session.userId, user.id))
-            .where(eq(session.token, tokenValue))
-            .limit(1)
-
-        const validSession = sessionResult[0]
-        if (validSession && new Date(validSession.session.expiresAt) > new Date()) {
-            return validSession.user
+            const validSession = sessionResult[0]
+            if (validSession && new Date(validSession.session.expiresAt) > new Date()) {
+                return validSession.user
+            }
         }
         return null
     } catch (error) {
@@ -89,13 +160,11 @@ export async function proxy(request: NextRequest) {
         return NextResponse.next()
     }
 
-    // Get session token
-    const token =
-        request.cookies.get("better-auth.session_token")?.value ||
-        request.cookies.get("__Secure-better-auth.session_token")?.value
+    // Get session token candidates
+    const tokens = sessionTokensFromRequest(request)
 
     // No token = not authenticated
-    if (!token) {
+    if (tokens.length === 0) {
         if (isProtected) {
             const authUrl = request.nextUrl.clone()
             authUrl.pathname = "/auth"
@@ -106,7 +175,7 @@ export async function proxy(request: NextRequest) {
     }
 
     // Validate session
-    const authUser = await getAuthUser(token)
+    const authUser = await getAuthUser(tokens)
 
     if (!authUser) {
         if (isProtected) {
