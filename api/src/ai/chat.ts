@@ -7,6 +7,7 @@ import {
     sanitizeUpstreamError,
 } from "./config"
 import {
+    MAX_CHAT_HISTORY_MESSAGES,
     defaultChatGenerator,
     defaultExcerptGenerator,
     defaultModelLister,
@@ -17,7 +18,13 @@ import {
 } from "./generation"
 import { notifyMessage, waitForMessageSignal } from "./notify"
 import {
+    invalidateConversation,
+    isConversationInvalidated,
+    onConversationInvalidated,
+} from "./invalidation"
+import {
     createConversation,
+    deleteConversationById,
     findMessageCreatedAt,
     getChatMessage,
     getConversation,
@@ -50,6 +57,10 @@ export interface AiOptions {
     chatGenerator?: ChatGenerator
     excerptGenerator?: ExcerptGenerator
     modelLister?: ModelLister
+    /** Server feature flag for the grounded tool loop. Defaults to AI_TOOL_LOOP_ENABLED (on). */
+    toolLoopEnabled?: boolean
+    toolCallTimeoutMs?: number
+    modelCallTimeoutMs?: number
     /** Static model list for tests and offline demos. */
     models?: string[]
     now?: () => Date
@@ -257,7 +268,7 @@ export async function startChatGeneration(
                 role: message.role,
                 content: message.content as string,
             }))
-            .slice(-20)
+            .slice(-Math.max(0, MAX_CHAT_HISTORY_MESSAGES - 1))
     } else {
         conversation = await createConversation(databaseUrl, {
             sessionId: caller.key,
@@ -350,10 +361,25 @@ async function runDetachedGeneration(input: {
     options: AiOptions
 }): Promise<void> {
     const { databaseUrl, messageId, conversationId, options } = input
+    const toolLoopEnabled =
+        options.toolLoopEnabled ?? readAiConfig().toolLoopEnabled
+    let invalidated = false
+    const isStopped = () => invalidated || isConversationInvalidated(conversationId)
+    const releaseInvalidation = onConversationInvalidated(conversationId, () => {
+        invalidated = true
+        notifyMessage(messageId)
+    })
     const emit = async (eventType: string, data: Record<string, unknown>) => {
-        await persistEvent(databaseUrl, messageId, eventType, data)
+        if (isStopped()) return
+        try {
+            await persistEvent(databaseUrl, messageId, eventType, data)
+        } catch (error) {
+            if (isStopped()) return
+            throw error
+        }
     }
     try {
+        if (isStopped()) return
         await updateChatMessage(databaseUrl, messageId, { status: "streaming" })
         notifyMessage(messageId)
         await emit("progress", {
@@ -361,39 +387,66 @@ async function runDetachedGeneration(input: {
             message: "Thinking...",
             step: 1,
         })
+        if (isStopped()) return
         const generator = options.chatGenerator ?? defaultChatGenerator
-        const result = await generator(input.input, emit)
+        const result = await generator(input.input, emit, {
+            toolLoopEnabled,
+            databaseUrl: databaseUrl ?? process.env.DATABASE_URL,
+            toolCallTimeoutMs: options.toolCallTimeoutMs,
+            modelCallTimeoutMs: options.modelCallTimeoutMs,
+            now: options.now,
+        })
+        if (isStopped()) return
         const content = typeof result?.content === "string" ? result.content : ""
         await emit("complete", { type: "complete", message: content })
+        if (isStopped()) return
 
         const usage =
             input.scope === "on_device"
                 ? await readUsage(databaseUrl, input.caller, options)
                 : await incrementUsage(databaseUrl, input.caller, options)
+        if (isStopped()) return
+        if (toolLoopEnabled) {
+            await emit("remaining", {
+                type: "remaining",
+                remaining: usage.remaining,
+            })
+        }
         await emit("done", {
             type: "done",
             message_id: messageId,
             remaining: usage.remaining,
             usage,
         })
+        if (isStopped()) return
 
         await updateChatMessage(databaseUrl, messageId, {
             status: "completed",
             content,
             error: null,
+            ...(toolLoopEnabled
+                ? {
+                      toolCalls:
+                          result?.toolCalls === undefined ||
+                          result.toolCalls === null
+                              ? null
+                              : result.toolCalls,
+                  }
+                : {}),
         })
         notifyMessage(messageId)
+        if (isStopped()) return
         await touchConversation(databaseUrl, conversationId, { endedAt: new Date() })
     } catch (error) {
+        if (isStopped()) return
+        const rawMessage =
+            error instanceof Error && error.message
+                ? error.message
+                : "An error occurred while processing your message"
         const message =
             error instanceof AiUnavailableError
                 ? "AI service is not configured"
-                : error instanceof Error
-                  ? sanitizeUpstreamError(
-                        0,
-                        error.message || "An error occurred while processing your message",
-                    ).trim()
-                  : "An error occurred while processing your message"
+                : sanitizeUpstreamError(0, "", rawMessage).trim() || rawMessage
         try {
             await emit("error", { type: "error", error: message })
         } catch {
@@ -411,6 +464,8 @@ async function runDetachedGeneration(input: {
                 updateError instanceof Error ? updateError.message : String(updateError),
             )
         }
+    } finally {
+        releaseInvalidation()
     }
 }
 
@@ -440,6 +495,45 @@ export async function getOwnedConversation(
         throw new ApiError("not_found")
     }
     return conversation
+}
+
+export interface DeleteConversationResult {
+    success: true
+    id: string
+    conversation_id: string
+    deleted: boolean
+    already_deleted: boolean
+}
+
+export async function deleteConversation(
+    databaseUrl: string | undefined,
+    caller: AiCaller,
+    conversationId: string,
+): Promise<DeleteConversationResult> {
+    if (!UUID_RE.test(conversationId)) throw new ApiError("not_found")
+    const conversation = await getConversation(databaseUrl, conversationId)
+    if (!conversation) {
+        invalidateConversation(conversationId)
+        return {
+            success: true,
+            id: conversationId,
+            conversation_id: conversationId,
+            deleted: false,
+            already_deleted: true,
+        }
+    }
+    if (!isConversationOwnedBy(conversation, caller)) {
+        throw new ApiError("not_found")
+    }
+    invalidateConversation(conversationId)
+    const deleted = await deleteConversationById(databaseUrl, conversationId)
+    return {
+        success: true,
+        id: conversationId,
+        conversation_id: conversationId,
+        deleted,
+        already_deleted: !deleted,
+    }
 }
 
 export async function listConversations(
@@ -598,6 +692,7 @@ function formatSseEvent(event: ChatEventRow): string {
 
 export function createChatEventStream(input: {
     databaseUrl: string | undefined
+    conversationId: string
     messageId: string
     lastEventId: number
     options: AiOptions
@@ -606,9 +701,21 @@ export function createChatEventStream(input: {
     const encoder = new TextEncoder()
     let closed = false
     let interval: ReturnType<typeof setInterval> | undefined
+    let releaseInvalidation: (() => void) | undefined
+    let closeController: (() => void) | undefined
 
     const stream = new ReadableStream<Uint8Array>({
         async start(controller) {
+            closeController = () => {
+                if (closed) return
+                closed = true
+                if (interval) clearInterval(interval)
+                try {
+                    controller.close()
+                } catch {
+                    // Already closed by the consumer.
+                }
+            }
             const enqueue = (text: string) => {
                 if (closed) return
                 try {
@@ -618,14 +725,22 @@ export function createChatEventStream(input: {
                 }
             }
             try {
-                enqueue("retry: 2000\n\n")
-                enqueue(": connected\n\n")
                 interval = setInterval(() => {
                     enqueue(": keep-alive\n\n")
                 }, runtime.keepAliveMs)
+                releaseInvalidation = onConversationInvalidated(
+                    input.conversationId,
+                    () => {
+                        closeController?.()
+                        notifyMessage(input.messageId)
+                    },
+                )
+                if (closed) return
+                enqueue("retry: 2000\n\n")
+                enqueue(": connected\n\n")
                 let lastId = input.lastEventId
                 for (;;) {
-                    if (closed) break
+                    if (closed || isConversationInvalidated(input.conversationId)) break
                     const events = await listChatEventsAfter(
                         input.databaseUrl,
                         input.messageId,
@@ -665,11 +780,13 @@ export function createChatEventStream(input: {
                     }
                 }
             } finally {
+                releaseInvalidation?.()
                 if (interval) clearInterval(interval)
             }
         },
         cancel() {
             closed = true
+            releaseInvalidation?.()
             notifyMessage(input.messageId)
         },
     })

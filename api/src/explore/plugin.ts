@@ -4,7 +4,10 @@ import { CLIENT_ADDRESS_HEADER } from "../rate-limit"
 import { getCityLandingCafes } from "./city-listing"
 import { getDailyFeatured, getLocationFeatured } from "./featured"
 import { getHiddenGemStatsBySlug } from "./hidden-gems"
-import { getCafeMonthlyLeaderboard } from "./leaderboard"
+import {
+    getCafeMonthlyLeaderboard,
+    getUserMonthlyLeaderboard,
+} from "./leaderboard"
 import {
     extractCoordsFromGoogleMapsUrl,
     getLocationFromIP,
@@ -234,6 +237,23 @@ const leaderboardResponseSchema = t.Object({
     region: nullableString,
 })
 
+const userLeaderboardEntrySchema = t.Object({
+    userId: t.String(),
+    username: t.String(),
+    displayName: t.String(),
+    avatarUrl: nullableString,
+    rank: t.Number(),
+    score: t.Number(),
+    visitCount: t.Number(),
+    cafesVisited: t.Number(),
+})
+
+const userLeaderboardResponseSchema = t.Object({
+    leaderboard: t.Array(userLeaderboardEntrySchema),
+    selectedMonth: t.String(),
+    region: nullableString,
+})
+
 const hiddenGemResponseSchema = t.Object({
     isHiddenGem: t.Boolean(),
     hiddenGemSince: nullableString,
@@ -422,6 +442,38 @@ export function registerExploreRoutes(
         {
             query: leaderboardQuery,
             response: { 200: leaderboardResponseSchema },
+            auth: "public",
+        },
+    )
+
+    app.get(
+        "/v1/explore/leaderboards/users",
+        async ({ query }) => {
+            const q = query as Record<string, unknown>
+            const limit =
+                q.limit === undefined || q.limit === ""
+                    ? 20
+                    : Math.max(
+                          1,
+                          Math.min(
+                              100,
+                              Math.trunc(parseNumber(q.limit, "limit")),
+                          ),
+                      )
+            const yearMonth = (q.year_month ??
+                q.yearMonth ??
+                q.month ??
+                null) as string | null
+            return getUserMonthlyLeaderboard(
+                (query.region as string | null | undefined) ?? null,
+                limit,
+                yearMonth,
+                { now: now() },
+            )
+        },
+        {
+            query: leaderboardQuery,
+            response: { 200: userLeaderboardResponseSchema },
             auth: "public",
         },
     )

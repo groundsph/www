@@ -1,4 +1,5 @@
 export {
+    CAFE_AMENITY_BITS,
     CATALOGUE_MANIFEST_PATH,
     CATALOGUE_SCHEMA_VERSION,
     CATALOGUE_SNAPSHOT_MAX_BYTES,
@@ -14,6 +15,8 @@ export {
     parseCataloguePack,
     thumbnailHash,
     type BuiltCatalogueSnapshot,
+    type CafeAmenities,
+    type CafeAmenityKey,
     type CatalogueCafeRow,
     type CatalogueManifest,
     type CatalogueSnapshot,

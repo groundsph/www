@@ -1,4 +1,4 @@
-import { afterAll, afterEach, describe, expect, test } from "bun:test"
+import { afterAll, afterEach, describe, expect, setSystemTime, test } from "bun:test"
 import { randomUUID } from "node:crypto"
 import { Client } from "pg"
 import { localDatabaseUrl } from "../../__tests__/support"
@@ -34,6 +34,7 @@ const dbUrl = await liveDatabaseUrl()
 if (dbUrl) process.env.DATABASE_URL ??= dbUrl
 
 const { createApp } = await import("../../app")
+const { isCafeOpenNow } = await import("../../tools/time")
 
 const client = dbUrl ? new Client({ connectionString: dbUrl }) : null
 if (client) await client.connect()
@@ -198,7 +199,27 @@ interface ListBody {
         has_more: boolean
         limit: number
     }
+    as_of?: string
 }
+
+const DAY_KEYS = [
+    "sun",
+    "mon",
+    "tue",
+    "wed",
+    "thu",
+    "fri",
+    "sat",
+] as const
+
+function hoursForAllDays(entry: Record<string, unknown>) {
+    return DAY_KEYS.map((day) => ({ day, ...entry }))
+}
+
+// 2026-01-05 is a Monday in Manila (UTC+8).
+const MONDAY_EARLY_MANILA = "2026-01-04T16:30:00.000Z" // Monday 00:30
+const MONDAY_NOON_MANILA = "2026-01-05T04:00:00.000Z" // Monday 12:00
+const TUESDAY_NOON_MANILA = "2026-01-06T04:00:00.000Z" // Tuesday 12:00
 
 async function collectPages(
     app: ReturnType<typeof makeApp>,
@@ -659,6 +680,364 @@ describe("cafe discovery", () => {
                 expect(
                     (detail.body as { error: { code: string } }).error.code,
                 ).toBe("not_found")
+            }
+        },
+    )
+
+    test.skipIf(dbUrl === null)(
+        "open_now filters before pagination so cursor pages are complete and has_more is truthful",
+        async () => {
+            const region = `Open Now Region ${randomUUID()}`
+            const openCafes = []
+            const closedCafes = []
+            for (let index = 0; index < 5; index += 1) {
+                openCafes.push(
+                    await insertCafe({
+                        region,
+                        operatingHours: hoursForAllDays({ is_24_hours: true }),
+                        createdAt: new Date(
+                            Date.parse("2026-01-01T00:00:00.000Z") + index * 1000,
+                        ).toISOString(),
+                    }),
+                )
+            }
+            for (let index = 0; index < 4; index += 1) {
+                closedCafes.push(
+                    await insertCafe({
+                        region,
+                        operatingHours: hoursForAllDays({ is_closed: true }),
+                        createdAt: new Date(
+                            Date.parse("2026-01-01T00:00:00.000Z") +
+                                (index + 10) * 1000,
+                        ).toISOString(),
+                    }),
+                )
+            }
+
+            const app = makeApp()
+            const basePath = `/v1/cafes?region=${encodeURIComponent(region)}&open_now=true&as_of=${encodeURIComponent(MONDAY_NOON_MANILA)}&limit=2`
+            const ids: string[] = []
+            let cursor: string | null = null
+            let pages = 0
+            for (;;) {
+                const path =
+                    cursor === null
+                        ? basePath
+                        : `${basePath}&cursor=${encodeURIComponent(cursor)}`
+                const { response, body } = await request(app, path)
+                expect(response.status).toBe(200)
+                const list = body as ListBody
+                expect(list.as_of).toBe(MONDAY_NOON_MANILA)
+                if (list.page.has_more) {
+                    // A post-filtered short page would violate the limit here.
+                    expect(list.data).toHaveLength(2)
+                    expect(typeof list.page.next_cursor).toBe("string")
+                } else {
+                    expect(list.page.next_cursor).toBeNull()
+                }
+                ids.push(...list.data.map((row) => String(row.id)))
+                pages += 1
+                if (!list.page.has_more || list.page.next_cursor === null) break
+                cursor = list.page.next_cursor
+            }
+
+            expect(pages).toBe(3)
+            expect(ids).toHaveLength(openCafes.length)
+            expect(new Set(ids).size).toBe(ids.length)
+            expect(ids.sort()).toEqual(openCafes.map((cafe) => cafe.id).sort())
+            for (const closed of closedCafes) {
+                expect(ids).not.toContain(closed.id)
+            }
+        },
+    )
+
+    test.skipIf(dbUrl === null)(
+        "count with open_now and the same as_of matches the paginated walk exactly",
+        async () => {
+            const region = `Open Now Count ${randomUUID()}`
+            const openCafes = [
+                await insertCafe({
+                    region,
+                    operatingHours: hoursForAllDays({ is_24_hours: true }),
+                }),
+                await insertCafe({
+                    region,
+                    operatingHours: hoursForAllDays({ is_24_hours: true }),
+                }),
+                await insertCafe({
+                    region,
+                    operatingHours: hoursForAllDays({ is_24_hours: true }),
+                }),
+            ]
+            await insertCafe({
+                region,
+                operatingHours: hoursForAllDays({ is_closed: true }),
+            })
+
+            const app = makeApp()
+            const encodedRegion = encodeURIComponent(region)
+            const encodedAsOf = encodeURIComponent(MONDAY_NOON_MANILA)
+            const countResponse = await request(
+                app,
+                `/v1/cafes/count?region=${encodedRegion}&open_now=true&as_of=${encodedAsOf}`,
+            )
+            expect(countResponse.response.status).toBe(200)
+            const countBody = countResponse.body as {
+                count: number
+                as_of?: string
+            }
+            expect(countBody.as_of).toBe(MONDAY_NOON_MANILA)
+
+            const { rows } = await collectPages(
+                app,
+                `/v1/cafes?region=${encodedRegion}&open_now=true&as_of=${encodedAsOf}&limit=2`,
+            )
+            expect(countBody.count).toBe(rows.length)
+            expect(countBody.count).toBe(openCafes.length)
+        },
+    )
+
+    test.skipIf(dbUrl === null)(
+        "a cursor is rejected when as_of or the filter set changes",
+        async () => {
+            const region = `Open Now Cursor ${randomUUID()}`
+            await insertCafe({
+                region,
+                operatingHours: hoursForAllDays({ is_24_hours: true }),
+                priceLevel: "mid",
+            })
+            await insertCafe({
+                region,
+                operatingHours: hoursForAllDays({ is_24_hours: true }),
+                priceLevel: "mid",
+            })
+
+            const app = makeApp()
+            const encodedRegion = encodeURIComponent(region)
+            const encodedAsOf = encodeURIComponent(MONDAY_NOON_MANILA)
+            const first = await request(
+                app,
+                `/v1/cafes?region=${encodedRegion}&open_now=true&as_of=${encodedAsOf}&limit=1`,
+            )
+            expect(first.response.status).toBe(200)
+            const cursor = (first.body as ListBody).page.next_cursor
+            expect(typeof cursor).toBe("string")
+
+            const same = await request(
+                app,
+                `/v1/cafes?region=${encodedRegion}&open_now=true&as_of=${encodedAsOf}&limit=1&cursor=${encodeURIComponent(cursor!)}`,
+            )
+            expect(same.response.status).toBe(200)
+
+            const differentAsOf = await request(
+                app,
+                `/v1/cafes?region=${encodedRegion}&open_now=true&as_of=${encodeURIComponent(TUESDAY_NOON_MANILA)}&limit=1&cursor=${encodeURIComponent(cursor!)}`,
+            )
+            expect(differentAsOf.response.status).toBe(422)
+            expect(
+                (differentAsOf.body as { error: { code: string } }).error.code,
+            ).toBe("validation_failed")
+
+            const differentFilters = await request(
+                app,
+                `/v1/cafes?region=${encodedRegion}&open_now=true&as_of=${encodedAsOf}&price_level=premium&limit=1&cursor=${encodeURIComponent(cursor!)}`,
+            )
+            expect(differentFilters.response.status).toBe(422)
+            expect(
+                (differentFilters.body as { error: { code: string } }).error.code,
+            ).toBe("validation_failed")
+        },
+    )
+
+    test.skipIf(dbUrl === null)(
+        "open_now follows Manila weekday, 24-hour, closed and overnight wrap rules",
+        async () => {
+            const region = `Open Now Hours ${randomUUID()}`
+            const overnight = await insertCafe({
+                region,
+                operatingHours: hoursForAllDays({
+                    open: "18:00",
+                    close: "02:00",
+                }),
+            })
+            const alwaysOpen = await insertCafe({
+                region,
+                operatingHours: hoursForAllDays({ is_24_hours: true }),
+            })
+            const closed = await insertCafe({
+                region,
+                operatingHours: hoursForAllDays({ is_closed: true }),
+            })
+            const mondayOnly = await insertCafe({
+                region,
+                operatingHours: [
+                    { day: "mon", open: "09:00", close: "17:00" },
+                ],
+            })
+
+            const app = makeApp()
+            const encodedRegion = encodeURIComponent(region)
+            const listAt = async (asOf: string) => {
+                const { response, body } = await request(
+                    app,
+                    `/v1/cafes?region=${encodedRegion}&open_now=true&as_of=${encodeURIComponent(asOf)}&limit=50`,
+                )
+                expect(response.status).toBe(200)
+                return (body as ListBody).data.map((row) => String(row.id))
+            }
+
+            // Monday 00:30 Manila is still inside Sunday's 18:00-02:00 wrap.
+            const earlyIds = await listAt(MONDAY_EARLY_MANILA)
+            expect(earlyIds).toContain(overnight.id)
+            expect(earlyIds).toContain(alwaysOpen.id)
+            expect(earlyIds).not.toContain(closed.id)
+            expect(earlyIds).not.toContain(mondayOnly.id)
+
+            // Monday 12:00 Manila is the daytime gap for the overnight cafe.
+            const noonIds = await listAt(MONDAY_NOON_MANILA)
+            expect(noonIds).toContain(alwaysOpen.id)
+            expect(noonIds).toContain(mondayOnly.id)
+            expect(noonIds).not.toContain(overnight.id)
+            expect(noonIds).not.toContain(closed.id)
+
+            // Tuesday 12:00 Manila is outside the Monday-only schedule, and
+            // the overnight cafe is in its daytime gap on any weekday.
+            const tuesdayIds = await listAt(TUESDAY_NOON_MANILA)
+            expect(tuesdayIds).toContain(alwaysOpen.id)
+            expect(tuesdayIds).not.toContain(overnight.id)
+            expect(tuesdayIds).not.toContain(mondayOnly.id)
+            expect(tuesdayIds).not.toContain(closed.id)
+        },
+    )
+
+    test.skipIf(dbUrl === null)(
+        "tools hours open_now agrees with /v1/cafes open_now for overnight wrap and daytime gap",
+        async () => {
+            const region = `Open Now Parity ${randomUUID()}`
+            const hours = hoursForAllDays({ open: "18:00", close: "02:00" })
+            const overnight = await insertCafe({
+                region,
+                operatingHours: hours,
+            })
+            const app = makeApp()
+            const encodedRegion = encodeURIComponent(region)
+
+            const parityAt = async (asOf: string): Promise<boolean> => {
+                setSystemTime(new Date(asOf))
+                try {
+                    const list = await request(
+                        app,
+                        `/v1/cafes?region=${encodedRegion}&open_now=true&as_of=${encodeURIComponent(asOf)}&limit=50`,
+                    )
+                    expect(list.response.status).toBe(200)
+                    const listIds = (list.body as ListBody).data.map((row) =>
+                        String(row.id),
+                    )
+                    const toolHours = await request(
+                        app,
+                        `/v1/tools/cafes/${overnight.slug}/hours`,
+                    )
+                    expect(toolHours.response.status).toBe(200)
+                    const toolOpenNow = (toolHours.body as { open_now: boolean })
+                        .open_now
+                    expect(listIds.includes(overnight.id)).toBe(toolOpenNow)
+                    return toolOpenNow
+                } finally {
+                    setSystemTime()
+                }
+            }
+
+            // Monday 00:30 Manila: still inside Sunday's 18:00-02:00 wrap.
+            expect(await parityAt(MONDAY_EARLY_MANILA)).toBe(true)
+            // Monday 12:00 Manila: outside both entries (daytime gap).
+            expect(await parityAt(MONDAY_NOON_MANILA)).toBe(false)
+
+            expect(
+                isCafeOpenNow(hours, new Date(MONDAY_EARLY_MANILA)),
+            ).toBe(true)
+            expect(isCafeOpenNow(hours, new Date(MONDAY_NOON_MANILA))).toBe(
+                false,
+            )
+        },
+    )
+
+    test.skipIf(dbUrl === null)(
+        "omitting as_of returns a server-resolved timestamp clients reuse verbatim",
+        async () => {
+            const region = `Open Now Resolved ${randomUUID()}`
+            const alwaysOpen = await insertCafe({
+                region,
+                operatingHours: hoursForAllDays({ is_24_hours: true }),
+            })
+            const app = makeApp()
+            const encodedRegion = encodeURIComponent(region)
+            const before = Date.now()
+            const first = await request(
+                app,
+                `/v1/cafes?region=${encodedRegion}&open_now=true&limit=1`,
+            )
+            expect(first.response.status).toBe(200)
+            const firstBody = first.body as ListBody
+            expect(typeof firstBody.as_of).toBe("string")
+            const resolved = Date.parse(firstBody.as_of!)
+            expect(Number.isNaN(resolved)).toBe(false)
+            expect(resolved).toBeGreaterThanOrEqual(before - 5000)
+            expect(resolved).toBeLessThanOrEqual(Date.now() + 5000)
+            expect(firstBody.data.map((row) => row.id)).toEqual([alwaysOpen.id])
+
+            const encodedAsOf = encodeURIComponent(firstBody.as_of!)
+            const count = await request(
+                app,
+                `/v1/cafes/count?region=${encodedRegion}&open_now=true&as_of=${encodedAsOf}`,
+            )
+            expect(count.response.status).toBe(200)
+            const countBody = count.body as { count: number; as_of?: string }
+            expect(countBody.as_of).toBe(firstBody.as_of)
+            expect(countBody.count).toBe(1)
+
+            const reuse = await request(
+                app,
+                `/v1/cafes?region=${encodedRegion}&open_now=true&as_of=${encodedAsOf}&limit=1`,
+            )
+            expect(reuse.response.status).toBe(200)
+            expect((reuse.body as ListBody).as_of).toBe(firstBody.as_of)
+        },
+    )
+
+    test.skipIf(dbUrl === null)(
+        "requests without open_now keep the pre-change response shape",
+        async () => {
+            const region = `Open Now Legacy ${randomUUID()}`
+            await insertCafe({ region })
+            const app = makeApp()
+            const encodedRegion = encodeURIComponent(region)
+
+            for (const suffix of [
+                "",
+                "&open_now=false",
+            ]) {
+                const list = await request(
+                    app,
+                    `/v1/cafes?region=${encodedRegion}${suffix}&limit=50`,
+                )
+                expect(list.response.status).toBe(200)
+                const listBody = list.body as Record<string, unknown>
+                expect(Object.keys(listBody).sort()).toEqual(["data", "page"])
+                expect(listBody.as_of).toBeUndefined()
+                expect(
+                    Object.keys(
+                        listBody.page as Record<string, unknown>,
+                    ).sort(),
+                ).toEqual(["has_more", "limit", "next_cursor"])
+
+                const count = await request(
+                    app,
+                    `/v1/cafes/count?region=${encodedRegion}${suffix}`,
+                )
+                expect(count.response.status).toBe(200)
+                const countBody = count.body as Record<string, unknown>
+                expect(Object.keys(countBody)).toEqual(["count"])
+                expect(countBody.as_of).toBeUndefined()
             }
         },
     )

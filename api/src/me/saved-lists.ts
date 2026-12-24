@@ -1,6 +1,6 @@
 import { t } from "elysia"
 import { and, eq, inArray, sql } from "drizzle-orm"
-import { cafeVisits, cafes, user } from "@/db/schema"
+import { cafeVisits, cafes, favoriteIdempotencyKeys, user } from "@/db/schema"
 import { omitTestCafes } from "@/utils/filters"
 import { getDatabase } from "../db"
 import { ApiError } from "../contract/errors"
@@ -73,6 +73,22 @@ const visitedListResponseSchema = t.Object({
 const toggleWishlistResponseSchema = t.Object({ added: t.Boolean() })
 const toggleFavoriteResponseSchema = t.Object({ favorited: t.Boolean() })
 const toggleVisitedResponseSchema = t.Object({ visited: t.Boolean() })
+
+const setFavoriteBodySchema = t.Object({ favorited: t.Boolean() })
+const setFavoriteHeadersSchema = t.Object({
+    "idempotency-key": t.String({ minLength: 1, maxLength: 255 }),
+})
+
+function parseSetFavoriteBody(body: unknown): { favorited: boolean } {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+        failValidation("body", "A JSON object body is required.")
+    }
+    const record = body as Record<string, unknown>
+    if (typeof record.favorited !== "boolean") {
+        failValidation("favorited", "favorited must be a boolean.")
+    }
+    return { favorited: record.favorited }
+}
 
 const visitSchema = t.Object({
     cafeId: t.String(),
@@ -147,6 +163,23 @@ function visitEntries(value: unknown): PassportVisit[] {
 function requireViewer(viewer: Viewer | null): Viewer {
     if (!viewer) throw new ApiError("unauthenticated")
     return viewer
+}
+
+function readIdempotencyKey(request: Request): string {
+    const raw = request.headers.get("idempotency-key")
+    const key = raw?.trim() ?? ""
+    if (key.length === 0 || key.length > 255) {
+        failValidation(
+            "idempotency-key",
+            "Idempotency key must be between 1 and 255 characters",
+        )
+    }
+    return key
+}
+
+function parseStoredResponse<T>(value: unknown): T {
+    if (typeof value === "string") return JSON.parse(value) as T
+    return value as T
 }
 
 async function loadPassport(userId: string): Promise<Record<string, unknown> | null> {
@@ -307,6 +340,87 @@ export async function toggleSavedList(
     })
 }
 
+export async function setFavorite(input: {
+    userId: string
+    cafeId: string
+    favorited: boolean
+    idempotencyKey: string
+}): Promise<{ favorited: boolean }> {
+    if (!UUID_RE.test(input.cafeId)) throw new ApiError("not_found")
+    const idempotencyKey = input.idempotencyKey.trim()
+    if (idempotencyKey.length === 0 || idempotencyKey.length > 255) {
+        failValidation(
+            "idempotency-key",
+            "Idempotency key must be between 1 and 255 characters",
+        )
+    }
+    const operation = `set_favourite:${input.cafeId}`
+    const db = getDatabase()
+
+    return db.transaction(async (tx) => {
+        await tx.execute(
+            sql`SELECT pg_advisory_xact_lock(hashtextextended(${`favourites:set:${input.userId}:${operation}:${idempotencyKey}`}, 0))`,
+        )
+        const [existing] = await tx
+            .select({
+                responseBody: favoriteIdempotencyKeys.responseBody,
+            })
+            .from(favoriteIdempotencyKeys)
+            .where(
+                and(
+                    eq(favoriteIdempotencyKeys.userId, input.userId),
+                    eq(favoriteIdempotencyKeys.operation, operation),
+                    eq(favoriteIdempotencyKeys.idempotencyKey, idempotencyKey),
+                ),
+            )
+            .limit(1)
+        if (existing) {
+            return parseStoredResponse<{ favorited: boolean }>(
+                existing.responseBody,
+            )
+        }
+
+        const [cafe] = await tx
+            .select({ id: cafes.id })
+            .from(cafes)
+            .where(eq(cafes.id, input.cafeId))
+            .limit(1)
+        if (!cafe) throw new ApiError("not_found")
+
+        const [existingRow] = await tx
+            .select({ passport: user.passport })
+            .from(user)
+            .where(eq(user.id, input.userId))
+            .limit(1)
+            .for("update")
+        if (!existingRow) throw new ApiError("not_found")
+
+        const raw = passportRecord(existingRow.passport)
+        const base = raw ?? defaultPassport("favourite")
+        const ids = new Set(stringArray(base.favorite_ids))
+        if (input.favorited) {
+            ids.add(input.cafeId)
+        } else {
+            ids.delete(input.cafeId)
+        }
+        const next = {
+            ...base,
+            favorite_ids: Array.from(ids),
+        }
+        await tx.update(user).set({ passport: next }).where(eq(user.id, input.userId))
+        const body = { favorited: ids.has(input.cafeId) }
+
+        await tx.insert(favoriteIdempotencyKeys).values({
+            userId: input.userId,
+            operation,
+            idempotencyKey,
+            responseStatus: 200,
+            responseBody: body,
+        })
+        return body
+    })
+}
+
 async function visitStatsFor(userId: string): Promise<{
     visit_count: number
     cafes_visited: number
@@ -418,6 +532,45 @@ export function registerSavedListRoutes(app: RouteRegistrar): void {
                 summary: "Add or remove a cafe from the caller's favourites",
             },
         },
+    )
+
+    app.put(
+        apiPath("/me/favourites/:cafeId"),
+        async ({
+            viewer,
+            params,
+            body,
+            request,
+        }: {
+            viewer: Viewer | null
+            params: { cafeId: string }
+            body: { favorited: boolean }
+            request: Request
+        }) => {
+            const current = requireViewer(viewer)
+            const parsed = parseSetFavoriteBody(body)
+            return setFavorite({
+                userId: current.id,
+                cafeId: params.cafeId,
+                favorited: parsed.favorited,
+                idempotencyKey: readIdempotencyKey(request),
+            })
+        },
+        {
+            params: cafeParamsSchema,
+            headers: setFavoriteHeadersSchema,
+            auth: "session",
+            response: { 200: toggleFavoriteResponseSchema },
+            detail: {
+                tags: ["me"],
+                summary: "Set whether a cafe is in the caller's favourites",
+                "x-request-body": {
+                    contentType: "application/json",
+                    required: true,
+                    schema: setFavoriteBodySchema,
+                },
+            },
+        } as never,
     )
 
     app.get(

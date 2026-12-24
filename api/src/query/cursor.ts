@@ -9,6 +9,7 @@ export interface DecodedCursor {
     readonly direction: SortDirection
     readonly value: CursorValue
     readonly id: string | number
+    readonly binding?: string
 }
 
 interface CursorPayload {
@@ -16,6 +17,7 @@ interface CursorPayload {
     readonly d: SortDirection
     readonly v: CursorValue
     readonly i: string | number
+    readonly b?: string
 }
 
 const CURSOR_PATTERN = /^[A-Za-z0-9_-]+$/
@@ -33,6 +35,7 @@ export function encodeCursor(cursor: DecodedCursor): string {
         d: cursor.direction,
         v: cursor.value,
         i: cursor.id,
+        ...(cursor.binding !== undefined ? { b: cursor.binding } : {}),
     }
     return Buffer.from(JSON.stringify(payload), "utf8").toString("base64url")
 }
@@ -74,11 +77,18 @@ export function decodeCursor(raw: string): DecodedCursor {
     if (!isValidId) {
         failValidation("cursor", "Cursor is malformed.")
     }
+    if (
+        payload.b !== undefined &&
+        (typeof payload.b !== "string" || payload.b.length === 0)
+    ) {
+        failValidation("cursor", "Cursor is malformed.")
+    }
 
     return {
         sort: payload.s,
         direction: payload.d,
         value: payload.v,
         id: payload.i as string | number,
+        ...(typeof payload.b === "string" ? { binding: payload.b } : {}),
     }
 }

@@ -133,6 +133,15 @@ export function schemaProperties(input: unknown): Record<string, JsonSchema> {
     return properties as Record<string, JsonSchema>
 }
 
+function canonicalHeaderName(name: string): string {
+    return name
+        .split("-")
+        .map((part) =>
+            part.length > 0 ? part[0]!.toUpperCase() + part.slice(1) : part,
+        )
+        .join("-")
+}
+
 export function toParameters(
     raw: unknown,
     location: ParameterLocation,
@@ -147,6 +156,8 @@ export function toParameters(
     )
 
     return Object.entries(properties).map(([name, property]) => {
+        const parameterName =
+            location === "header" ? canonicalHeaderName(name) : name
         const paramSchema: JsonSchema = { ...property }
         const description =
             typeof paramSchema.description === "string"
@@ -160,7 +171,7 @@ export function toParameters(
                   ? false
                   : requiredNames.has(name)
         const parameter: ParameterObject = {
-            name,
+            name: parameterName,
             in: location,
             required,
             schema: paramSchema,

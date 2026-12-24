@@ -272,6 +272,198 @@ const toolBlogSearchItemSchema = t.Object({
 
 const toolBlogSearchSchema = t.Array(toolBlogSearchItemSchema)
 
+const toolNullableString = t.Union([t.String(), t.Null()])
+const toolNullableNumber = t.Union([t.Number(), t.Null()])
+
+const toolCafeMenuSchema = t.Object({
+    slug: t.String(),
+    name: t.String(),
+    category: toolNullableString,
+    items: t.Array(
+        t.Object({
+            name: t.String(),
+            category: t.String(),
+            price: t.Number(),
+            description: toolNullableString,
+            is_signature: t.Boolean(),
+        }),
+    ),
+    truncated: t.Boolean(),
+})
+
+const toolCafeReviewAuthorSchema = t.Object({
+    display_name: t.String(),
+    username: t.String(),
+})
+
+const toolCafeReviewsSchema = t.Object({
+    slug: t.String(),
+    name: t.String(),
+    average_rating: toolNullableNumber,
+    total_reviews: t.Number(),
+    reviews: t.Array(
+        t.Object({
+            id: t.String(),
+            rating: t.Number(),
+            comment: t.String(),
+            created_at: t.String(),
+            verified_visit: t.Boolean(),
+            likes: t.Number(),
+            author: t.Union([toolCafeReviewAuthorSchema, t.Null()]),
+        }),
+    ),
+    truncated: t.Boolean(),
+})
+
+const toolCafeHoursSchema = t.Object({
+    slug: t.String(),
+    name: t.String(),
+    schedule: t.Object({
+        mon: t.String(),
+        tue: t.String(),
+        wed: t.String(),
+        thu: t.String(),
+        fri: t.String(),
+        sat: t.String(),
+        sun: t.String(),
+    }),
+    open_now: t.Boolean(),
+    timezone: t.String(),
+})
+
+const toolEventSchema = t.Array(
+    t.Object({
+        id: t.String(),
+        title: t.String(),
+        description: toolNullableString,
+        start_date: t.String(),
+        end_date: toolNullableString,
+        location_name: toolNullableString,
+        city: toolNullableString,
+        province: toolNullableString,
+        ticket_link: toolNullableString,
+        is_national: t.Boolean(),
+        cafe_slug: toolNullableString,
+    }),
+)
+
+const toolHiddenGemsSchema = t.Array(
+    t.Object({
+        slug: t.String(),
+        name: t.String(),
+        city: t.String(),
+        province: t.String(),
+        rating: toolNullableNumber,
+        reviews: t.Number(),
+        finding_hint: t.Optional(t.String()),
+        url: t.String(),
+    }),
+)
+
+const toolFeatureSearchSchema = t.Array(toolCafeSearchItemSchema)
+
+const toolTopRatedSchema = t.Array(
+    t.Object({
+        slug: t.String(),
+        name: t.String(),
+        city: t.String(),
+        rating: toolNullableNumber,
+        reviews: t.Number(),
+        price: t.String(),
+        open_now: t.Boolean(),
+        url: t.String(),
+    }),
+)
+
+const toolCitiesSchema = t.Array(
+    t.Object({
+        city: t.String(),
+        province: t.String(),
+        count: t.Number(),
+    }),
+)
+
+const toolCafeStatsSchema = t.Object({
+    scope: t.String(),
+    city: toolNullableString,
+    total_cafes: t.Number(),
+    total_cities: t.Number(),
+    average_rating: toolNullableNumber,
+    cafes_with_wifi: t.Number(),
+    cafes_with_aircon: t.Number(),
+    cafes_pet_friendly: t.Number(),
+    cafes_work_friendly: t.Number(),
+    hidden_gems: t.Number(),
+    verified_cafes: t.Number(),
+})
+
+const toolCafeCompareViewSchema = t.Union([
+    t.Object({
+        slug: t.String(),
+        name: t.String(),
+        city: t.String(),
+        prov: t.String(),
+        addr: t.String(),
+        desc: t.Optional(t.String()),
+        price: t.String(),
+        style: toolNullableString,
+        rating: toolNullableNumber,
+        reviews: t.Number(),
+        open_now: t.Boolean(),
+        amenities: t.Array(t.String()),
+        url: t.String(),
+    }),
+    t.Null(),
+])
+
+const toolCompareCafesSchema = t.Object({
+    cafe_a: toolCafeCompareViewSchema,
+    cafe_b: toolCafeCompareViewSchema,
+})
+
+const toolCompareMenuSchema = t.Object({
+    items: t.Array(
+        t.Object({
+            id: t.String(),
+            cafe_slug: t.String(),
+            cafe_name: t.String(),
+            name: t.String(),
+            category: t.String(),
+            price: t.Number(),
+            description: toolNullableString,
+            is_signature: t.Boolean(),
+            url: t.String(),
+        }),
+    ),
+    price_range: t.Union([
+        t.Object({
+            min: t.Number(),
+            max: t.Number(),
+        }),
+        t.Null(),
+    ]),
+    avg_price: toolNullableNumber,
+})
+
+const toolGroundsInfoSchema = t.Object({
+    platform: t.String(),
+    url: t.String(),
+    description: t.String(),
+    features: t.Array(
+        t.Object({
+            name: t.String(),
+            description: t.String(),
+        }),
+    ),
+    how_to: t.Array(
+        t.Object({
+            action: t.String(),
+            steps: t.Array(t.String()),
+        }),
+    ),
+    notes: t.Array(t.String()),
+})
+
 const flagsSchema = t.Object({
     flags: t.Record(t.String(), t.Boolean()),
     build: t.Object({
@@ -475,6 +667,102 @@ export function createApp(options: CreateAppOptions = {}) {
         detail: {
             tags: ["tools"],
             summary: "Compact published blog search for grounding",
+        },
+    })
+    app.get("/v1/tools/cafes/:slug/menu", tools.getCafeMenu, {
+        response: { 200: toolCafeMenuSchema },
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Compact public cafe menu for grounding",
+        },
+    })
+    app.get("/v1/tools/cafes/:slug/reviews", tools.getCafeReviews, {
+        response: { 200: toolCafeReviewsSchema },
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Compact public cafe reviews summary for grounding",
+        },
+    })
+    app.get("/v1/tools/cafes/:slug/hours", tools.getCafeHours, {
+        response: { 200: toolCafeHoursSchema },
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Compact weekly cafe hours and open status for grounding",
+        },
+    })
+    app.get("/v1/tools/events", tools.listUpcomingEvents, {
+        response: { 200: toolEventSchema },
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Upcoming public coffee events for grounding",
+        },
+    })
+    app.get("/v1/tools/hidden-gems", tools.findHiddenGems, {
+        response: { 200: toolHiddenGemsSchema },
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Curated hidden-gem cafes for grounding",
+        },
+    })
+    app.get("/v1/tools/search/features", tools.searchCafesWithFeatures, {
+        response: { 200: toolFeatureSearchSchema },
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Structured amenity, price, and style cafe search",
+        },
+    })
+    app.get("/v1/tools/top-rated", tools.getTopRated, {
+        response: { 200: toolTopRatedSchema },
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Top rated public cafes in a city",
+        },
+    })
+    app.get("/v1/tools/cities", tools.listCities, {
+        response: { 200: toolCitiesSchema },
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Public cities with cafe counts",
+        },
+    })
+    app.get("/v1/tools/stats", tools.getCafeStats, {
+        response: { 200: toolCafeStatsSchema },
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Aggregate public cafe statistics",
+        },
+    })
+    app.get("/v1/tools/compare/cafes", tools.compareCafes, {
+        response: { 200: toolCompareCafesSchema },
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Side-by-side compact comparison of two public cafes",
+        },
+    })
+    app.get("/v1/tools/compare/menu", tools.compareMenuItems, {
+        response: { 200: toolCompareMenuSchema },
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Side-by-side comparison of two to four menu items",
+        },
+    })
+    app.get("/v1/tools/grounds-info", tools.getGroundsInfo, {
+        response: { 200: toolGroundsInfoSchema },
+        auth: "public",
+        detail: {
+            tags: ["tools"],
+            summary: "Static GroundsPH platform information document",
         },
     })
 

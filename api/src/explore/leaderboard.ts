@@ -1,6 +1,7 @@
 import { toStoredThumbnail } from "./cafe-mapper"
 import { queryRows } from "./database"
 import { omitTestCafes, publicCafeWhere } from "./filters"
+import { computeUserLeaderboardLive } from "../manage/system/leaderboards"
 import {
     currentMonthKey,
     formatYearMonthKey,
@@ -296,6 +297,151 @@ export async function getCafeMonthlyLeaderboard(
             ...entry,
             nationwideRank: regionFilter ? (nationwideRankMap.get(entry.cafeId) ?? null) : null,
         })),
+        selectedMonth,
+        region: regionFilter,
+    }
+}
+
+export interface UserLeaderboardEntry {
+    userId: string
+    username: string
+    displayName: string
+    avatarUrl: string | null
+    rank: number
+    score: number
+    visitCount: number
+    cafesVisited: number
+}
+
+interface UserSnapshotRow {
+    rank: number
+    user_id: string | null
+    username: string | null
+    display_name: string
+    avatar_url: string | null
+    score: number | string
+    visit_count: number | null
+    cafes_visited: number | null
+}
+
+function toPublicUserEntry(entry: UserLeaderboardEntry): UserLeaderboardEntry {
+    return {
+        userId: entry.userId,
+        username: entry.username,
+        displayName: entry.displayName,
+        avatarUrl: entry.avatarUrl,
+        rank: entry.rank,
+        score: Math.round(Number(entry.score)),
+        visitCount: entry.visitCount,
+        cafesVisited: entry.cafesVisited,
+    }
+}
+
+async function computeUserLeaderboardCore(
+    region: string | null,
+    limit: number,
+    yearMonth: string,
+    options: { computeLive?: boolean; now?: Date } = {},
+): Promise<UserLeaderboardEntry[]> {
+    const now = options.now ?? new Date()
+    const resolved = resolveLeaderboardMonth(yearMonth, now)
+    const selectedMonth = formatYearMonthKey(resolved)
+    const isCurrentMonth = selectedMonth === currentMonthKey(now)
+
+    if (isCurrentMonth || options.computeLive) {
+        return (
+            await computeUserLeaderboardLive(selectedMonth, region, limit)
+        ).map(toPublicUserEntry)
+    }
+
+    const params: unknown[] = [selectedMonth]
+    let regionClause = ""
+    if (region) {
+        params.push(region)
+        regionClause = ` AND monthly_leaderboard_snapshots.region = $${params.length}`
+    } else {
+        regionClause = " AND monthly_leaderboard_snapshots.region IS NULL"
+    }
+    params.push(limit)
+    const limitPlaceholder = `$${params.length}`
+
+    const snapshotResults = await queryRows<UserSnapshotRow>(
+        `SELECT
+            monthly_leaderboard_snapshots.rank,
+            monthly_leaderboard_snapshots.user_id,
+            "user".username,
+            "user".name AS display_name,
+            "user".image AS avatar_url,
+            monthly_leaderboard_snapshots.score,
+            monthly_leaderboard_snapshots.visit_count,
+            monthly_leaderboard_snapshots.cafes_visited
+         FROM monthly_leaderboard_snapshots
+         INNER JOIN "user" ON "user".id = monthly_leaderboard_snapshots.user_id
+         WHERE monthly_leaderboard_snapshots.year_month = $1
+           AND monthly_leaderboard_snapshots.type = 'user'
+           AND coalesce("user".is_private, false) = false
+           ${regionClause}
+         ORDER BY monthly_leaderboard_snapshots.rank
+         LIMIT ${limitPlaceholder}`,
+        params,
+    )
+
+    if (snapshotResults.length === 0) {
+        return (
+            await computeUserLeaderboardLive(selectedMonth, region, limit)
+        ).map(toPublicUserEntry)
+    }
+
+    const seenUserIds = new Set<string>()
+    const leaderboard: UserLeaderboardEntry[] = []
+    for (const row of snapshotResults) {
+        if (!row.user_id || seenUserIds.has(row.user_id)) continue
+        seenUserIds.add(row.user_id)
+        leaderboard.push({
+            userId: row.user_id,
+            username: row.username ?? "",
+            displayName: row.display_name,
+            avatarUrl: row.avatar_url,
+            rank: row.rank,
+            score: Math.round(Number(row.score)),
+            visitCount: row.visit_count ?? 0,
+            cafesVisited: row.cafes_visited ?? 0,
+        })
+    }
+    return leaderboard
+}
+
+/**
+ * Monthly user leaderboard, live for the current Manila month and read from
+ * the stored snapshot for a past one with a live historical fallback. Reads
+ * never write snapshots, and entries expose only the approved public fields.
+ */
+export async function getUserMonthlyLeaderboard(
+    region?: string | null,
+    limit: number = 20,
+    yearMonth?: string | null,
+    options: { computeLive?: boolean; now?: Date } = {},
+): Promise<{
+    leaderboard: UserLeaderboardEntry[]
+    selectedMonth: string
+    region: string | null
+}> {
+    const now = options.now ?? new Date()
+    const resolved = resolveLeaderboardMonth(yearMonth, now)
+    const selectedMonth = formatYearMonthKey(resolved)
+    const regionFilter = region || null
+    const normalizedLimit = Number.isFinite(limit) ? Math.trunc(limit) : 20
+    const safeLimit = Math.max(1, Math.min(100, normalizedLimit))
+
+    const leaderboard = await computeUserLeaderboardCore(
+        regionFilter,
+        safeLimit,
+        selectedMonth,
+        { computeLive: options.computeLive, now },
+    )
+
+    return {
+        leaderboard,
         selectedMonth,
         region: regionFilter,
     }

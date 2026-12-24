@@ -146,6 +146,19 @@ export async function getConversation(
     })
 }
 
+export async function deleteConversationById(
+    databaseUrl: string | undefined,
+    id: string,
+): Promise<boolean> {
+    return withAiClient(databaseUrl, async (client) => {
+        const result = await client.query(
+            "DELETE FROM chat_conversations WHERE id = $1 RETURNING id",
+            [id],
+        )
+        return result.rows.length > 0
+    })
+}
+
 export async function touchConversation(
     databaseUrl: string | undefined,
     id: string,

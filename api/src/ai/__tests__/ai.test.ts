@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { randomUUID } from "node:crypto"
 import { Client } from "pg"
+import { readFileSync } from "node:fs"
 import { localDatabaseUrl } from "../../__tests__/support"
 import type { MediaObjectStorage } from "../../media"
+import { getChatSystemPrompt } from "@/utils/ai/tool-definitions"
 
 setDefaultTimeout(30_000)
 
@@ -327,6 +329,31 @@ async function pollOcrJob(
     throw new Error("OCR job did not finish")
 }
 
+async function readRemaining(
+    reader: { read: () => Promise<{ done: boolean; value?: Uint8Array }> },
+    timeoutMs = 3000,
+): Promise<string> {
+    const decoder = new TextDecoder()
+    let buffer = ""
+    const deadline = Date.now() + timeoutMs
+    while (Date.now() < deadline) {
+        let timer: ReturnType<typeof setTimeout> | undefined
+        const result = await Promise.race([
+            reader.read(),
+            new Promise<{ timeout: true }>((resolve) => {
+                timer = setTimeout(() => resolve({ timeout: true }), Math.max(1, deadline - Date.now()))
+            }),
+        ])
+        if (timer) clearTimeout(timer)
+        if ("timeout" in result) {
+            throw new Error(`Timed out waiting for stream close. Buffer: ${buffer}`)
+        }
+        if (result.done) break
+        buffer += decoder.decode(result.value, { stream: true })
+    }
+    return buffer
+}
+
 function controlledGenerator(options: { chunks?: string[]; holdAfterFirst?: boolean } = {}) {
     const chunks = options.chunks ?? ["Hello ", "world"]
     let release!: () => void
@@ -349,6 +376,260 @@ function controlledGenerator(options: { chunks?: string[]; holdAfterFirst?: bool
 }
 
 const describeDb = liveDatabaseUrl ? describe : describe.skip
+
+function captureUpstream() {
+    const calls: Array<{ url: string; body: any }> = []
+    const original = globalThis.fetch
+    globalThis.fetch = (async (url: any, init: any) => {
+        calls.push({
+            url: String(url),
+            body: init?.body ? JSON.parse(String(init.body)) : null,
+        })
+        return new Response(
+            JSON.stringify({ choices: [{ message: { content: "ok" } }] }),
+            { status: 200, headers: { "content-type": "application/json" } },
+        )
+    }) as typeof fetch
+    return {
+        calls,
+        restore: () => {
+            globalThis.fetch = original
+        },
+    }
+}
+
+function scriptedUpstream(
+    responder: (call: number, body: any) => unknown,
+) {
+    const calls: Array<{ url: string; body: any }> = []
+    const original = globalThis.fetch
+    globalThis.fetch = (async (url: any, init: any) => {
+        const body = init?.body ? JSON.parse(String(init.body)) : null
+        calls.push({ url: String(url), body })
+        const next = await responder(calls.length, body)
+        if (next instanceof Response) return next
+        if (next === "PENDING") return new Promise<Response>(() => {})
+        return new Response(JSON.stringify(next), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+        })
+    }) as typeof fetch
+    return {
+        calls,
+        restore: () => {
+            globalThis.fetch = original
+        },
+    }
+}
+
+async function withAiEnv<T>(
+    overrides: Record<string, string | undefined>,
+    fn: () => Promise<T>,
+): Promise<T> {
+    const keys = new Set([
+        "OPENAI_COMPATIBLE_BASE_URL",
+        "OPENAI_COMPATIBLE_API_KEY",
+        "OPENAI_COMPATIBLE_MODEL",
+        "AI_TOOL_LOOP_ENABLED",
+        ...Object.keys(overrides),
+    ])
+    const previous = new Map<string, string | undefined>()
+    for (const key of keys) previous.set(key, process.env[key])
+    for (const [key, value] of Object.entries(overrides)) {
+        if (value === undefined) delete process.env[key]
+        else process.env[key] = value
+    }
+    try {
+        return await fn()
+    } finally {
+        for (const [key, value] of previous) {
+            if (value === undefined) delete process.env[key]
+            else process.env[key] = value
+        }
+    }
+}
+
+async function seedLoopCafe(input: {
+    name: string
+    slug: string
+    city: string
+    lat?: number
+    lng?: number
+    hasWifi?: boolean
+}): Promise<{ id: string; slug: string }> {
+    const id = randomUUID()
+    const openAllDay = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map(
+        (day) => ({ day, open: "00:00", close: "23:59", is_24_hours: true }),
+    )
+    await withClient(async (client) => {
+        await client.query(
+            `INSERT INTO cafes
+                (id, name, slug, address_display, city_municipality, province, region,
+                 price_level, lat, lng, owner_ids, is_published, is_active, is_test,
+                 has_wifi, operating_hours)
+             VALUES ($1, $2, $3, '123 Loop Street', $4, 'Cebu', 'Central Visayas',
+                     'mid', $5, $6, '{}'::uuid[], true, true, false, $7, $8)`,
+            [
+                id,
+                input.name,
+                input.slug,
+                input.city,
+                input.lat ?? null,
+                input.lng ?? null,
+                input.hasWifi ?? null,
+                JSON.stringify(openAllDay),
+            ],
+        )
+    })
+    createdCafeIds.push(id)
+    return { id, slug: input.slug }
+}
+
+describe("Chat generation input contract", () => {
+    test("the system prompt is the shared Marble persona with the configured model name", async () => {
+        const previousBase = process.env.OPENAI_COMPATIBLE_BASE_URL
+        const previousKey = process.env.OPENAI_COMPATIBLE_API_KEY
+        const previousModel = process.env.OPENAI_COMPATIBLE_MODEL
+        process.env.OPENAI_COMPATIBLE_BASE_URL = "https://ai.test/v1"
+        process.env.OPENAI_COMPATIBLE_API_KEY = "test-key"
+        process.env.OPENAI_COMPATIBLE_MODEL = "gpt-4o-mini"
+        const upstream = captureUpstream()
+        try {
+            const { defaultChatGenerator } = await import("../generation")
+            await defaultChatGenerator(
+                {
+                    message: "Where can I get good coffee?",
+                    messageId: randomUUID(),
+                    conversationId: randomUUID(),
+                    sessionId: "test-session",
+                    subjectKey: "user:test",
+                    history: [],
+                },
+                () => {},
+            )
+            expect(upstream.calls.length).toBe(1)
+            const messages = upstream.calls[0].body.messages
+            const system = messages.find((message: any) => message.role === "system")
+            expect(system.content).toBe(getChatSystemPrompt("gpt-4o-mini"))
+            expect(system.content).toContain(
+                "You are Marble, the friendly and knowledgeable cafe guide for GroundsPH",
+            )
+            expect(system.content).toContain("You are powered by the gpt-4o-mini model.")
+            expect(upstream.calls[0].body.model).toBe("gpt-4o-mini")
+        } finally {
+            upstream.restore()
+            if (previousBase === undefined) delete process.env.OPENAI_COMPATIBLE_BASE_URL
+            else process.env.OPENAI_COMPATIBLE_BASE_URL = previousBase
+            if (previousKey === undefined) delete process.env.OPENAI_COMPATIBLE_API_KEY
+            else process.env.OPENAI_COMPATIBLE_API_KEY = previousKey
+            if (previousModel === undefined) delete process.env.OPENAI_COMPATIBLE_MODEL
+            else process.env.OPENAI_COMPATIBLE_MODEL = previousModel
+        }
+    })
+
+    test("a conversation with 40 prior messages sends the latest 19 prior messages plus the current message once", async () => {
+        const previousBase = process.env.OPENAI_COMPATIBLE_BASE_URL
+        const previousKey = process.env.OPENAI_COMPATIBLE_API_KEY
+        process.env.OPENAI_COMPATIBLE_BASE_URL = "https://ai.test/v1"
+        process.env.OPENAI_COMPATIBLE_API_KEY = "test-key"
+        const upstream = captureUpstream()
+        try {
+            const { defaultChatGenerator } = await import("../generation")
+            const history = Array.from({ length: 40 }, (_, index) => ({
+                role: index % 2 === 0 ? "user" : "assistant",
+                content: `prior-${index}`,
+            }))
+            await defaultChatGenerator(
+                {
+                    message: "current-question",
+                    messageId: randomUUID(),
+                    conversationId: randomUUID(),
+                    sessionId: "test-session",
+                    subjectKey: "user:test",
+                    history,
+                },
+                () => {},
+            )
+            const messages = upstream.calls[0].body.messages
+            const conversation = messages.filter(
+                (message: any) => message.role === "user" || message.role === "assistant",
+            )
+            expect(conversation.length).toBe(20)
+            expect(conversation[0].content).toBe("prior-21")
+            expect(conversation[conversation.length - 1]).toEqual({
+                role: "user",
+                content: "current-question",
+            })
+            expect(
+                conversation.filter((message: any) => message.content === "current-question")
+                    .length,
+            ).toBe(1)
+            expect(
+                conversation.some((message: any) => message.content === "prior-20"),
+            ).toBe(false)
+        } finally {
+            upstream.restore()
+            if (previousBase === undefined) delete process.env.OPENAI_COMPATIBLE_BASE_URL
+            else process.env.OPENAI_COMPATIBLE_BASE_URL = previousBase
+            if (previousKey === undefined) delete process.env.OPENAI_COMPATIBLE_API_KEY
+            else process.env.OPENAI_COMPATIBLE_API_KEY = previousKey
+        }
+    })
+
+    test("client_context coordinates reach the generation input verbatim", async () => {
+        const previousBase = process.env.OPENAI_COMPATIBLE_BASE_URL
+        const previousKey = process.env.OPENAI_COMPATIBLE_API_KEY
+        process.env.OPENAI_COMPATIBLE_BASE_URL = "https://ai.test/v1"
+        process.env.OPENAI_COMPATIBLE_API_KEY = "test-key"
+        const upstream = captureUpstream()
+        try {
+            const { defaultChatGenerator } = await import("../generation")
+            const clientContext = {
+                latitude: 10.3157,
+                longitude: 123.8854,
+                locality: "Cebu City",
+            }
+            await defaultChatGenerator(
+                {
+                    message: "cafes near me",
+                    messageId: randomUUID(),
+                    conversationId: randomUUID(),
+                    sessionId: "test-session",
+                    subjectKey: "user:test",
+                    history: [],
+                    clientContext,
+                },
+                () => {},
+            )
+            const messages = upstream.calls[0].body.messages
+            const contextMessage = messages.find(
+                (message: any) =>
+                    message.role === "system" &&
+                    message.content === `Client context: ${JSON.stringify(clientContext)}`,
+            )
+            expect(contextMessage).toBeDefined()
+        } finally {
+            upstream.restore()
+            if (previousBase === undefined) delete process.env.OPENAI_COMPATIBLE_BASE_URL
+            else process.env.OPENAI_COMPATIBLE_BASE_URL = previousBase
+            if (previousKey === undefined) delete process.env.OPENAI_COMPATIBLE_API_KEY
+            else process.env.OPENAI_COMPATIBLE_API_KEY = previousKey
+        }
+    })
+
+    test("the persona import stays within the API's own boundaries and has no web/Next dependency", () => {
+        const generation = readFileSync(new URL("../generation.ts", import.meta.url), "utf8")
+        expect(generation).toContain('from "@/utils/ai/tool-definitions"')
+        const shared = readFileSync(
+            new URL("../../../../utils/ai/tool-definitions.ts", import.meta.url),
+            "utf8",
+        )
+        expect(shared).not.toMatch(/^\s*import\s/m)
+        expect(shared).not.toMatch(/\brequire\(/)
+        const dockerfile = readFileSync(new URL("../../../Dockerfile", import.meta.url), "utf8")
+        expect(dockerfile).toContain("utils/ai/tool-definitions.ts")
+    })
+})
 
 describeDb("AI durable chat, usage and OCR", () => {
     test("chat streams progress and completion with headers that defeat buffering and compression", async () => {
@@ -850,6 +1131,76 @@ describeDb("AI durable chat, usage and OCR", () => {
         expect(models.json.models).toEqual(["model-a", "model-b"])
     })
 
+    test("the durable history window and client_context reach generation input and quota counts one message per send", async () => {
+        const user = await createUser("window")
+        const captured: any[] = []
+        const app = buildApp({
+            ai: {
+                chatGenerator: async (input: any) => {
+                    captured.push(input)
+                    return { content: "answer" }
+                },
+            },
+        })
+        const seed = await request(app, "POST", "/v1/ai/chat/messages", {
+            user,
+            body: { message: "seed" },
+        })
+        expect(seed.response.status).toBe(202)
+        const conversationId = seed.json.conversation_id
+        await pollMessages(app, conversationId, user)
+
+        await withClient(async (client) => {
+            await client.query("DELETE FROM chat_messages WHERE conversation_id = $1", [
+                conversationId,
+            ])
+            for (let index = 0; index < 40; index += 1) {
+                await client.query(
+                    `INSERT INTO chat_messages (conversation_id, role, content, status, created_at)
+                     VALUES ($1, $2, $3, 'completed', now() + ($4 || ' milliseconds')::interval)`,
+                    [
+                        conversationId,
+                        index % 2 === 0 ? "user" : "assistant",
+                        `prior-${index}`,
+                        String(index),
+                    ],
+                )
+            }
+        })
+        captured.length = 0
+
+        const clientContext = {
+            latitude: 10.3157,
+            longitude: 123.8854,
+            locality: "Cebu City",
+        }
+        const sent = await request(app, "POST", "/v1/ai/chat/messages", {
+            user,
+            body: {
+                message: "cafes near me",
+                conversation_id: conversationId,
+                client_context: clientContext,
+            },
+        })
+        expect(sent.response.status).toBe(202)
+        const deadline = Date.now() + 5000
+        let used = 1
+        while (Date.now() < deadline) {
+            const usage = await request(app, "GET", "/v1/ai/chat/usage", { user })
+            used = usage.json.used
+            if (used === 2) break
+            await Bun.sleep(20)
+        }
+
+        expect(captured.length).toBe(1)
+        expect(captured[0].history.length).toBe(19)
+        expect(captured[0].history[0].content).toBe("prior-21")
+        expect(captured[0].history[18].content).toBe("prior-39")
+        expect(captured[0].message).toBe("cafes near me")
+        expect(captured[0].clientContext).toEqual(clientContext)
+        expect(used).toBe(2)
+    })
+
     test("excerpt generation requires a session and degrades when AI is unconfigured", async () => {
         const app = buildApp({
             ai: {
@@ -968,6 +1319,7 @@ describeDb("AI durable chat, usage and OCR", () => {
             ["GET", "/v1/ai/chat/stream/00000000-0000-0000-0000-000000000000"],
             ["GET", "/v1/ai/chat/usage"],
             ["GET", "/v1/ai/chat/conversations"],
+            ["DELETE", "/v1/ai/chat/conversations/00000000-0000-0000-0000-000000000000"],
             ["GET", "/v1/ai/chat/messages?conversation_id=00000000-0000-0000-0000-000000000000"],
             ["POST", "/v1/ai/chat/feedback", { message_id: "x", rating: 1 }],
             ["POST", "/v1/ai/ocr/jobs", { cafe_id: "x", upload_id: "y" }],
@@ -1000,5 +1352,1127 @@ describeDb("AI config helpers", () => {
         const stream = await request(app, "GET", started.json.stream, { device: deviceId })
         expect(stream.response.status).toBe(200)
         expect(typeof stream.text).toBe("string")
+    })
+})
+
+
+describeDb("Server chat tool loop and grounded SSE events", () => {
+    test(
+        "a cafe question validates query_cafes, streams matching cafes before complete, and persists tool_calls",
+        async () => {
+            const user = await createUser("tool-query")
+            const suffix = randomUUID().slice(0, 8)
+            const city = `ToolLoopCity ${suffix}`
+            const seed = await seedLoopCafe({
+                name: `ToolLoop Cafe ${suffix}`,
+                slug: `toolloop-${suffix}`,
+                city,
+                hasWifi: true,
+            })
+
+            await withAiEnv(
+                {
+                    OPENAI_COMPATIBLE_BASE_URL: "https://ai.test/v1",
+                    OPENAI_COMPATIBLE_API_KEY: "test-key",
+                    OPENAI_COMPATIBLE_MODEL: "gpt-4o-mini",
+                    AI_TOOL_LOOP_ENABLED: undefined,
+                },
+                async () => {
+                    const upstream = scriptedUpstream((call) => {
+                        if (call === 1) {
+                            return {
+                                choices: [
+                                    {
+                                        message: {
+                                            content: null,
+                                            tool_calls: [
+                                                {
+                                                    id: "call_query",
+                                                    type: "function",
+                                                    function: {
+                                                        name: "query_cafes",
+                                                        arguments: JSON.stringify({
+                                                            city,
+                                                            hasWifi: true,
+                                                            limit: 5,
+                                                        }),
+                                                    },
+                                                },
+                                            ],
+                                        },
+                                    },
+                                ],
+                            }
+                        }
+                        return {
+                            choices: [
+                                {
+                                    message: { content: "I found a cafe for you." },
+                                },
+                            ],
+                        }
+                    })
+                    try {
+                        const app = buildApp()
+                        const started = await request(app, "POST", "/v1/ai/chat/messages", {
+                            user,
+                            body: { message: `Find cafes in ${city}` },
+                        })
+                        expect(started.response.status).toBe(202)
+                        const stream = await request(app, "GET", started.json.stream, { user })
+                        expect(stream.response.status).toBe(200)
+                        const frames = parseSse(stream.text)
+
+                        const toolIndex = frames.findIndex(
+                            (frame) => frame.data?.type === "tool",
+                        )
+                        const cafesIndex = frames.findIndex(
+                            (frame) => frame.data?.type === "cafes",
+                        )
+                        const completeIndex = frames.findIndex(
+                            (frame) => frame.data?.type === "complete",
+                        )
+                        expect(toolIndex).toBeGreaterThanOrEqual(0)
+                        expect(cafesIndex).toBeGreaterThan(toolIndex)
+                        expect(completeIndex).toBeGreaterThan(cafesIndex)
+
+                        expect(frames[toolIndex].data.toolName).toBe("query_cafes")
+                        expect(frames[toolIndex].data.params).toMatchObject({
+                            city,
+                            hasWifi: true,
+                        })
+                        const cafeCards = frames[cafesIndex].data.cafes
+                        expect(Array.isArray(cafeCards)).toBe(true)
+                        expect(cafeCards[0]).toMatchObject({
+                            slug: seed.slug,
+                            title: `ToolLoop Cafe ${suffix}`,
+                        })
+                        expect(frames[completeIndex].data.message).toBe(
+                            "I found a cafe for you.",
+                        )
+
+                        const messages = await request(
+                            app,
+                            "GET",
+                            `/v1/ai/chat/messages?conversation_id=${started.json.conversation_id}`,
+                            { user },
+                        )
+                        const assistant = messages.json.messages.find(
+                            (message: any) => message.role === "assistant",
+                        )
+                        expect(Array.isArray(assistant.tool_calls)).toBe(true)
+                        expect(assistant.tool_calls).toHaveLength(1)
+                        expect(assistant.tool_calls[0].toolName).toBe("query_cafes")
+                        const toolResultSlugs = assistant.tool_calls[0].result.cafes.map(
+                            (cafe: any) => cafe.slug,
+                        )
+                        expect(toolResultSlugs).toContain(seed.slug)
+                        expect(cafeCards.map((card: any) => card.slug)).toEqual(
+                            toolResultSlugs,
+                        )
+                    } finally {
+                        upstream.restore()
+                    }
+                },
+            )
+        },
+    )
+
+    test(
+        "a near-me question passes client_context coordinates into get_nearby_cafes instead of guessed ones",
+        async () => {
+            const user = await createUser("tool-nearby")
+            const suffix = randomUUID().slice(0, 8)
+            const nearby = await seedLoopCafe({
+                name: `Near Me Cafe ${suffix}`,
+                slug: `near-${suffix}`,
+                city: "Cebu City",
+                lat: 10.3157,
+                lng: 123.8854,
+            })
+            const farAway = await seedLoopCafe({
+                name: `Far Cafe ${suffix}`,
+                slug: `far-${suffix}`,
+                city: "Manila",
+                lat: 14.5995,
+                lng: 120.9842,
+            })
+
+            await withAiEnv(
+                {
+                    OPENAI_COMPATIBLE_BASE_URL: "https://ai.test/v1",
+                    OPENAI_COMPATIBLE_API_KEY: "test-key",
+                },
+                async () => {
+                    const upstream = scriptedUpstream((call) => {
+                        if (call === 1) {
+                            return {
+                                choices: [
+                                    {
+                                        message: {
+                                            content: null,
+                                            tool_calls: [
+                                                {
+                                                    id: "call_nearby",
+                                                    type: "function",
+                                                    function: {
+                                                        name: "get_nearby_cafes",
+                                                        arguments: JSON.stringify({
+                                                            lat: 0,
+                                                            lng: 0,
+                                                            radiusKm: 5,
+                                                        }),
+                                                    },
+                                                },
+                                            ],
+                                        },
+                                    },
+                                ],
+                            }
+                        }
+                        return {
+                            choices: [{ message: { content: "Here are nearby cafes." } }],
+                        }
+                    })
+                    try {
+                        const app = buildApp()
+                        const started = await request(app, "POST", "/v1/ai/chat/messages", {
+                            user,
+                            body: {
+                                message: "Cafes near me",
+                                client_context: {
+                                    latitude: 10.3157,
+                                    longitude: 123.8854,
+                                    locality: "Cebu City",
+                                },
+                            },
+                        })
+                        expect(started.response.status).toBe(202)
+                        const stream = await request(app, "GET", started.json.stream, { user })
+                        expect(stream.response.status).toBe(200)
+                        const frames = parseSse(stream.text)
+                        const toolFrame = frames.find(
+                            (frame) => frame.data?.type === "tool",
+                        )
+                        expect(toolFrame?.data?.toolName).toBe("get_nearby_cafes")
+                        expect(toolFrame?.data?.params).toMatchObject({
+                            lat: 10.3157,
+                            lng: 123.8854,
+                            radiusKm: 5,
+                        })
+
+                        const messages = await request(
+                            app,
+                            "GET",
+                            `/v1/ai/chat/messages?conversation_id=${started.json.conversation_id}`,
+                            { user },
+                        )
+                        const assistant = messages.json.messages.find(
+                            (message: any) => message.role === "assistant",
+                        )
+                        const record = assistant.tool_calls[0]
+                        expect(record.params).toMatchObject({
+                            lat: 10.3157,
+                            lng: 123.8854,
+                        })
+                        const resultSlugs = record.result.map((cafe: any) => cafe.slug)
+                        expect(resultSlugs).toContain(nearby.slug)
+                        expect(resultSlugs).not.toContain(farAway.slug)
+                    } finally {
+                        upstream.restore()
+                    }
+                },
+            )
+        },
+    )
+
+    test(
+        "the loop hard-stops at six tool calls, decrements quota once, and returns the honest partial copy",
+        async () => {
+            const user = await createUser("tool-max")
+            await withAiEnv(
+                {
+                    OPENAI_COMPATIBLE_BASE_URL: "https://ai.test/v1",
+                    OPENAI_COMPATIBLE_API_KEY: "test-key",
+                },
+                async () => {
+                    let upstreamCalls = 0
+                    const upstream = scriptedUpstream((call) => {
+                        upstreamCalls = call
+                        if (call > 12) {
+                            throw new Error("tool loop did not stop at six calls")
+                        }
+                        return {
+                            choices: [
+                                {
+                                    message: {
+                                        content: null,
+                                        tool_calls: [
+                                            {
+                                                id: `call_${call}`,
+                                                type: "function",
+                                                function: {
+                                                    name: "query_cafes",
+                                                    arguments: JSON.stringify({
+                                                        city: "Nowhere",
+                                                        limit: 1,
+                                                    }),
+                                                },
+                                            },
+                                        ],
+                                    },
+                                },
+                            ],
+                        }
+                    })
+                    try {
+                        const app = buildApp()
+                        const started = await request(app, "POST", "/v1/ai/chat/messages", {
+                            user,
+                            body: { message: "Keep searching" },
+                        })
+                        expect(started.response.status).toBe(202)
+                        const stream = await request(app, "GET", started.json.stream, { user })
+                        expect(stream.response.status).toBe(200)
+                        const frames = parseSse(stream.text)
+                        const { PARTIAL_TOOL_LOOP_COPY } = await import("../generation")
+                        expect(upstreamCalls).toBe(6)
+                        expect(
+                            frames.filter((frame) => frame.data?.type === "tool"),
+                        ).toHaveLength(6)
+                        const complete = frames.find(
+                            (frame) => frame.data?.type === "complete",
+                        )
+                        expect(complete?.data?.message).toBe(PARTIAL_TOOL_LOOP_COPY)
+
+                        const messages = await request(
+                            app,
+                            "GET",
+                            `/v1/ai/chat/messages?conversation_id=${started.json.conversation_id}`,
+                            { user },
+                        )
+                        const assistant = messages.json.messages.find(
+                            (message: any) => message.role === "assistant",
+                        )
+                        expect(assistant.tool_calls).toHaveLength(6)
+
+                        const remainingFrame = frames.find(
+                            (frame) => frame.data?.type === "remaining",
+                        )
+                        expect(remainingFrame?.data?.remaining).toBe(29)
+                        const done = frames.find((frame) => frame.data?.type === "done")
+                        expect(done?.data?.remaining).toBe(29)
+                        const usage = await request(app, "GET", "/v1/ai/chat/usage", {
+                            user,
+                        })
+                        expect(usage.json.used).toBe(1)
+                        expect(usage.json.remaining).toBe(29)
+                    } finally {
+                        upstream.restore()
+                    }
+                },
+            )
+        },
+    )
+
+    test(
+        "each model/tool call is bounded at 60 s and a slow provider terminates instead of hanging",
+        async () => {
+            const { TOOL_CALL_TIMEOUT_MS, MODEL_CALL_TIMEOUT_MS } = await import(
+                "../generation"
+            )
+            expect(TOOL_CALL_TIMEOUT_MS).toBe(60_000)
+            expect(MODEL_CALL_TIMEOUT_MS).toBe(60_000)
+
+            const user = await createUser("tool-timeout")
+            await withAiEnv(
+                {
+                    OPENAI_COMPATIBLE_BASE_URL: "https://ai.test/v1",
+                    OPENAI_COMPATIBLE_API_KEY: "test-key",
+                },
+                async () => {
+                    const upstream = scriptedUpstream(() => "PENDING")
+                    try {
+                        const app = buildApp({ ai: { modelCallTimeoutMs: 25 } })
+                        const started = await request(app, "POST", "/v1/ai/chat/messages", {
+                            user,
+                            body: { message: "slow provider" },
+                        })
+                        const began = Date.now()
+                        const stream = await request(app, "GET", started.json.stream, {
+                            user,
+                        })
+                        const frames = parseSse(stream.text)
+                        expect(Date.now() - began).toBeLessThan(3000)
+                        const errorFrame = frames.find(
+                            (frame) => frame.data?.type === "error",
+                        )
+                        expect(errorFrame?.data?.error).toContain("timed out")
+                    } finally {
+                        upstream.restore()
+                    }
+                },
+            )
+        },
+    )
+
+    test(
+        "invalid tool arguments are rejected with validation_failed and never executed",
+        async () => {
+            const user = await createUser("tool-invalid")
+            await withAiEnv(
+                {
+                    OPENAI_COMPATIBLE_BASE_URL: "https://ai.test/v1",
+                    OPENAI_COMPATIBLE_API_KEY: "test-key",
+                },
+                async () => {
+                    const upstream = scriptedUpstream((call) => {
+                        if (call === 1) {
+                            return {
+                                choices: [
+                                    {
+                                        message: {
+                                            content: null,
+                                            tool_calls: [
+                                                {
+                                                    id: "call_bad",
+                                                    type: "function",
+                                                    function: {
+                                                        name: "get_cafe_by_slug",
+                                                        arguments: "{}",
+                                                    },
+                                                },
+                                            ],
+                                        },
+                                    },
+                                ],
+                            }
+                        }
+                        return {
+                            choices: [
+                                {
+                                    message: {
+                                        content: "Which cafe slug did you mean?",
+                                    },
+                                },
+                            ],
+                        }
+                    })
+                    try {
+                        const app = buildApp()
+                        const started = await request(app, "POST", "/v1/ai/chat/messages", {
+                            user,
+                            body: { message: "Tell me about a cafe" },
+                        })
+                        const stream = await request(app, "GET", started.json.stream, {
+                            user,
+                        })
+                        const frames = parseSse(stream.text)
+                        expect(
+                            frames.some((frame) => frame.data?.type === "cafes"),
+                        ).toBe(false)
+                        const toolFrame = frames.find(
+                            (frame) => frame.data?.type === "tool",
+                        )
+                        expect(toolFrame?.data?.error?.code).toBe("validation_failed")
+
+                        const messages = await request(
+                            app,
+                            "GET",
+                            `/v1/ai/chat/messages?conversation_id=${started.json.conversation_id}`,
+                            { user },
+                        )
+                        const assistant = messages.json.messages.find(
+                            (message: any) => message.role === "assistant",
+                        )
+                        expect(assistant.tool_calls[0].error.code).toBe(
+                            "validation_failed",
+                        )
+                        expect(assistant.tool_calls[0].result.error.code).toBe(
+                            "validation_failed",
+                        )
+                        expect(assistant.content).toBe("Which cafe slug did you mean?")
+                    } finally {
+                        upstream.restore()
+                    }
+                },
+            )
+        },
+    )
+
+    test(
+        "crawl drafts stream additively and an older decoder ignores unknown events and still renders the final message",
+        async () => {
+            const user = await createUser("tool-compat")
+            const suffix = randomUUID().slice(0, 8)
+            const city = `CrawlCity ${suffix}`
+            const seed = await seedLoopCafe({
+                name: `Crawl Cafe ${suffix}`,
+                slug: `crawl-${suffix}`,
+                city,
+            })
+            await withAiEnv(
+                {
+                    OPENAI_COMPATIBLE_BASE_URL: "https://ai.test/v1",
+                    OPENAI_COMPATIBLE_API_KEY: "test-key",
+                },
+                async () => {
+                    const upstream = scriptedUpstream((call) => {
+                        if (call === 1) {
+                            return {
+                                choices: [
+                                    {
+                                        message: {
+                                            content: null,
+                                            tool_calls: [
+                                                {
+                                                    id: "call_crawl",
+                                                    type: "function",
+                                                    function: {
+                                                        name: "query_cafes",
+                                                        arguments: JSON.stringify({
+                                                            city,
+                                                            limit: 5,
+                                                        }),
+                                                    },
+                                                },
+                                            ],
+                                        },
+                                    },
+                                ],
+                            }
+                        }
+                        return {
+                            choices: [
+                                {
+                                    message: {
+                                        content: "Here is a crawl through your cafes.",
+                                    },
+                                },
+                            ],
+                        }
+                    })
+                    try {
+                        const app = buildApp()
+                        const started = await request(app, "POST", "/v1/ai/chat/messages", {
+                            user,
+                            body: {
+                                message: `Plan a cafe crawl in ${city} on Saturday at 9am`,
+                            },
+                        })
+                        const stream = await request(app, "GET", started.json.stream, {
+                            user,
+                        })
+                        const frames = parseSse(stream.text)
+
+                        for (const type of [
+                            "tool",
+                            "cafes",
+                            "crawlDraft",
+                            "remaining",
+                            "complete",
+                        ]) {
+                            expect(
+                                frames.some((frame) => frame.data?.type === type),
+                                `missing ${type} event`,
+                            ).toBe(true)
+                        }
+                        const crawlFrame = frames.find(
+                            (frame) => frame.data?.type === "crawlDraft",
+                        )
+                        expect(crawlFrame?.data?.crawlDraft?.items?.[0]?.slug).toBe(
+                            seed.slug,
+                        )
+
+                        // Simulate an older client decoder that only knows the
+                        // pre-ticket-16 event types and ignores everything else.
+                        let rendered: string | null = null
+                        let decoderError: string | null = null
+                        for (const frame of frames) {
+                            const type = frame.data?.type
+                            if (type === "progress" || type === "delta") continue
+                            if (type === "complete") {
+                                rendered = String(frame.data.message)
+                            } else if (type === "error") {
+                                decoderError = String(frame.data.error)
+                            } else if (type === "done") {
+                                break
+                            }
+                            // Unknown additive types (tool, cafes, crawlDraft, remaining)
+                            // are deliberately ignored.
+                        }
+                        expect(decoderError).toBeNull()
+                        expect(rendered).toBe("Here is a crawl through your cafes.")
+                    } finally {
+                        upstream.restore()
+                    }
+                },
+            )
+        },
+    )
+
+    test(
+        "with the feature flag off the generator behaves exactly as the pre-tool-loop path",
+        async () => {
+            const upstream = scriptedUpstream(() => ({
+                choices: [{ message: { content: "Legacy answer" } }],
+            }))
+            try {
+                await withAiEnv(
+                    {
+                        OPENAI_COMPATIBLE_BASE_URL: "https://ai.test/v1",
+                        OPENAI_COMPATIBLE_API_KEY: "test-key",
+                        OPENAI_COMPATIBLE_MODEL: "gpt-4o-mini",
+                        AI_TOOL_LOOP_ENABLED: "false",
+                    },
+                    async () => {
+                        const { defaultChatGenerator } = await import("../generation")
+                        const events: Array<{ type: string; data: any }> = []
+                        const result = await defaultChatGenerator(
+                            {
+                                message: "Where is good coffee?",
+                                messageId: randomUUID(),
+                                conversationId: randomUUID(),
+                                sessionId: "test-session",
+                                subjectKey: "user:test",
+                                history: [],
+                            },
+                            (type, data) => {
+                                events.push({ type, data })
+                            },
+                        )
+                        expect(upstream.calls).toHaveLength(1)
+                        expect(upstream.calls[0].body.tools).toBeUndefined()
+                        expect(upstream.calls[0].body.tool_choice).toBeUndefined()
+                        expect(upstream.calls[0].body.stream).toBe(true)
+                        expect(result.content).toBe("Legacy answer")
+                        expect(result.toolCalls).toBeUndefined()
+                        const types = events.map((event) => event.type)
+                        expect(types).toContain("delta")
+                        expect(types).not.toContain("tool")
+                        expect(types).not.toContain("cafes")
+                        expect(types).not.toContain("crawlDraft")
+                    },
+                )
+            } finally {
+                upstream.restore()
+            }
+        },
+    )
+
+    test(
+        "with the feature flag off the SSE chat route emits only legacy events and replays history unchanged",
+        async () => {
+            const user = await createUser("flag-off-route")
+            const upstream = scriptedUpstream((call) => ({
+                choices: [
+                    {
+                        message: {
+                            content:
+                                call === 1
+                                    ? "Legacy answer"
+                                    : "Second legacy answer",
+                        },
+                    },
+                ],
+            }))
+            try {
+                await withAiEnv(
+                    {
+                        OPENAI_COMPATIBLE_BASE_URL: "https://ai.test/v1",
+                        OPENAI_COMPATIBLE_API_KEY: "test-key",
+                        OPENAI_COMPATIBLE_MODEL: "gpt-4o-mini",
+                        AI_TOOL_LOOP_ENABLED: "false",
+                    },
+                    async () => {
+                        const app = buildApp()
+                        const started = await request(
+                            app,
+                            "POST",
+                            "/v1/ai/chat/messages",
+                            { user, body: { message: "Where is good coffee?" } },
+                        )
+                        expect(started.response.status).toBe(202)
+                        const stream = await request(
+                            app,
+                            "GET",
+                            started.json.stream,
+                            { user },
+                        )
+                        expect(stream.response.status).toBe(200)
+                        const frames = parseSse(stream.text)
+                        const types = frames
+                            .map((frame) => frame.data?.type)
+                            .filter((type): type is string => typeof type === "string")
+                        for (const type of [
+                            "progress",
+                            "delta",
+                            "complete",
+                            "done",
+                        ]) {
+                            expect(types).toContain(type)
+                        }
+                        for (const type of [
+                            "tool",
+                            "cafes",
+                            "crawlDraft",
+                            "remaining",
+                        ]) {
+                            expect(types).not.toContain(type)
+                        }
+
+                        expect(upstream.calls).toHaveLength(1)
+                        expect(upstream.calls[0].body.stream).toBe(true)
+                        expect(upstream.calls[0].body.tools).toBeUndefined()
+                        expect(upstream.calls[0].body.tool_choice).toBeUndefined()
+                        const firstMessages = upstream.calls[0].body
+                            .messages as Array<{ role: string; content: string }>
+                        expect(firstMessages.map((message) => message.role)).toEqual([
+                            "system",
+                            "user",
+                        ])
+                        expect(firstMessages[1]?.content).toBe(
+                            "Where is good coffee?",
+                        )
+
+                        const messages = await request(
+                            app,
+                            "GET",
+                            `/v1/ai/chat/messages?conversation_id=${started.json.conversation_id}`,
+                            { user },
+                        )
+                        const assistant = messages.json.messages.find(
+                            (message: any) => message.role === "assistant",
+                        )
+                        expect(assistant.status).toBe("completed")
+                        expect(assistant.content).toBe("Legacy answer")
+                        expect(assistant.tool_calls).toBeNull()
+
+                        const second = await request(
+                            app,
+                            "POST",
+                            "/v1/ai/chat/messages",
+                            {
+                                user,
+                                body: {
+                                    message: "And tea?",
+                                    conversation_id: started.json.conversation_id,
+                                },
+                            },
+                        )
+                        expect(second.response.status).toBe(202)
+                        const secondStream = await request(
+                            app,
+                            "GET",
+                            second.json.stream,
+                            { user },
+                        )
+                        parseSse(secondStream.text)
+                        expect(upstream.calls).toHaveLength(2)
+                        const secondMessages = upstream.calls[1].body
+                            .messages as Array<{ role: string; content: string }>
+                        expect(
+                            secondMessages.map((message) => [
+                                message.role,
+                                message.content,
+                            ]),
+                        ).toEqual([
+                            ["system", expect.any(String)],
+                            ["user", "Where is good coffee?"],
+                            ["assistant", "Legacy answer"],
+                            ["user", "And tea?"],
+                        ])
+                    },
+                )
+            } finally {
+                upstream.restore()
+            }
+        },
+    )
+
+    test(
+        "chat error events redact provider secrets instead of leaking raw text",
+        async () => {
+            const user = await createUser("error-redaction")
+            const app = buildApp({
+                ai: {
+                    chatGenerator: async () => {
+                        throw new Error(
+                            "upstream failed with sk-secret-abc123 and Bearer token.super.secret",
+                        )
+                    },
+                },
+            })
+            const started = await request(app, "POST", "/v1/ai/chat/messages", {
+                user,
+                body: { message: "trigger an error" },
+            })
+            expect(started.response.status).toBe(202)
+            const stream = await request(app, "GET", started.json.stream, { user })
+            expect(stream.response.status).toBe(200)
+            const frames = parseSse(stream.text)
+            const errorFrame = frames.find(
+                (frame) => frame.data?.type === "error",
+            )
+            expect(errorFrame).toBeDefined()
+            const errorText = String(errorFrame?.data?.error ?? "")
+            expect(errorText).toContain("[REDACTED]")
+            expect(errorText).not.toContain("sk-secret-abc123")
+            expect(errorText).not.toContain("token.super.secret")
+
+            const messages = await request(
+                app,
+                "GET",
+                `/v1/ai/chat/messages?conversation_id=${started.json.conversation_id}`,
+                { user },
+            )
+            const assistant = messages.json.messages.find(
+                (message: any) => message.role === "assistant",
+            )
+            expect(assistant.status).toBe("failed")
+            expect(String(assistant.error)).toContain("[REDACTED]")
+            expect(String(assistant.error)).not.toContain("sk-secret-abc123")
+        },
+    )
+})
+
+describeDb("Conversation deletion", () => {
+    test("an owner's delete removes the conversation and its messages; a second delete returns the already-deleted result, not an error", async () => {
+        const user = await createUser("delete")
+        const app = buildApp({
+            ai: { chatGenerator: controlledGenerator({ chunks: ["answer"] }).generator },
+        })
+        const started = await request(app, "POST", "/v1/ai/chat/messages", {
+            user,
+            body: { message: "delete me" },
+        })
+        expect(started.response.status).toBe(202)
+        const { message_id: messageId, conversation_id: conversationId } = started.json
+        await pollMessages(app, conversationId, user)
+
+        const counts = async () =>
+            withClient(async (client) => {
+                const conv = await client.query(
+                    "SELECT count(*)::int AS n FROM chat_conversations WHERE id = $1",
+                    [conversationId],
+                )
+                const msgs = await client.query(
+                    "SELECT count(*)::int AS n FROM chat_messages WHERE conversation_id = $1",
+                    [conversationId],
+                )
+                const events = await client.query(
+                    "SELECT count(*)::int AS n FROM chat_message_events WHERE message_id = $1",
+                    [messageId],
+                )
+                return {
+                    conv: conv.rows[0].n,
+                    msgs: msgs.rows[0].n,
+                    events: events.rows[0].n,
+                }
+            })
+
+        const before = await counts()
+        expect(before.conv).toBe(1)
+        expect(before.msgs).toBeGreaterThanOrEqual(2)
+        expect(before.events).toBeGreaterThan(0)
+
+        const deleted = await request(
+            app,
+            "DELETE",
+            `/v1/ai/chat/conversations/${conversationId}`,
+            { user },
+        )
+        expect(deleted.response.status).toBe(200)
+        expect(deleted.json.success).toBe(true)
+        expect(deleted.json.id).toBe(conversationId)
+        expect(deleted.json.deleted).toBe(true)
+        expect(deleted.json.already_deleted).toBe(false)
+        expect(await counts()).toEqual({ conv: 0, msgs: 0, events: 0 })
+
+        const replayed = await request(
+            app,
+            "DELETE",
+            `/v1/ai/chat/conversations/${conversationId}`,
+            { user },
+        )
+        expect(replayed.response.status).toBe(200)
+        expect(replayed.json.success).toBe(true)
+        expect(replayed.json.id).toBe(conversationId)
+        expect(replayed.json.deleted).toBe(false)
+        expect(replayed.json.already_deleted).toBe(true)
+
+        const neverExisted = await request(
+            app,
+            "DELETE",
+            `/v1/ai/chat/conversations/${randomUUID()}`,
+            { user },
+        )
+        expect(neverExisted.response.status).toBe(200)
+        expect(neverExisted.json.success).toBe(true)
+        expect(neverExisted.json.already_deleted).toBe(true)
+    })
+
+    test("a non-owner (wrong session, non-owning device) is refused — the conversation is untouched", async () => {
+        const owner = await createUser("owner")
+        const intruder = await createUser("intruder")
+        const app = buildApp({
+            ai: { chatGenerator: controlledGenerator({ chunks: ["ok"] }).generator },
+        })
+        const started = await request(app, "POST", "/v1/ai/chat/messages", {
+            user: owner,
+            body: { message: "private" },
+        })
+        const conversationId = started.json.conversation_id
+        await pollMessages(app, conversationId, owner)
+
+        const wrongUser = await request(
+            app,
+            "DELETE",
+            `/v1/ai/chat/conversations/${conversationId}`,
+            { user: intruder },
+        )
+        expect(wrongUser.response.status).toBe(404)
+        expect(wrongUser.json.error.code).toBe("not_found")
+
+        const wrongDevice = await request(
+            app,
+            "DELETE",
+            `/v1/ai/chat/conversations/${conversationId}`,
+            { device: `device-${randomUUID()}` },
+        )
+        expect(wrongDevice.response.status).toBe(404)
+        expect(wrongDevice.json.error.code).toBe("not_found")
+
+        const untouched = await withClient(async (client) => {
+            const conv = await client.query(
+                "SELECT count(*)::int AS n FROM chat_conversations WHERE id = $1",
+                [conversationId],
+            )
+            const msgs = await client.query(
+                "SELECT count(*)::int AS n FROM chat_messages WHERE conversation_id = $1",
+                [conversationId],
+            )
+            return { conv: conv.rows[0].n, msgs: msgs.rows[0].n }
+        })
+        expect(untouched).toEqual({ conv: 1, msgs: 2 })
+
+        const deviceId = `device-${randomUUID()}`
+        createdDeviceIds.push(deviceId)
+        const otherDeviceId = `device-${randomUUID()}`
+        const deviceStarted = await request(app, "POST", "/v1/ai/chat/messages", {
+            device: deviceId,
+            body: { message: "device private" },
+        })
+        expect(deviceStarted.response.status).toBe(202)
+        const deviceConversationId = deviceStarted.json.conversation_id
+        const deviceStream = await request(app, "GET", deviceStarted.json.stream, {
+            device: deviceId,
+        })
+        expect(deviceStream.response.status).toBe(200)
+
+        const deviceWrong = await request(
+            app,
+            "DELETE",
+            `/v1/ai/chat/conversations/${deviceConversationId}`,
+            { device: otherDeviceId },
+        )
+        expect(deviceWrong.response.status).toBe(404)
+        expect(deviceWrong.json.error.code).toBe("not_found")
+
+        const sessionWrong = await request(
+            app,
+            "DELETE",
+            `/v1/ai/chat/conversations/${deviceConversationId}`,
+            { user: owner },
+        )
+        expect(sessionWrong.response.status).toBe(404)
+        expect(sessionWrong.json.error.code).toBe("not_found")
+
+        const deviceOwned = await request(
+            app,
+            "DELETE",
+            `/v1/ai/chat/conversations/${deviceConversationId}`,
+            { device: deviceId },
+        )
+        expect(deviceOwned.response.status).toBe(200)
+        expect(deviceOwned.json.deleted).toBe(true)
+    })
+
+    test("an in-flight generation for a deleted conversation emits nothing further to its stream, and no row recreates the conversation after the delete", async () => {
+        const user = await createUser("inflight")
+        const controlled = controlledGenerator({ chunks: ["Hello ", "world"], holdAfterFirst: true })
+        const app = buildApp({ ai: { chatGenerator: controlled.generator, keepAliveMs: 20 } })
+        const started = await request(app, "POST", "/v1/ai/chat/messages", {
+            user,
+            body: { message: "slow" },
+        })
+        const { message_id: messageId, conversation_id: conversationId, stream: streamPath } =
+            started.json
+
+        const streamResponse = await app.handle(
+            new Request(`http://localhost${streamPath}`, {
+                headers: { "x-test-user": user },
+            }),
+        )
+        const reader = (streamResponse.body as ReadableStream<Uint8Array>).getReader()
+        const seen = await readStreamUntil(reader, (buffer) =>
+            parseSse(buffer).some((frame) => frame.data?.delta === "Hello "),
+        )
+        expect(seen).toContain("Hello")
+
+        const deleted = await request(
+            app,
+            "DELETE",
+            `/v1/ai/chat/conversations/${conversationId}`,
+            { user },
+        )
+        expect(deleted.response.status).toBe(200)
+        expect(deleted.json.deleted).toBe(true)
+
+        controlled.release()
+        const tail = await readRemaining(reader, 3000)
+        expect(tail).not.toContain("world")
+        expect(tail).not.toContain("\"complete\"")
+        expect(tail).not.toContain("\"done\"")
+        reader.releaseLock()
+
+        await Bun.sleep(200)
+        const rows = await withClient(async (client) => {
+            const conv = await client.query(
+                "SELECT count(*)::int AS n FROM chat_conversations WHERE id = $1",
+                [conversationId],
+            )
+            const msgs = await client.query(
+                "SELECT count(*)::int AS n FROM chat_messages WHERE conversation_id = $1",
+                [conversationId],
+            )
+            const events = await client.query(
+                "SELECT count(*)::int AS n FROM chat_message_events WHERE message_id = $1",
+                [messageId],
+            )
+            return {
+                conv: conv.rows[0].n,
+                msgs: msgs.rows[0].n,
+                events: events.rows[0].n,
+            }
+        })
+        expect(rows).toEqual({ conv: 0, msgs: 0, events: 0 })
+        const usage = await request(app, "GET", "/v1/ai/chat/usage", { user })
+        expect(usage.json.used).toBe(0)
+    })
+
+    test("the conversations list and message reads no longer include the deleted conversation", async () => {
+        const user = await createUser("gone")
+        const app = buildApp({
+            ai: { chatGenerator: controlledGenerator({ chunks: ["ok"] }).generator },
+        })
+        const started = await request(app, "POST", "/v1/ai/chat/messages", {
+            user,
+            body: { message: "gone" },
+        })
+        const { conversation_id: conversationId, message_id: messageId } = started.json
+        await pollMessages(app, conversationId, user)
+
+        const deleted = await request(
+            app,
+            "DELETE",
+            `/v1/ai/chat/conversations/${conversationId}`,
+            { user },
+        )
+        expect(deleted.response.status).toBe(200)
+
+        const list = await request(app, "GET", "/v1/ai/chat/conversations", { user })
+        expect(list.response.status).toBe(200)
+        expect(
+            list.json.conversations.some((item: any) => item.id === conversationId),
+        ).toBe(false)
+
+        const messages = await request(
+            app,
+            "GET",
+            `/v1/ai/chat/messages?conversation_id=${conversationId}`,
+            { user },
+        )
+        expect(messages.response.status).toBe(404)
+        expect(messages.json.error.code).toBe("not_found")
+
+        const stream = await request(app, "GET", `/v1/ai/chat/stream/${messageId}`, { user })
+        expect(stream.response.status).toBe(404)
+    })
+
+    test("deletion is per-conversation only — other conversations, including the same owner's others, are untouched", async () => {
+        const user = await createUser("solo")
+        const other = await createUser("other-owner")
+        const app = buildApp({
+            ai: { chatGenerator: controlledGenerator({ chunks: ["ok"] }).generator },
+        })
+        const first = await request(app, "POST", "/v1/ai/chat/messages", {
+            user,
+            body: { message: "first" },
+        })
+        const second = await request(app, "POST", "/v1/ai/chat/messages", {
+            user,
+            body: { message: "second" },
+        })
+        const foreign = await request(app, "POST", "/v1/ai/chat/messages", {
+            user: other,
+            body: { message: "foreign" },
+        })
+        await pollMessages(app, first.json.conversation_id, user)
+        await pollMessages(app, second.json.conversation_id, user)
+        await pollMessages(app, foreign.json.conversation_id, other)
+
+        const deleted = await request(
+            app,
+            "DELETE",
+            `/v1/ai/chat/conversations/${first.json.conversation_id}`,
+            { user },
+        )
+        expect(deleted.response.status).toBe(200)
+        expect(deleted.json.deleted).toBe(true)
+
+        const list = await request(app, "GET", "/v1/ai/chat/conversations", { user })
+        const ids = list.json.conversations.map((item: any) => item.id)
+        expect(ids).toContain(second.json.conversation_id)
+        expect(ids).not.toContain(first.json.conversation_id)
+
+        const secondMessages = await request(
+            app,
+            "GET",
+            `/v1/ai/chat/messages?conversation_id=${second.json.conversation_id}`,
+            { user },
+        )
+        expect(secondMessages.response.status).toBe(200)
+        expect(secondMessages.json.messages.length).toBe(2)
+        expect(secondMessages.json.messages[0].content).toBe("second")
+
+        const foreignMessages = await request(
+            app,
+            "GET",
+            `/v1/ai/chat/messages?conversation_id=${foreign.json.conversation_id}`,
+            { user: other },
+        )
+        expect(foreignMessages.response.status).toBe(200)
+        expect(foreignMessages.json.messages.length).toBe(2)
+    })
+})
+
+describe("Conversation deletion OpenAPI contract", () => {
+    test("the OpenAPI document gains the DELETE route with its owner-scoping documented", async () => {
+        const { buildOpenApiDocument } = await import("../../openapi")
+        const { createApp } = await import("../../app")
+        const document = buildOpenApiDocument(createApp()) as any
+        const operation = document.paths["/v1/ai/chat/conversations/{id}"]?.delete
+        expect(operation).toBeDefined()
+        expect(operation["x-auth-requirement"]).toBe("session_or_device")
+        expect(String(operation.description ?? "")).toMatch(/owner/i)
+        expect(String(operation.description ?? "")).toMatch(/idempotent|already/i)
+        const params = (operation.parameters ?? []).map((param: any) => param.name)
+        expect(params).toContain("id")
+        const schema =
+            operation.responses["200"]?.content?.["application/json"]?.schema
+        expect(schema?.properties).toHaveProperty("success")
+        expect(schema?.properties).toHaveProperty("deleted")
+        expect(schema?.properties).toHaveProperty("already_deleted")
     })
 })

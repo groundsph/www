@@ -126,10 +126,12 @@ const pageSchema = t.Object({
 const cafeListResponseSchema = t.Object({
     data: t.Array(cafeCardSchema),
     page: pageSchema,
+    as_of: t.Optional(t.String()),
 })
 
 const cafeCountResponseSchema = t.Object({
     count: t.Number(),
+    as_of: t.Optional(t.String()),
 })
 
 const cafeBulkResponseSchema = t.Object({
@@ -190,6 +192,14 @@ const cafeFilterFields = {
     excludeHiddenGems: optionalBoolQuery,
     include_chains: optionalBoolQuery,
     includeChains: optionalBoolQuery,
+    open_now: optionalBoolQuery,
+    as_of: t.Optional(
+        t.String({
+            maxLength: 64,
+            description:
+                "ISO 8601 instant with explicit offset; reused verbatim across open_now pages and count.",
+        }),
+    ),
 }
 
 const listQuery = listQuerySchema({
@@ -468,9 +478,8 @@ export function registerCafeRoutes(app: unknown): void {
 
     host.get(
         "/v1/cafes/count",
-        async ({ query }: { query: Record<string, unknown> }) => ({
-            count: await countCafes(query),
-        }),
+        async ({ query }: { query: Record<string, unknown> }) =>
+            countCafes(query),
         {
             query: countQuery,
             response: { 200: cafeCountResponseSchema },

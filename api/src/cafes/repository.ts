@@ -1,6 +1,12 @@
+import { createHash } from "node:crypto"
 import { CAFE_SELECT_SQL, mapCafeRow, type CafeCardRow } from "../explore/cafe-mapper"
 import { publicCafeWhere } from "../explore/filters"
-import { getManilaDayWindow, getManilaWeekdayKey } from "../manila"
+import {
+    DAY_MS,
+    getManilaDayWindow,
+    getManilaTimeParts,
+    getManilaWeekdayKey,
+} from "../manila"
 import {
     buildPage,
     defineList,
@@ -11,7 +17,12 @@ import {
     type PageInfo,
 } from "../query"
 import { queryRows } from "./database"
-import { parseCafeListFilters, type CafeListFilters } from "./filters"
+import {
+    cafeFilterBindingKey,
+    parseCafeListFilters,
+    parseCafeOpenNow,
+    type CafeListFilters,
+} from "./filters"
 
 export const CAFE_LIST = defineList({
     sorts: defineSorts({
@@ -69,6 +80,7 @@ function addParam(params: unknown[], value: unknown): string {
 
 async function buildCafeWhere(
     filters: CafeListFilters,
+    openNowAt: Date | null = null,
 ): Promise<WhereClause> {
     const clauses: string[] = [publicCafeWhere()]
     const params: unknown[] = []
@@ -156,6 +168,52 @@ async function buildCafeWhere(
         clauses.push("(cafes.is_chain = false OR cafes.is_chain IS NULL)")
     }
 
+    if (openNowAt) {
+        // Port of `isCafeOpenNow` evaluated inside SQL so it runs before
+        // ordering and limit. Manila weekday and time are derived from the
+        // single `as_of` instant supplied by the caller.
+        const todayParam = addParam(params, getManilaWeekdayKey(openNowAt))
+        const yesterdayParam = addParam(
+            params,
+            getManilaWeekdayKey(new Date(openNowAt.getTime() - DAY_MS)),
+        )
+        const time = getManilaTimeParts(openNowAt)
+        const minutesParam = addParam(params, time.hours * 60 + time.minutes)
+
+        const openClock = `(split_part(entries.elem->>'open', ':', 1)::int * 60 + split_part(entries.elem->>'open', ':', 2)::int)`
+        const closeClock = `(split_part(entries.elem->>'close', ':', 1)::int * 60 + split_part(entries.elem->>'close', ':', 2)::int)`
+        const validClock = `COALESCE((entries.elem->>'open') ~ '^[0-9]{1,3}:[0-9]{1,3}$' AND (entries.elem->>'close') ~ '^[0-9]{1,3}:[0-9]{1,3}$', false)`
+        const is24 = `(entries.elem->>'is_24_hours') = 'true'`
+        const isClosed = `(entries.elem->>'is_closed') = 'true'`
+        const todayExpr = `CASE
+            WHEN ${is24} THEN true
+            WHEN ${isClosed} THEN false
+            WHEN NOT (${validClock}) THEN false
+            WHEN ${closeClock} < ${openClock} THEN ${minutesParam}::int >= ${openClock}
+            ELSE ${minutesParam}::int >= ${openClock} AND ${minutesParam}::int < ${closeClock}
+        END`
+        const yesterdayExpr = `CASE
+            WHEN ${isClosed} THEN false
+            WHEN ${is24} THEN false
+            WHEN NOT (${validClock}) THEN false
+            WHEN ${closeClock} < ${openClock} THEN ${minutesParam}::int < ${closeClock}
+            ELSE false
+        END`
+        const dayOpen = (dayParam: string, expr: string) => `COALESCE((
+            SELECT ${expr}
+            FROM jsonb_array_elements(cafes.operating_hours)
+                WITH ORDINALITY AS entries(elem, ord)
+            WHERE entries.elem->>'day' = ${dayParam}
+            ORDER BY entries.ord
+            LIMIT 1
+        ), false)`
+        clauses.push(`CASE
+            WHEN jsonb_typeof(cafes.operating_hours) = 'array'
+            THEN (${dayOpen(todayParam, todayExpr)} OR ${dayOpen(yesterdayParam, yesterdayExpr)})
+            ELSE false
+        END`)
+    }
+
     if (filters.search) {
         const searchParam = addParam(params, filters.search)
         const fullTextClause = `cafes.search_vector @@ plainto_tsquery('english', ${searchParam})`
@@ -213,12 +271,31 @@ const SORT_SPECS: Record<string, SortSpec> = {
     },
 }
 
+export interface CafeListResult {
+    data: CafeListItem[]
+    page: PageInfo
+    as_of?: string
+}
+
+function openNowBinding(asOfIso: string, filters: CafeListFilters): string {
+    return createHash("sha256")
+        .update(`${asOfIso}\n${cafeFilterBindingKey(filters)}`)
+        .digest("base64url")
+}
+
 export async function listCafes(
     query: Record<string, unknown>,
-): Promise<{ data: CafeListItem[]; page: PageInfo }> {
+): Promise<CafeListResult> {
     const parsed = parseListQuery(query, CAFE_LIST)
     const filters = parseCafeListFilters(query)
-    const built = await buildCafeWhere(filters)
+    const openNow = parseCafeOpenNow(query)
+    const binding = openNow.active
+        ? openNowBinding(openNow.asOfIso, filters)
+        : undefined
+    const built = await buildCafeWhere(
+        filters,
+        openNow.active ? openNow.asOf : null,
+    )
     const spec = SORT_SPECS[parsed.sort]
     if (!spec) {
         throw new Error(`Missing sort specification for ${parsed.sort}`)
@@ -251,6 +328,16 @@ export async function listCafes(
         ) {
             failValidation("cursor", "Cursor is malformed.")
         }
+        if (
+            binding !== undefined
+                ? cursor.binding !== binding
+                : cursor.binding !== undefined
+        ) {
+            failValidation(
+                "cursor",
+                "Cursor was issued for a different as_of or filter set.",
+            )
+        }
         const valueParam = addParam(params, cursor.value)
         const idParam = addParam(params, cursor.id)
         const operator = parsed.direction === "asc" ? ">" : "<"
@@ -275,26 +362,40 @@ export async function listCafes(
         direction: parsed.direction,
         value: spec.cursorValue(row),
         id: row.id,
+        ...(binding !== undefined ? { binding } : {}),
     }))
 
     return {
         data: page.data.map(mapCafeListRow),
         page: page.page,
+        ...(openNow.active ? { as_of: openNow.asOfIso } : {}),
     }
+}
+
+export interface CafeCountResult {
+    count: number
+    as_of?: string
 }
 
 export async function countCafes(
     query: Record<string, unknown>,
-): Promise<number> {
+): Promise<CafeCountResult> {
     const filters = parseCafeListFilters(query)
-    const built = await buildCafeWhere(filters)
+    const openNow = parseCafeOpenNow(query)
+    const built = await buildCafeWhere(
+        filters,
+        openNow.active ? openNow.asOf : null,
+    )
     const rows = await queryRows<{ count: number | string }>(
         `SELECT count(*)::int AS count
          ${CAFE_FROM}
          WHERE ${built.sql}`,
         built.params,
     )
-    return Number(rows[0]?.count ?? 0)
+    return {
+        count: Number(rows[0]?.count ?? 0),
+        ...(openNow.active ? { as_of: openNow.asOfIso } : {}),
+    }
 }
 
 const UUID_RE =

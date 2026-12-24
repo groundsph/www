@@ -43,12 +43,26 @@ interface CatalogueQueryRow {
     lng: number | null
     city_municipality: string
     province: string
+    region: string | null
     price_level: string
     is_chain: boolean | null
     thumbnail: string | null
     updated_at: Date | string
     average_rating: number | null
     total_reviews: number | null
+    is_hidden_gem: boolean | null
+    has_wifi: boolean | null
+    has_sockets: boolean | null
+    has_aircon: boolean | null
+    is_pet_friendly: boolean | null
+    is_work_friendly: boolean | null
+    serves_food: boolean | null
+    has_outdoor_seating: boolean | null
+    has_parking: boolean | null
+    is_halal_certified: boolean | null
+    has_decaf: boolean | null
+    has_non_dairy: boolean | null
+    has_smoking: boolean | null
 }
 
 function asNumber(value: string | number): number {
@@ -70,12 +84,26 @@ export async function loadCatalogueRows(
                 c.lng,
                 c.city_municipality,
                 c.province,
+                c.region,
                 c.price_level,
                 c.is_chain,
                 c.thumbnail,
                 c.updated_at,
                 s.average_rating,
-                s.total_reviews
+                s.total_reviews,
+                c.is_hidden_gem,
+                c.has_wifi,
+                c.has_sockets,
+                c.has_aircon,
+                c.is_pet_friendly,
+                c.is_work_friendly,
+                c.serves_food,
+                c.has_outdoor_seating,
+                c.has_parking,
+                c.is_halal_certified,
+                c.has_decaf,
+                c.has_non_dairy,
+                c.has_smoking
             FROM cafes c
             LEFT JOIN cafe_rating_stats s ON s.cafe_id = c.id
             WHERE c.is_published = true
@@ -92,6 +120,7 @@ export async function loadCatalogueRows(
             lng: row.lng === null ? null : Number(row.lng),
             city: row.city_municipality,
             province: row.province,
+            region: row.region,
             priceLevel: row.price_level,
             isChain: Boolean(row.is_chain),
             thumbnail: row.thumbnail,
@@ -102,6 +131,21 @@ export async function loadCatalogueRows(
                 row.updated_at instanceof Date
                     ? row.updated_at
                     : new Date(row.updated_at),
+            isHiddenGem: row.is_hidden_gem,
+            amenities: {
+                wifi: row.has_wifi,
+                sockets: row.has_sockets,
+                aircon: row.has_aircon,
+                petFriendly: row.is_pet_friendly,
+                workFriendly: row.is_work_friendly,
+                servesFood: row.serves_food,
+                outdoor: row.has_outdoor_seating,
+                parking: row.has_parking,
+                halal: row.is_halal_certified,
+                decaf: row.has_decaf,
+                nonDairy: row.has_non_dairy,
+                smoking: row.has_smoking,
+            },
         }))
     })
 }

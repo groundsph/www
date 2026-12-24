@@ -55,6 +55,15 @@ export interface CafeListFilters {
     include_chains?: boolean
 }
 
+export type CafeOpenNowSelection =
+    | { readonly active: false; readonly asOf: null; readonly asOfIso: null }
+    | { readonly active: true; readonly asOf: Date; readonly asOfIso: string }
+
+// ISO 8601 with an explicit offset so the instant never depends on the host
+// timezone.
+const AS_OF_PATTERN =
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/
+
 function firstScalar(value: unknown, field: string): unknown {
     if (!Array.isArray(value)) return value
     if (value.length === 0) return undefined
@@ -158,6 +167,66 @@ function alias(
         if (present(query[key])) return query[key]
     }
     return undefined
+}
+
+export function parseCafeOpenNow(
+    query: Record<string, unknown>,
+): CafeOpenNowSelection {
+    const openNow =
+        parseOptionalBoolean(alias(query, "open_now"), "open_now") === true
+    const rawAsOf = parseOptionalString(
+        alias(query, "as_of"),
+        "as_of",
+        64,
+    )
+
+    if (!openNow) {
+        if (rawAsOf !== undefined) {
+            failValidation("as_of", "as_of requires open_now=true.")
+        }
+        return { active: false, asOf: null, asOfIso: null }
+    }
+
+    let asOf: Date
+    if (rawAsOf === undefined) {
+        asOf = new Date()
+    } else {
+        if (!AS_OF_PATTERN.test(rawAsOf)) {
+            failValidation(
+                "as_of",
+                "Must be an ISO 8601 timestamp with an explicit offset.",
+            )
+        }
+        const parsed = Date.parse(rawAsOf)
+        if (Number.isNaN(parsed)) {
+            failValidation("as_of", "Must be a valid ISO 8601 timestamp.")
+        }
+        asOf = new Date(parsed)
+    }
+
+    return { active: true, asOf, asOfIso: asOf.toISOString() }
+}
+
+/** Stable serialisation of the applied filter set for cursor binding. */
+export function cafeFilterBindingKey(filters: CafeListFilters): string {
+    const canonical: Record<string, unknown> = {}
+    for (const key of Object.keys(filters).sort()) {
+        const value = (filters as Record<string, unknown>)[key]
+        if (value === undefined) continue
+        if (Array.isArray(value)) {
+            canonical[key] = [...value].sort()
+        } else if (value !== null && typeof value === "object") {
+            const nested: Record<string, unknown> = {}
+            for (const nestedKey of Object.keys(value).sort()) {
+                const nestedValue = (value as Record<string, unknown>)[nestedKey]
+                if (nestedValue !== undefined) nested[nestedKey] = nestedValue
+            }
+            canonical[key] = nested
+        } else {
+            canonical[key] = value
+        }
+    }
+    return JSON.stringify(canonical)
 }
 
 export function parseCafeListFilters(

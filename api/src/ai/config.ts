@@ -6,6 +6,7 @@ export interface AiConfig {
     ocrModel: string
     configured: boolean
     chatEnabled: boolean
+    toolLoopEnabled: boolean
 }
 
 export class AiUnavailableError extends Error {
@@ -23,6 +24,7 @@ export function readAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
     const baseUrl = (env.OPENAI_COMPATIBLE_BASE_URL ?? "").trim()
     const apiKey = (env.OPENAI_COMPATIBLE_API_KEY ?? "").trim()
     const chatFlag = env.CHAT_ENABLED?.trim().toLowerCase()
+    const toolLoopFlag = env.AI_TOOL_LOOP_ENABLED?.trim().toLowerCase()
     return {
         baseUrl,
         apiKey,
@@ -31,6 +33,7 @@ export function readAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
         ocrModel: (env.OPENAI_COMPATIBLE_OCR_MODEL ?? "").trim() || "gpt-4o",
         configured: Boolean(baseUrl && apiKey),
         chatEnabled: !(chatFlag === "false" || chatFlag === "0"),
+        toolLoopEnabled: !(toolLoopFlag === "false" || toolLoopFlag === "0"),
     }
 }
 

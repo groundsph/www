@@ -32,6 +32,9 @@ const compactCafeSchema = t.Object({
     t: t.Optional(t.String()),
     r: t.Optional(t.Number()),
     rc: t.Optional(t.Number()),
+    am: t.Optional(t.Number()),
+    hg: t.Optional(t.Number()),
+    rg: t.Optional(t.Number()),
     u: t.Number(),
 })
 
@@ -40,6 +43,7 @@ const snapshotSchema = t.Object({
     count: t.Number(),
     cities: t.Array(t.String()),
     provinces: t.Array(t.String()),
+    regions: t.Array(t.String()),
     cafes: t.Array(compactCafeSchema),
 })
 

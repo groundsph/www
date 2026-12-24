@@ -21,7 +21,11 @@ export {
 } from "./weather-picks"
 export { PHILIPPINES_LOCATIONS } from "./philippines"
 export { matchNominatimToLocation } from "./location-matcher"
-export { getCafeMonthlyLeaderboard } from "./leaderboard"
+export {
+    getCafeMonthlyLeaderboard,
+    getUserMonthlyLeaderboard,
+    type UserLeaderboardEntry,
+} from "./leaderboard"
 export { getNearbyCafes } from "./nearby"
 export { getCafesInBounds } from "./map"
 export { getDailyFeatured, getLocationFeatured } from "./featured"

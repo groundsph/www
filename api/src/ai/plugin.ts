@@ -2,6 +2,7 @@ import { Elysia, t } from "elysia"
 import { ApiError } from "../contract/errors"
 import {
     createChatEventStream,
+    deleteConversation,
     generateExcerptForCaller,
     getOwnedMessage,
     listConversations,
@@ -87,6 +88,14 @@ const conversationListQuerySchema = t.Object({
 const conversationListSchema = t.Object({
     conversations: t.Array(conversationSchema),
     data: t.Array(conversationSchema),
+})
+
+const conversationDeleteSchema = t.Object({
+    success: t.Boolean(),
+    id: t.String(),
+    conversation_id: t.String(),
+    deleted: t.Boolean(),
+    already_deleted: t.Boolean(),
 })
 
 const chatMessageSchema = t.Object({
@@ -295,10 +304,15 @@ export function aiPlugin(options: AiOptions = {}) {
             async (context: any) => {
                 const caller = requireCaller(context)
                 const messageId = String(context.params?.id ?? "")
-                const { message } = await getOwnedMessage(databaseUrl, caller, messageId)
+                const { message, conversation } = await getOwnedMessage(
+                    databaseUrl,
+                    caller,
+                    messageId,
+                )
                 if (message.role !== "assistant") throw new ApiError("not_found")
                 const stream = createChatEventStream({
                     databaseUrl,
+                    conversationId: conversation.id,
                     messageId,
                     lastEventId: parseLastEventId(context.request),
                     options,
@@ -342,6 +356,27 @@ export function aiPlugin(options: AiOptions = {}) {
                 detail: {
                     tags: ["ai"],
                     summary: "List the caller's chat conversations",
+                },
+            } as any,
+        )
+        .delete(
+            "/v1/ai/chat/conversations/:id",
+            async (context: any) => {
+                const caller = requireCaller(context)
+                const conversationId = String(context.params?.id ?? "")
+                const result = await deleteConversation(databaseUrl, caller, conversationId)
+                context.set.headers["cache-control"] = "private, no-store"
+                return result
+            },
+            {
+                params: t.Object({ id: t.String() }),
+                response: { 200: conversationDeleteSchema },
+                auth: "session_or_device",
+                detail: {
+                    tags: ["ai"],
+                    summary: "Delete one of the caller's chat conversations",
+                    description:
+                        "Deletes a conversation and its messages and stream events for its owner — the signed-in session owner or the conversation's owning device. Owner-scoped: any other session or non-owning device is refused with 404 and the conversation is untouched. Idempotent: replaying the delete, or deleting an already-gone conversation, returns success with already_deleted=true rather than erroring. Also invalidates the conversation's active streams and in-flight generation so late events or completions cannot recreate or append to it. Deletes only the named conversation; no other conversations are touched.",
                 },
             } as any,
         )

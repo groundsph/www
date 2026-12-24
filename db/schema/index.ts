@@ -14,6 +14,7 @@ export * from "./devices"
 export * from "./widgets"
 export * from "./submissions"
 export * from "./reviews"
+export * from "./favorites"
 
 // Explicit exports for social tables
 export { followRequests } from "./tables"

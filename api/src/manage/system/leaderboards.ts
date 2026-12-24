@@ -1,4 +1,4 @@
-import { and, db, eq, inArray, isNull, sql } from "@/db"
+import { and, db, eq, inArray, isNull, or, sql } from "@/db"
 import {
     cafePageViews,
     cafes,
@@ -307,6 +307,7 @@ export async function computeUserLeaderboardLive(
         .from(userVisits)
         .innerJoin(userTable, eq(userVisits.userId, userTable.id))
         .leftJoin(userReviews, eq(userReviews.userId, userVisits.userId))
+        .where(or(isNull(userTable.isPrivate), eq(userTable.isPrivate, false)))
 
     const scoredResults = results.map((row) => {
         const cafesVisited = Number(row.cafesVisited) || 0

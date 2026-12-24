@@ -179,17 +179,27 @@ async function insertCafe(input: CafeInput = {}): Promise<string> {
     return id
 }
 
-async function insertUser(): Promise<string> {
+async function insertUser(
+    input: {
+        name?: string
+        username?: string
+        image?: string | null
+        isPrivate?: boolean
+    } = {},
+): Promise<string> {
     if (!client) throw new Error("database unavailable")
     const id = randomUUID()
+    const username = input.username ?? `explore_${id.replace(/-/g, "").slice(-18)}`
     await client.query(
-        `INSERT INTO "user" (id, name, email, username, role, is_private, profile_completed)
-         VALUES ($1, $2, $3, $4, 'user', false, false)`,
+        `INSERT INTO "user" (id, name, email, username, image, role, is_private, profile_completed)
+         VALUES ($1, $2, $3, $4, $5, 'user', $6, false)`,
         [
             id,
-            "Explore Test User",
+            input.name ?? "Explore Test User",
             `explore-${id}@example.com`,
-            `explore_${id.replace(/-/g, "").slice(-18)}`,
+            username,
+            input.image ?? null,
+            input.isPrivate ?? false,
         ],
     )
     createdUsers.push(id)
@@ -240,6 +250,45 @@ async function insertSnapshot(input: {
             input.reviewCount ?? 0,
             input.avgRating ?? null,
         ],
+    )
+}
+
+async function insertUserSnapshot(input: {
+    userId: string
+    yearMonth: string
+    region: string | null
+    rank: number
+    score: number
+    visitCount?: number
+    cafesVisited?: number
+}): Promise<void> {
+    if (!client) throw new Error("database unavailable")
+    await client.query(
+        `INSERT INTO monthly_leaderboard_snapshots
+            (type, year_month, region, user_id, rank, score, visit_count, cafes_visited)
+         VALUES ('user', $1, $2, $3, $4, $5, $6, $7)`,
+        [
+            input.yearMonth,
+            input.region,
+            input.userId,
+            input.rank,
+            input.score,
+            input.visitCount ?? 0,
+            input.cafesVisited ?? 0,
+        ],
+    )
+}
+
+async function insertReview(input: {
+    userId: string
+    cafeId: string
+    createdAt: Date
+}): Promise<void> {
+    if (!client) throw new Error("database unavailable")
+    await client.query(
+        `INSERT INTO reviews (cafe_id, user_id, rating, comment, status, created_at)
+         VALUES ($1, $2, 5, 'Explores test review', 'published', $3)`,
+        [input.cafeId, input.userId, input.createdAt],
     )
 }
 
@@ -526,6 +575,460 @@ describe("explore leaderboards", () => {
             expect(leaderboard.map((entry) => entry.cafeId)).not.toContain(testCafe)
         },
     )
+})
+
+describe("explore user leaderboards", () => {
+    const USER_ENTRY_KEYS = [
+        "avatarUrl",
+        "cafesVisited",
+        "displayName",
+        "rank",
+        "score",
+        "userId",
+        "username",
+        "visitCount",
+    ]
+
+    test.skipIf(dbUrl === null)(
+        "the current Manila month computes live and reports the live month as selectedMonth",
+        async () => {
+            const now = new Date("2026-12-15T04:00:00.000Z")
+            const region = `User Live Region ${randomUUID()}`
+            const cafeId = await insertCafe({ region })
+            const username = `live_${randomUUID().replace(/-/g, "").slice(-12)}`
+            const userId = await insertUser({
+                name: "Live User",
+                username,
+                image: "https://cdn.test/live-user.png",
+            })
+            await insertVisit(userId, cafeId, new Date("2026-12-12T02:00:00.000Z"))
+
+            const app = appWithClock(now)
+            const { response, body } = await getJson(
+                app,
+                `/v1/explore/leaderboards/users?region=${encodeURIComponent(region)}`,
+            )
+            expect(response.status).toBe(200)
+            const payload = body as {
+                leaderboard: Array<Record<string, unknown>>
+                selectedMonth: string
+                region: string
+            }
+            expect(payload.selectedMonth).toBe("2026-12")
+            expect(payload.region).toBe(region)
+            expect(Object.keys(payload).sort()).toEqual([
+                "leaderboard",
+                "region",
+                "selectedMonth",
+            ])
+            expect(payload.leaderboard).toHaveLength(1)
+            expect(payload.leaderboard[0]).toEqual({
+                rank: 1,
+                userId,
+                username,
+                displayName: "Live User",
+                avatarUrl: "https://cdn.test/live-user.png",
+                score: 4,
+                visitCount: 1,
+                cafesVisited: 1,
+            })
+            expect(Object.keys(payload.leaderboard[0]!).sort()).toEqual(USER_ENTRY_KEYS)
+        },
+    )
+
+    test.skipIf(dbUrl === null)(
+        "a past month with an existing user snapshot reads the snapshot; a past month without one falls back to live historical computation",
+        async () => {
+            const now = new Date("2026-12-15T04:00:00.000Z")
+            const snapshotRegion = `User Snapshot Region ${randomUUID()}`
+            const snapshotCafe = await insertCafe({ region: snapshotRegion })
+            const snapshotUsername = `snap_${randomUUID().replace(/-/g, "").slice(-12)}`
+            const snapshotUserId = await insertUser({
+                name: "Snapshot User",
+                username: snapshotUsername,
+                image: "https://cdn.test/snapshot-user.png",
+            })
+            // Live activity for the same past month must not override the frozen snapshot.
+            await insertVisit(
+                snapshotUserId,
+                snapshotCafe,
+                new Date("2026-11-10T02:00:00.000Z"),
+            )
+            await insertUserSnapshot({
+                userId: snapshotUserId,
+                yearMonth: "2026-11",
+                region: snapshotRegion,
+                rank: 1,
+                score: 432,
+                visitCount: 7,
+                cafesVisited: 4,
+            })
+
+            const app = appWithClock(now)
+            const snapshotResponse = await getJson(
+                app,
+                `/v1/explore/leaderboards/users?year_month=2026-11&region=${encodeURIComponent(snapshotRegion)}`,
+            )
+            expect(snapshotResponse.response.status).toBe(200)
+            const snapshotPayload = snapshotResponse.body as {
+                leaderboard: Array<Record<string, unknown>>
+                selectedMonth: string
+                region: string
+            }
+            expect(snapshotPayload.selectedMonth).toBe("2026-11")
+            expect(snapshotPayload.region).toBe(snapshotRegion)
+            expect(snapshotPayload.leaderboard).toHaveLength(1)
+            expect(snapshotPayload.leaderboard[0]).toEqual({
+                rank: 1,
+                userId: snapshotUserId,
+                username: snapshotUsername,
+                displayName: "Snapshot User",
+                avatarUrl: "https://cdn.test/snapshot-user.png",
+                score: 432,
+                visitCount: 7,
+                cafesVisited: 4,
+            })
+            expect(Object.keys(snapshotPayload.leaderboard[0]!).sort()).toEqual(
+                USER_ENTRY_KEYS,
+            )
+
+            const fallbackRegion = `User Fallback Region ${randomUUID()}`
+            const fallbackCafe = await insertCafe({ region: fallbackRegion })
+            const fallbackUserId = await insertUser({ name: "Fallback User" })
+            await insertVisit(
+                fallbackUserId,
+                fallbackCafe,
+                new Date("2026-11-11T02:00:00.000Z"),
+            )
+
+            const fallbackResponse = await getJson(
+                app,
+                `/v1/explore/leaderboards/users?year_month=2026-11&region=${encodeURIComponent(fallbackRegion)}`,
+            )
+            expect(fallbackResponse.response.status).toBe(200)
+            const fallbackPayload = fallbackResponse.body as {
+                leaderboard: Array<Record<string, unknown>>
+                selectedMonth: string
+            }
+            expect(fallbackPayload.selectedMonth).toBe("2026-11")
+            expect(fallbackPayload.leaderboard).toHaveLength(1)
+            expect(fallbackPayload.leaderboard[0]).toMatchObject({
+                rank: 1,
+                userId: fallbackUserId,
+                displayName: "Fallback User",
+                score: 4,
+                visitCount: 1,
+                cafesVisited: 1,
+            })
+            expect(Object.keys(fallbackPayload.leaderboard[0]!).sort()).toEqual(
+                USER_ENTRY_KEYS,
+            )
+        },
+    )
+
+    test.skipIf(dbUrl === null)(
+        "private profiles never appear on the public Top Users leaderboard (live or snapshot)",
+        async () => {
+            const now = new Date("2026-12-15T04:00:00.000Z")
+            const liveRegion = `User Privacy Live ${randomUUID()}`
+            const liveCafe = await insertCafe({ region: liveRegion })
+            const privateLiveId = await insertUser({
+                name: "Private Live",
+                isPrivate: true,
+            })
+            const publicLiveId = await insertUser({ name: "Public Live" })
+            await insertVisit(
+                privateLiveId,
+                liveCafe,
+                new Date("2026-12-12T02:00:00.000Z"),
+            )
+            await insertVisit(
+                publicLiveId,
+                liveCafe,
+                new Date("2026-12-12T03:00:00.000Z"),
+            )
+            // Give the private user extra standing so it would rank above the public user if it leaked.
+            await insertReview({
+                userId: privateLiveId,
+                cafeId: liveCafe,
+                createdAt: new Date("2026-12-12T04:00:00.000Z"),
+            })
+
+            const app = appWithClock(now)
+            const live = await getJson(
+                app,
+                `/v1/explore/leaderboards/users?region=${encodeURIComponent(liveRegion)}`,
+            )
+            expect(live.response.status).toBe(200)
+            const livePayload = live.body as {
+                leaderboard: Array<Record<string, unknown>>
+            }
+            const liveIds = livePayload.leaderboard.map((entry) => entry.userId)
+            expect(liveIds).toContain(publicLiveId)
+            expect(liveIds).not.toContain(privateLiveId)
+            expect(JSON.stringify(live.body)).not.toContain("Private Live")
+
+            const snapshotRegion = `User Privacy Snapshot ${randomUUID()}`
+            const privateSnapUsername = `privsnap_${randomUUID().replace(/-/g, "").slice(-10)}`
+            const privateSnapId = await insertUser({
+                name: "Private Snap",
+                username: privateSnapUsername,
+                isPrivate: true,
+            })
+            const publicSnapId = await insertUser({ name: "Public Snap" })
+            await insertUserSnapshot({
+                userId: privateSnapId,
+                yearMonth: "2026-11",
+                region: snapshotRegion,
+                rank: 1,
+                score: 500,
+                visitCount: 9,
+                cafesVisited: 5,
+            })
+            await insertUserSnapshot({
+                userId: publicSnapId,
+                yearMonth: "2026-11",
+                region: snapshotRegion,
+                rank: 2,
+                score: 120,
+                visitCount: 4,
+                cafesVisited: 2,
+            })
+
+            const snapshot = await getJson(
+                app,
+                `/v1/explore/leaderboards/users?year_month=2026-11&region=${encodeURIComponent(snapshotRegion)}`,
+            )
+            expect(snapshot.response.status).toBe(200)
+            const snapshotPayload = snapshot.body as {
+                leaderboard: Array<Record<string, unknown>>
+            }
+            const snapshotIds = snapshotPayload.leaderboard.map(
+                (entry) => entry.userId,
+            )
+            expect(snapshotIds).toContain(publicSnapId)
+            expect(snapshotIds).not.toContain(privateSnapId)
+            expect(JSON.stringify(snapshot.body)).not.toContain("Private Snap")
+            expect(JSON.stringify(snapshot.body)).not.toContain(
+                privateSnapUsername,
+            )
+        },
+    )
+
+    test.skipIf(dbUrl === null)(
+        "a missing or future month clamps to the current Manila month",
+        async () => {
+            const now = new Date("2026-12-15T04:00:00.000Z")
+            const region = `User Clamp Region ${randomUUID()}`
+            const app = appWithClock(now)
+
+            const missing = await getJson(
+                app,
+                `/v1/explore/leaderboards/users?region=${encodeURIComponent(region)}`,
+            )
+            expect(missing.response.status).toBe(200)
+            expect((missing.body as { selectedMonth: string }).selectedMonth).toBe(
+                "2026-12",
+            )
+
+            const future = await getJson(
+                app,
+                `/v1/explore/leaderboards/users?year_month=2027-01&region=${encodeURIComponent(region)}`,
+            )
+            expect(future.response.status).toBe(200)
+            expect((future.body as { selectedMonth: string }).selectedMonth).toBe(
+                "2026-12",
+            )
+        },
+    )
+
+    test.skipIf(dbUrl === null)(
+        "equal scores dense-rank as 1, 1, 2 matching the cafe leaderboard tie semantics",
+        async () => {
+            const now = new Date("2026-12-15T04:00:00.000Z")
+            const region = `User Tie Region ${randomUUID()}`
+            const cafeId = await insertCafe({ region })
+            const tiedA = await insertUser({
+                name: "Tied A",
+                username: `tiea_${randomUUID().replace(/-/g, "").slice(-10)}`,
+            })
+            const tiedB = await insertUser({
+                name: "Tied B",
+                username: `tieb_${randomUUID().replace(/-/g, "").slice(-10)}`,
+            })
+            const third = await insertUser({
+                name: "Third User",
+                username: `tiec_${randomUUID().replace(/-/g, "").slice(-10)}`,
+            })
+            await insertVisit(tiedA, cafeId, new Date("2026-12-10T02:00:00.000Z"))
+            await insertVisit(tiedB, cafeId, new Date("2026-12-10T02:00:00.000Z"))
+            await insertVisit(third, cafeId, new Date("2026-12-10T02:00:00.000Z"))
+            await insertReview({
+                userId: tiedA,
+                cafeId,
+                createdAt: new Date("2026-12-10T03:00:00.000Z"),
+            })
+            await insertReview({
+                userId: tiedB,
+                cafeId,
+                createdAt: new Date("2026-12-10T03:00:00.000Z"),
+            })
+
+            const app = appWithClock(now)
+            const { response, body } = await getJson(
+                app,
+                `/v1/explore/leaderboards/users?region=${encodeURIComponent(region)}`,
+            )
+            expect(response.status).toBe(200)
+            const leaderboard = (
+                body as { leaderboard: Array<{ rank: number; score: number; userId: string }> }
+            ).leaderboard
+            expect(leaderboard.map((entry) => entry.score)).toEqual([9, 9, 4])
+            expect(leaderboard.map((entry) => entry.rank)).toEqual([1, 1, 2])
+            expect(
+                leaderboard.slice(0, 2).map((entry) => entry.userId).sort(),
+            ).toEqual([tiedA, tiedB].sort())
+            expect(leaderboard[2]!.userId).toBe(third)
+        },
+    )
+
+    test.skipIf(dbUrl === null)(
+        "region filters to that region's slice; region omitted returns the nationwide board",
+        async () => {
+            const now = new Date("2026-12-15T04:00:00.000Z")
+            const regionA = `User Region A ${randomUUID()}`
+            const regionB = `User Region B ${randomUUID()}`
+            const cafeA = await insertCafe({ region: regionA })
+            const cafeB = await insertCafe({ region: regionB })
+            const userA = await insertUser({ name: "Region A User" })
+            const userB = await insertUser({ name: "Region B User" })
+            await insertVisit(userA, cafeA, new Date("2026-12-12T02:00:00.000Z"))
+            await insertVisit(userB, cafeB, new Date("2026-12-12T02:00:00.000Z"))
+
+            const app = appWithClock(now)
+            const { response, body } = await getJson(
+                app,
+                `/v1/explore/leaderboards/users?region=${encodeURIComponent(regionA)}`,
+            )
+            expect(response.status).toBe(200)
+            const filteredIds = (
+                body as { leaderboard: Array<{ userId: string }> }
+            ).leaderboard.map((entry) => entry.userId)
+            expect(filteredIds).toContain(userA)
+            expect(filteredIds).not.toContain(userB)
+
+            const nationalUser = await insertUser({ name: "Nationwide User" })
+            const regionalOnly = await insertUser({ name: "Regional Only User" })
+            await insertUserSnapshot({
+                userId: nationalUser,
+                yearMonth: "2026-07",
+                region: null,
+                rank: 1,
+                score: 100,
+                visitCount: 2,
+                cafesVisited: 1,
+            })
+            await insertUserSnapshot({
+                userId: regionalOnly,
+                yearMonth: "2026-07",
+                region: regionA,
+                rank: 1,
+                score: 999,
+                visitCount: 9,
+                cafesVisited: 8,
+            })
+
+            const nationwide = await getJson(
+                app,
+                "/v1/explore/leaderboards/users?year_month=2026-07",
+            )
+            expect(nationwide.response.status).toBe(200)
+            const nationwideBody = nationwide.body as {
+                leaderboard: Array<{ userId: string; score: number }>
+                selectedMonth: string
+                region: string | null
+            }
+            expect(nationwideBody.selectedMonth).toBe("2026-07")
+            expect(nationwideBody.region).toBeNull()
+            const nationwideIds = nationwideBody.leaderboard.map(
+                (entry) => entry.userId,
+            )
+            expect(nationwideIds).toContain(nationalUser)
+            expect(nationwideIds).not.toContain(regionalOnly)
+        },
+    )
+
+    test.skipIf(dbUrl === null)(
+        "limit clamps to 1-100 and defaults to 20",
+        async () => {
+            const now = new Date("2026-12-15T04:00:00.000Z")
+            const region = `User Limit Region ${randomUUID()}`
+            const count = 105
+            const ids = Array.from({ length: count }, () => randomUUID())
+            const names = ids.map((_, index) => `Bulk User ${index}`)
+            const emails = ids.map((id, index) => `bulk-${index}-${id}@example.test`)
+            const usernames = ids.map(
+                (id, index) => `bulk_${index}_${id.replace(/-/g, "").slice(-10)}`,
+            )
+            await client!.query(
+                `INSERT INTO "user" (id, name, email, username, role, is_private, profile_completed)
+                 SELECT * FROM unnest($1::uuid[], $2::text[], $3::text[], $4::text[])
+                    AS t(id, name, email, username),
+                    (SELECT 'user'::text, false, false)`,
+                [ids, names, emails, usernames],
+            )
+            createdUsers.push(...ids)
+            await client!.query(
+                `INSERT INTO monthly_leaderboard_snapshots
+                    (type, year_month, region, user_id, rank, score, visit_count, cafes_visited)
+                 SELECT 'user', $1, $2, t.id, t.rank, t.score, 1, 1
+                 FROM unnest($3::uuid[], $4::int[], $5::int[]) AS t(id, rank, score)`,
+                [
+                    "2026-08",
+                    region,
+                    ids,
+                    ids.map((_, index) => index + 1),
+                    ids.map((_, index) => count - index),
+                ],
+            )
+
+            const app = appWithClock(now)
+            const base = `/v1/explore/leaderboards/users?year_month=2026-08&region=${encodeURIComponent(region)}`
+
+            const defaultPage = await getJson(app, base)
+            expect(defaultPage.response.status).toBe(200)
+            expect(
+                (defaultPage.body as { leaderboard: unknown[] }).leaderboard,
+            ).toHaveLength(20)
+
+            const upper = await getJson(app, `${base}&limit=500`)
+            expect(upper.response.status).toBe(200)
+            expect((upper.body as { leaderboard: unknown[] }).leaderboard).toHaveLength(
+                100,
+            )
+
+            const lower = await getJson(app, `${base}&limit=0`)
+            expect(lower.response.status).toBe(200)
+            expect((lower.body as { leaderboard: unknown[] }).leaderboard).toHaveLength(
+                1,
+            )
+        },
+    )
+
+    test("the OpenAPI document gains the top-users route", async () => {
+        const { buildOpenApiDocument } = await import("../../openapi")
+        const document = buildOpenApiDocument(createApp()) as {
+            paths: Record<string, Record<string, { parameters?: Array<{ name: string }> }>>
+        }
+        const operation = document.paths["/v1/explore/leaderboards/users"]?.get
+        expect(operation).toBeDefined()
+        const parameterNames = (operation?.parameters ?? []).map(
+            (parameter) => parameter.name,
+        )
+        expect(parameterNames).toEqual(
+            expect.arrayContaining(["region", "limit", "year_month", "month"]),
+        )
+    })
 })
 
 describe("city landing listing", () => {

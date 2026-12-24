@@ -244,6 +244,7 @@ reads:
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | Production | Cloudflare R2 storage (shared) |
 | `OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_API_KEY`, `OPENAI_COMPATIBLE_MODEL`, `OPENAI_COMPATIBLE_EXCERPT_MODEL`, `OPENAI_COMPATIBLE_OCR_MODEL`, `BLOG_CHECK_MODEL` | No | OpenAI-compatible AI features; leave empty to disable |
 | `AI_CHAT_LIMIT`, `AI_CHAT_WINDOW_DAYS`, `AI_STREAM_KEEPALIVE_MS` | No | AI chat usage quota and stream keepalive (defaults: 30 messages per 7 days, 5000 ms) |
+| `AI_TOOL_LOOP_ENABLED` | No | Server chat grounded tool loop feature flag; set to `false` to restore the legacy single-completion path |
 | `DISCORD_WEBHOOK_URL` | No | Staff notifications |
 | `BMC_WEBHOOK_SIGNING_SECRET` | For Buy Me a Coffee webhook | Verifies inbound Buy Me a Coffee webhook signatures (`x-signature-sha256` HMAC-SHA256 over the raw body). API-only; the System hosts no webhook route |
 | `APP_STORE_ROOT_CA_PEM` | No | Overrides the embedded Apple Root CA - G3 for App Store Server Notifications V2 verification |

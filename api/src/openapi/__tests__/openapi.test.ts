@@ -229,6 +229,26 @@ describe("OpenAPI document", () => {
         )
     })
 
+    test("cafe list and count document open_now and as_of", () => {
+        const document = buildOpenApiDocument(createApp()) as DocumentLike
+        for (const routePath of ["/v1/cafes", "/v1/cafes/count"]) {
+            const operation = operationFor(document, "GET", routePath)
+            expect(operation, routePath).toBeDefined()
+            const queryNames = (operation?.parameters ?? [])
+                .filter((parameter) => parameter.in === "query")
+                .map((parameter) => parameter.name)
+            expect(queryNames, routePath).toContain("open_now")
+            expect(queryNames, routePath).toContain("as_of")
+            const responseSchema =
+                operation?.responses["200"]?.content?.["application/json"]
+                    ?.schema
+            expect(
+                schemaProperties(responseSchema),
+                `${routePath} response`,
+            ).toHaveProperty("as_of")
+        }
+    })
+
     test("the direct multipart upload declares its request body", () => {
         const document = buildOpenApiDocument(createApp()) as DocumentLike
         const operation = document.paths["/v1/media/uploads/direct"]?.post

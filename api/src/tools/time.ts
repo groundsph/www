@@ -26,8 +26,10 @@ function parseClock(value: string | undefined): number | null {
 }
 
 /**
- * Whether a cafe is open right now in Manila, matching the System's rule
- * (`isCafeOpenNow`) without importing System code into the API image.
+ * Whether a cafe is open right now in Manila, matching the overnight rule used
+ * by the `/v1/cafes?open_now` SQL predicate: today's entry plus, when a day's
+ * close time is earlier than its open time, yesterday's entry wrapping past
+ * midnight.
  */
 export function isCafeOpenNow(
     operatingHours: unknown,
@@ -35,19 +37,93 @@ export function isCafeOpenNow(
 ): boolean {
     if (!Array.isArray(operatingHours)) return false
     const shifted = new Date(now.getTime() + MANILA_OFFSET_MS)
-    const todayKey = DAY_KEYS[shifted.getUTCDay()]
+    const todayIndex = shifted.getUTCDay()
+    const todayKey = DAY_KEYS[todayIndex]
+    const yesterdayKey = DAY_KEYS[(todayIndex + 6) % 7]
     const currentMinutes = shifted.getUTCHours() * 60 + shifted.getUTCMinutes()
+    const entries = operatingHours as OperatingHourEntry[]
 
-    const todayEntry = (operatingHours as OperatingHourEntry[]).find(
-        (entry) => entry && entry.day === todayKey,
-    )
-    if (!todayEntry) return false
-    if (todayEntry.is_24_hours) return true
-    if (todayEntry.is_closed) return false
+    const findEntry = (dayKey: string | undefined) =>
+        entries.find((entry) => entry && entry.day === dayKey)
 
-    const open = parseClock(todayEntry.open)
-    let close = parseClock(todayEntry.close)
-    if (open === null || close === null) return false
-    if (close < open) close += 24 * 60
-    return currentMinutes >= open && currentMinutes < close
+    const todayEntry = findEntry(todayKey)
+    if (todayEntry) {
+        if (todayEntry.is_24_hours) return true
+        if (!todayEntry.is_closed) {
+            const open = parseClock(todayEntry.open)
+            const close = parseClock(todayEntry.close)
+            if (open !== null && close !== null) {
+                const todayOpen =
+                    close < open
+                        ? currentMinutes >= open
+                        : currentMinutes >= open && currentMinutes < close
+                if (todayOpen) return true
+            }
+        }
+    }
+
+    const yesterdayEntry = findEntry(yesterdayKey)
+    if (yesterdayEntry && !yesterdayEntry.is_closed && !yesterdayEntry.is_24_hours) {
+        const open = parseClock(yesterdayEntry.open)
+        const close = parseClock(yesterdayEntry.close)
+        if (open !== null && close !== null && close < open) {
+            return currentMinutes < close
+        }
+    }
+    return false
+}
+
+
+export const WEEKDAY_KEYS = [
+    "mon",
+    "tue",
+    "wed",
+    "thu",
+    "fri",
+    "sat",
+    "sun",
+] as const
+
+export type WeekdayKey = (typeof WEEKDAY_KEYS)[number]
+
+/**
+ * Compact weekly schedule: each weekday maps to `"HH:MM-HH:MM"`, `"24h"`, or
+ * `"closed"`. Missing days and malformed entries are `"closed"` so the model
+ * never reads an unknown day as open.
+ */
+export function compactWeeklySchedule(
+    operatingHours: unknown,
+): Record<WeekdayKey, string> {
+    const schedule = Object.fromEntries(
+        WEEKDAY_KEYS.map((day) => [day, "closed"]),
+    ) as Record<WeekdayKey, string>
+    if (!Array.isArray(operatingHours)) return schedule
+
+    for (const rawEntry of operatingHours) {
+        const entry = rawEntry as OperatingHourEntry | null
+        if (!entry || typeof entry !== "object") continue
+        if (typeof entry.day !== "string") continue
+        const key = entry.day.trim().toLowerCase().slice(0, 3)
+        if (!(WEEKDAY_KEYS as readonly string[]).includes(key)) continue
+        const day = key as WeekdayKey
+        if (entry.is_24_hours) {
+            schedule[day] = "24h"
+            continue
+        }
+        if (entry.is_closed) {
+            schedule[day] = "closed"
+            continue
+        }
+        if (
+            typeof entry.open === "string" &&
+            typeof entry.close === "string" &&
+            parseClock(entry.open) !== null &&
+            parseClock(entry.close) !== null
+        ) {
+            schedule[day] = `${entry.open}-${entry.close}`
+            continue
+        }
+        schedule[day] = "closed"
+    }
+    return schedule
 }

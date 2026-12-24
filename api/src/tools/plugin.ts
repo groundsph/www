@@ -6,10 +6,24 @@ import {
     TOOL_RESPONSE_CEILINGS,
 } from "./limits"
 import {
+    GROUNDS_INFO,
+    KNOWN_FEATURES,
+    compareMenuItems,
+    findHiddenGems,
     findNearbyCafes,
+    getCafeCompareView,
+    getCafeHours,
+    getCafeMenu,
+    getCafeReviews,
+    getCafeStats,
     getCafeSummary,
+    getTopRatedCafes,
+    isUuid,
+    listCities,
+    listUpcomingEvents,
     searchBlogs,
     searchCafes,
+    searchCafesWithFeatures,
     searchMenuItems,
 } from "./queries"
 
@@ -51,17 +65,60 @@ function queryString(query: Record<string, unknown>, key: string): string | unde
     return String(value)
 }
 
-function parseLimit(raw: string | undefined, defaultLimit: number): number {
+function queryStringList(query: Record<string, unknown>, key: string): string[] {
+    const value = query[key]
+    if (value === undefined || value === null) return []
+    const entries = Array.isArray(value) ? value : [value]
+    const tokens: string[] = []
+    for (const entry of entries) {
+        for (const part of String(entry).split(",")) {
+            const trimmed = part.trim()
+            if (trimmed.length > 0) tokens.push(trimmed)
+        }
+    }
+    return tokens
+}
+
+function parseLimit(
+    raw: string | undefined,
+    defaultLimit: number,
+    field = "limit",
+): number {
     if (raw === undefined || raw === "") return defaultLimit
     const trimmed = raw.trim()
     if (!/^\d+$/.test(trimmed)) {
-        validationIssue("limit", "Limit must be an integer.")
+        validationIssue(field, "Limit must be an integer.")
     }
     const parsed = Number(trimmed)
     if (!Number.isInteger(parsed) || parsed < 1) {
-        validationIssue("limit", "Limit must be a positive integer.")
+        validationIssue(field, "Limit must be a positive integer.")
     }
     return Math.min(parsed, TOOL_MAX_RESULTS)
+}
+
+function parseOptionalText(
+    raw: string | undefined,
+    field: string,
+    maxLength = 100,
+): string | undefined {
+    if (raw === undefined) return undefined
+    const trimmed = raw.trim()
+    if (trimmed.length === 0) return undefined
+    if (trimmed.length > maxLength) {
+        validationIssue(field, `${field} must be at most ${maxLength} characters.`)
+    }
+    return trimmed
+}
+
+function parseRequiredSlug(raw: string | undefined, field: string): string {
+    const value = raw?.trim() ?? ""
+    if (value.length === 0) {
+        validationIssue(field, `${field} is required.`)
+    }
+    if (value.length > 120) {
+        validationIssue(field, `${field} must be at most 120 characters.`)
+    }
+    return value
 }
 
 function parseSearchQuery(
@@ -118,6 +175,133 @@ function parseRadius(raw: string | undefined): number {
     return value
 }
 
+const PRICE_LEVELS = ["budget", "mid", "premium", "luxury"] as const
+const COFFEE_STYLES = ["classic", "artisan"] as const
+
+function parseChoice(
+    raw: string | undefined,
+    field: string,
+    allowed: readonly string[],
+): string | undefined {
+    if (raw === undefined) return undefined
+    const trimmed = raw.trim().toLowerCase()
+    if (trimmed.length === 0) return undefined
+    if (!allowed.includes(trimmed)) {
+        validationIssue(
+            field,
+            `${field} must be one of ${allowed.join(", ")}.`,
+        )
+    }
+    return trimmed
+}
+
+const FEATURE_ALIASES: Record<string, string> = {
+    wifi: "wifi",
+    "wi-fi": "wifi",
+    "has-wifi": "wifi",
+    socket: "sockets",
+    sockets: "sockets",
+    "power-sockets": "sockets",
+    "has-sockets": "sockets",
+    aircon: "aircon",
+    "air-conditioning": "aircon",
+    "has-aircon": "aircon",
+    "pet-friendly": "pet-friendly",
+    pets: "pet-friendly",
+    "is-pet-friendly": "pet-friendly",
+    "work-friendly": "work-friendly",
+    "is-work-friendly": "work-friendly",
+    food: "food",
+    "serves-food": "food",
+    outdoor: "outdoor",
+    "outdoor-seating": "outdoor",
+    "has-outdoor-seating": "outdoor",
+    parking: "parking",
+    "has-parking": "parking",
+    halal: "halal",
+    "is-halal-certified": "halal",
+    decaf: "decaf",
+    "has-decaf": "decaf",
+    "non-dairy": "non-dairy",
+    "has-non-dairy": "non-dairy",
+    smoking: "smoking",
+    "has-smoking": "smoking",
+}
+
+const DIRECT_FEATURE_PARAMS: Record<string, string> = {
+    wifi: "wifi",
+    hasWifi: "wifi",
+    has_wifi: "wifi",
+    sockets: "sockets",
+    hasSockets: "sockets",
+    has_sockets: "sockets",
+    aircon: "aircon",
+    hasAircon: "aircon",
+    has_aircon: "aircon",
+    parking: "parking",
+    hasParking: "parking",
+    has_parking: "parking",
+    outdoor: "outdoor",
+    hasOutdoorSeating: "outdoor",
+    has_outdoor_seating: "outdoor",
+    petFriendly: "pet-friendly",
+    isPetFriendly: "pet-friendly",
+    is_pet_friendly: "pet-friendly",
+    workFriendly: "work-friendly",
+    isWorkFriendly: "work-friendly",
+    is_work_friendly: "work-friendly",
+    servesFood: "food",
+    serves_food: "food",
+    halal: "halal",
+    isHalalCertified: "halal",
+    is_halal_certified: "halal",
+    decaf: "decaf",
+    hasDecaf: "decaf",
+    has_decaf: "decaf",
+    nonDairy: "non-dairy",
+    hasNonDairy: "non-dairy",
+    has_non_dairy: "non-dairy",
+    smoking: "smoking",
+    hasSmoking: "smoking",
+    has_smoking: "smoking",
+}
+
+function normalizeFeatureToken(token: string): string {
+    return token
+        .trim()
+        .toLowerCase()
+        .replace(/[_\s]+/g, "-")
+        .replace(/-+/g, "-")
+}
+
+function parseFeatureList(params: Record<string, unknown>): string[] {
+    const rawTokens = [
+        ...queryStringList(params, "features"),
+        ...queryStringList(params, "feature"),
+    ]
+    const features = new Set<string>()
+    for (const token of rawTokens) {
+        const normalized = normalizeFeatureToken(token)
+        const canonical = FEATURE_ALIASES[normalized]
+        if (!canonical) {
+            validationIssue(
+                "features",
+                `Unknown feature: ${token}. Available: ${KNOWN_FEATURES.join(", ")}`,
+            )
+        }
+        features.add(canonical)
+    }
+    for (const [param, feature] of Object.entries(DIRECT_FEATURE_PARAMS)) {
+        const raw = queryString(params, param)
+        if (raw === undefined) continue
+        const value = raw.trim().toLowerCase()
+        if (["true", "1", "yes"].includes(value)) {
+            features.add(feature)
+        }
+    }
+    return [...features]
+}
+
 function etagFor(body: string): string {
     const digest = createHash("sha256").update(body, "utf8").digest("hex")
     return `"${digest}"`
@@ -136,15 +320,61 @@ function ifNoneMatchMatches(header: string | null, etag: string): boolean {
     return false
 }
 
-function fitListToCeiling<T>(items: T[], ceiling: number): T[] {
+function fitListToCeiling<T>(
+    items: T[],
+    ceiling: number,
+): { items: T[]; truncated: boolean } {
     const fitted = [...items]
+    let truncated = false
     while (
         fitted.length > 0 &&
         Buffer.byteLength(JSON.stringify(fitted), "utf8") > ceiling
     ) {
         fitted.pop()
+        truncated = true
     }
-    return fitted
+    return { items: fitted, truncated }
+}
+
+function trimListForLimit<T>(
+    fetched: T[],
+    limit: number,
+    ceiling: number,
+): { items: T[]; truncated: boolean } {
+    const overLimit = fetched.length > limit
+    const candidates = fetched.slice(0, limit)
+    const fitted = fitListToCeiling(candidates, ceiling)
+    return {
+        items: fitted.items,
+        truncated: overLimit || fitted.truncated,
+    }
+}
+
+function setTruncatedHeader(
+    set: { headers: Record<string, unknown> },
+    truncated: boolean,
+): void {
+    set.headers["x-tool-truncated"] = truncated ? "true" : "false"
+}
+
+function fitItemsInPayload<T extends Record<string, unknown>>(
+    payload: T,
+    itemsKey: keyof T,
+    ceiling: number,
+): T {
+    const items = payload[itemsKey]
+    if (!Array.isArray(items)) return payload
+    const hasTruncatedFlag = "truncated" in payload
+    while (
+        items.length > 0 &&
+        Buffer.byteLength(JSON.stringify(payload), "utf8") > ceiling
+    ) {
+        items.pop()
+        if (hasTruncatedFlag) {
+            ;(payload as Record<string, unknown>).truncated = true
+        }
+    }
+    return payload
 }
 
 function jsonToolResponse(
@@ -198,18 +428,24 @@ export function createToolsHandlers(options: ToolsPluginOptions = {}) {
                 queryString(params, "limit"),
                 TOOL_DEFAULT_LIMITS.cafe_search,
             )
-            const results = await searchCafes({
+            const fetched = await searchCafes({
                 databaseUrl,
                 q,
                 lat,
                 lng,
-                limit,
+                limit: limit + 1,
                 siteBase,
             })
+            const { items, truncated } = trimListForLimit(
+                fetched,
+                limit,
+                TOOL_RESPONSE_CEILINGS.cafe_search,
+            )
+            setTruncatedHeader(set, truncated)
             return jsonToolResponse(
                 set,
                 request,
-                fitListToCeiling(results, TOOL_RESPONSE_CEILINGS.cafe_search),
+                items,
                 TOOL_RESPONSE_CEILINGS.cafe_search,
             )
         },
@@ -247,16 +483,22 @@ export function createToolsHandlers(options: ToolsPluginOptions = {}) {
                 queryString(params, "limit"),
                 TOOL_DEFAULT_LIMITS.menu_search,
             )
-            const results = await searchMenuItems({
+            const fetched = await searchMenuItems({
                 databaseUrl,
                 q,
-                limit,
+                limit: limit + 1,
                 siteBase,
             })
+            const { items, truncated } = trimListForLimit(
+                fetched,
+                limit,
+                TOOL_RESPONSE_CEILINGS.menu_search,
+            )
+            setTruncatedHeader(set, truncated)
             return jsonToolResponse(
                 set,
                 request,
-                fitListToCeiling(results, TOOL_RESPONSE_CEILINGS.menu_search),
+                items,
                 TOOL_RESPONSE_CEILINGS.menu_search,
             )
         },
@@ -276,18 +518,24 @@ export function createToolsHandlers(options: ToolsPluginOptions = {}) {
                 queryString(params, "limit"),
                 TOOL_DEFAULT_LIMITS.nearby,
             )
-            const results = await findNearbyCafes({
+            const fetched = await findNearbyCafes({
                 databaseUrl,
                 lat: lat!,
                 lng: lng!,
                 radiusM,
-                limit,
+                limit: limit + 1,
                 siteBase,
             })
+            const { items, truncated } = trimListForLimit(
+                fetched,
+                limit,
+                TOOL_RESPONSE_CEILINGS.nearby,
+            )
+            setTruncatedHeader(set, truncated)
             return jsonToolResponse(
                 set,
                 request,
-                fitListToCeiling(results, TOOL_RESPONSE_CEILINGS.nearby),
+                items,
                 TOOL_RESPONSE_CEILINGS.nearby,
             )
         },
@@ -305,17 +553,430 @@ export function createToolsHandlers(options: ToolsPluginOptions = {}) {
                 queryString(params, "limit"),
                 TOOL_DEFAULT_LIMITS.blog_search,
             )
-            const results = await searchBlogs({
+            const fetched = await searchBlogs({
                 databaseUrl,
                 q,
+                limit: limit + 1,
+                siteBase,
+            })
+            const { items, truncated } = trimListForLimit(
+                fetched,
                 limit,
+                TOOL_RESPONSE_CEILINGS.blog_search,
+            )
+            setTruncatedHeader(set, truncated)
+            return jsonToolResponse(
+                set,
+                request,
+                items,
+                TOOL_RESPONSE_CEILINGS.blog_search,
+            )
+        },
+
+        getCafeMenu: async ({
+            params,
+            query,
+            request,
+            set,
+        }: ToolHandlerContext): Promise<Response> => {
+            const slug = parseRequiredSlug(
+                String(asRecord(params).slug ?? ""),
+                "slug",
+            )
+            const queryParams = asRecord(query)
+            const category = parseOptionalText(
+                queryString(queryParams, "category"),
+                "category",
+                60,
+            )
+            const limit = parseLimit(
+                queryString(queryParams, "limit"),
+                TOOL_DEFAULT_LIMITS.cafe_menu,
+            )
+            const data = await getCafeMenu({
+                databaseUrl,
+                slug,
+                category,
+                limit: limit + 1,
+            })
+            if (!data) throw new ApiError("not_found")
+            const overLimit = data.items.length > limit
+            const items = data.items.slice(0, limit)
+            const payload = fitItemsInPayload(
+                {
+                    slug: data.slug,
+                    name: data.name,
+                    category: category ?? null,
+                    items,
+                    truncated: overLimit,
+                },
+                "items",
+                TOOL_RESPONSE_CEILINGS.cafe_menu,
+            )
+            return jsonToolResponse(
+                set,
+                request,
+                payload,
+                TOOL_RESPONSE_CEILINGS.cafe_menu,
+            )
+        },
+
+        getCafeReviews: async ({
+            params,
+            query,
+            request,
+            set,
+        }: ToolHandlerContext): Promise<Response> => {
+            const slug = parseRequiredSlug(
+                String(asRecord(params).slug ?? ""),
+                "slug",
+            )
+            const queryParams = asRecord(query)
+            const limit = parseLimit(
+                queryString(queryParams, "limit"),
+                TOOL_DEFAULT_LIMITS.cafe_reviews,
+            )
+            const data = await getCafeReviews({
+                databaseUrl,
+                slug,
+                limit: limit + 1,
+            })
+            if (!data) throw new ApiError("not_found")
+            const overLimit = data.reviews.length > limit
+            const reviews = data.reviews.slice(0, limit)
+            const payload = fitItemsInPayload(
+                {
+                    slug: data.slug,
+                    name: data.name,
+                    average_rating: data.average_rating,
+                    total_reviews: data.total_reviews,
+                    reviews,
+                    truncated: overLimit,
+                },
+                "reviews",
+                TOOL_RESPONSE_CEILINGS.cafe_reviews,
+            )
+            return jsonToolResponse(
+                set,
+                request,
+                payload,
+                TOOL_RESPONSE_CEILINGS.cafe_reviews,
+            )
+        },
+
+        getCafeHours: async ({
+            params,
+            request,
+            set,
+        }: ToolHandlerContext): Promise<Response> => {
+            const slug = parseRequiredSlug(
+                String(asRecord(params).slug ?? ""),
+                "slug",
+            )
+            const data = await getCafeHours({ databaseUrl, slug })
+            if (!data) throw new ApiError("not_found")
+            return jsonToolResponse(
+                set,
+                request,
+                data,
+                TOOL_RESPONSE_CEILINGS.cafe_hours,
+            )
+        },
+
+        listUpcomingEvents: async ({
+            query,
+            request,
+            set,
+        }: ToolHandlerContext): Promise<Response> => {
+            const params = asRecord(query)
+            const city = parseOptionalText(
+                queryString(params, "city"),
+                "city",
+                80,
+            )
+            const limit = parseLimit(
+                queryString(params, "limit"),
+                TOOL_DEFAULT_LIMITS.events,
+            )
+            const fetched = await listUpcomingEvents({
+                databaseUrl,
+                city,
+                limit: limit + 1,
+            })
+            const { items, truncated } = trimListForLimit(
+                fetched,
+                limit,
+                TOOL_RESPONSE_CEILINGS.events,
+            )
+            setTruncatedHeader(set, truncated)
+            return jsonToolResponse(
+                set,
+                request,
+                items,
+                TOOL_RESPONSE_CEILINGS.events,
+            )
+        },
+
+        findHiddenGems: async ({
+            query,
+            request,
+            set,
+        }: ToolHandlerContext): Promise<Response> => {
+            const params = asRecord(query)
+            const city = parseOptionalText(
+                queryString(params, "city"),
+                "city",
+                80,
+            )
+            const limit = parseLimit(
+                queryString(params, "limit"),
+                TOOL_DEFAULT_LIMITS.hidden_gems,
+            )
+            const fetched = await findHiddenGems({
+                databaseUrl,
+                city,
+                limit: limit + 1,
+                siteBase,
+            })
+            const { items, truncated } = trimListForLimit(
+                fetched,
+                limit,
+                TOOL_RESPONSE_CEILINGS.hidden_gems,
+            )
+            setTruncatedHeader(set, truncated)
+            return jsonToolResponse(
+                set,
+                request,
+                items,
+                TOOL_RESPONSE_CEILINGS.hidden_gems,
+            )
+        },
+
+        searchCafesWithFeatures: async ({
+            query,
+            request,
+            set,
+        }: ToolHandlerContext): Promise<Response> => {
+            const params = asRecord(query)
+            const city = parseOptionalText(
+                queryString(params, "city"),
+                "city",
+                80,
+            )
+            const province = parseOptionalText(
+                queryString(params, "province"),
+                "province",
+                80,
+            )
+            const features = parseFeatureList(params)
+            const price = parseChoice(
+                queryString(params, "price") ??
+                    queryString(params, "price_level") ??
+                    queryString(params, "priceLevel"),
+                "price",
+                PRICE_LEVELS,
+            )
+            const style = parseChoice(
+                queryString(params, "style") ??
+                    queryString(params, "coffee_style") ??
+                    queryString(params, "coffeeStyle"),
+                "style",
+                COFFEE_STYLES,
+            )
+            if (
+                features.length === 0 &&
+                !city &&
+                !province &&
+                !price &&
+                !style
+            ) {
+                validationIssue(
+                    "filters",
+                    "Provide at least one feature, price, style, city, or province filter.",
+                )
+            }
+            const limit = parseLimit(
+                queryString(params, "limit"),
+                TOOL_DEFAULT_LIMITS.feature_search,
+            )
+            const fetched = await searchCafesWithFeatures({
+                databaseUrl,
+                city,
+                province,
+                features,
+                price,
+                style,
+                limit: limit + 1,
+                siteBase,
+            })
+            const { items, truncated } = trimListForLimit(
+                fetched,
+                limit,
+                TOOL_RESPONSE_CEILINGS.feature_search,
+            )
+            setTruncatedHeader(set, truncated)
+            return jsonToolResponse(
+                set,
+                request,
+                items,
+                TOOL_RESPONSE_CEILINGS.feature_search,
+            )
+        },
+
+        getTopRated: async ({
+            query,
+            request,
+            set,
+        }: ToolHandlerContext): Promise<Response> => {
+            const params = asRecord(query)
+            const city = parseRequiredSlug(
+                queryString(params, "city"),
+                "city",
+            )
+            const limit = parseLimit(
+                queryString(params, "limit"),
+                TOOL_DEFAULT_LIMITS.top_rated,
+            )
+            const fetched = await getTopRatedCafes({
+                databaseUrl,
+                city,
+                limit: limit + 1,
+                siteBase,
+            })
+            const { items, truncated } = trimListForLimit(
+                fetched,
+                limit,
+                TOOL_RESPONSE_CEILINGS.top_rated,
+            )
+            setTruncatedHeader(set, truncated)
+            return jsonToolResponse(
+                set,
+                request,
+                items,
+                TOOL_RESPONSE_CEILINGS.top_rated,
+            )
+        },
+
+        listCities: async ({
+            query,
+            request,
+            set,
+        }: ToolHandlerContext): Promise<Response> => {
+            const params = asRecord(query)
+            const limit = parseLimit(
+                queryString(params, "limit"),
+                TOOL_DEFAULT_LIMITS.cities,
+            )
+            const fetched = await listCities({
+                databaseUrl,
+                limit: limit + 1,
+            })
+            const { items, truncated } = trimListForLimit(
+                fetched,
+                limit,
+                TOOL_RESPONSE_CEILINGS.cities,
+            )
+            setTruncatedHeader(set, truncated)
+            return jsonToolResponse(
+                set,
+                request,
+                items,
+                TOOL_RESPONSE_CEILINGS.cities,
+            )
+        },
+
+        getCafeStats: async ({
+            query,
+            request,
+            set,
+        }: ToolHandlerContext): Promise<Response> => {
+            const params = asRecord(query)
+            const city = parseOptionalText(
+                queryString(params, "city"),
+                "city",
+                80,
+            )
+            const stats = await getCafeStats({ databaseUrl, city })
+            return jsonToolResponse(
+                set,
+                request,
+                stats,
+                TOOL_RESPONSE_CEILINGS.cafe_stats,
+            )
+        },
+
+        compareCafes: async ({
+            query,
+            request,
+            set,
+        }: ToolHandlerContext): Promise<Response> => {
+            const params = asRecord(query)
+            const slugA = parseRequiredSlug(
+                queryString(params, "slugA") ?? queryString(params, "slug_a"),
+                "slugA",
+            )
+            const slugB = parseRequiredSlug(
+                queryString(params, "slugB") ?? queryString(params, "slug_b"),
+                "slugB",
+            )
+            const [cafeA, cafeB] = await Promise.all([
+                getCafeCompareView({ databaseUrl, slug: slugA, siteBase }),
+                getCafeCompareView({ databaseUrl, slug: slugB, siteBase }),
+            ])
+            return jsonToolResponse(
+                set,
+                request,
+                { cafe_a: cafeA, cafe_b: cafeB },
+                TOOL_RESPONSE_CEILINGS.compare_cafes,
+            )
+        },
+
+        compareMenuItems: async ({
+            query,
+            request,
+            set,
+        }: ToolHandlerContext): Promise<Response> => {
+            const params = asRecord(query)
+            const rawIds =
+                params.itemIds !== undefined
+                    ? queryStringList(params, "itemIds")
+                    : queryStringList(params, "item_ids")
+            if (rawIds.length < 2 || rawIds.length > 4) {
+                validationIssue(
+                    "itemIds",
+                    "itemIds must contain between 2 and 4 menu item ids.",
+                )
+            }
+            for (const id of rawIds) {
+                if (!isUuid(id)) {
+                    validationIssue(
+                        "itemIds",
+                        "Each item id must be a menu item UUID.",
+                    )
+                }
+            }
+            const result = await compareMenuItems({
+                databaseUrl,
+                itemIds: rawIds,
                 siteBase,
             })
             return jsonToolResponse(
                 set,
                 request,
-                fitListToCeiling(results, TOOL_RESPONSE_CEILINGS.blog_search),
-                TOOL_RESPONSE_CEILINGS.blog_search,
+                result,
+                TOOL_RESPONSE_CEILINGS.compare_menu_items,
+            )
+        },
+
+        getGroundsInfo: async ({
+            request,
+            set,
+        }: ToolHandlerContext): Promise<Response> => {
+            return jsonToolResponse(
+                set,
+                request,
+                GROUNDS_INFO,
+                TOOL_RESPONSE_CEILINGS.grounds_info,
             )
         },
     }

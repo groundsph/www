@@ -7,9 +7,11 @@ import {
     CATALOGUE_SNAPSHOT_MAX_BYTES,
     CatalogueSchemaUnsupportedError,
     acceptCatalogueManifest,
+    buildCatalogueManifest,
     buildCatalogueSnapshot,
     parseCatalogueManifest,
     parseCataloguePack,
+    CatalogueValidationError,
     type CatalogueCafeRow,
     type CatalogueManifest,
     type CatalogueSnapshot,
@@ -81,6 +83,21 @@ async function insertUser(): Promise<string> {
     return id
 }
 
+interface CafeAmenityFixture {
+    wifi?: boolean | null
+    sockets?: boolean | null
+    aircon?: boolean | null
+    petFriendly?: boolean | null
+    workFriendly?: boolean | null
+    servesFood?: boolean | null
+    outdoor?: boolean | null
+    parking?: boolean | null
+    halal?: boolean | null
+    decaf?: boolean | null
+    nonDairy?: boolean | null
+    smoking?: boolean | null
+}
+
 interface CafeFixtureInput {
     slug?: string
     name?: string
@@ -91,12 +108,15 @@ interface CafeFixtureInput {
     thumbnail?: string | null
     city?: string
     province?: string
+    region?: string
     priceLevel?: string
     lat?: number | null
     lng?: number | null
     rating?: number | null
     reviewCount?: number
     updatedAt?: string
+    isHiddenGem?: boolean | null
+    amenities?: CafeAmenityFixture
 }
 
 async function insertCafe(input: CafeFixtureInput = {}): Promise<{ id: string; slug: string; syncId: number }> {
@@ -104,14 +124,19 @@ async function insertCafe(input: CafeFixtureInput = {}): Promise<{ id: string; s
     const suffix = id.slice(0, 8)
     const slug = input.slug ?? `sync-cafe-${suffix}`
     const client = await dbClient()
+    const amenities = input.amenities ?? {}
     await client.query(
         `INSERT INTO cafes (
             id, name, slug, address_display, city_municipality, province,
             region, price_level, lat, lng, is_chain, thumbnail, is_published,
-            is_active, is_test, updated_at
+            is_active, is_test, updated_at, is_hidden_gem,
+            has_wifi, has_sockets, has_aircon, is_pet_friendly,
+            is_work_friendly, serves_food, has_outdoor_seating, has_parking,
+            is_halal_certified, has_decaf, has_non_dairy, has_smoking
         ) VALUES (
             $1, $2, $3, $4, $5, $6, $7, $8::price_level, $9, $10, $11, $12,
-            $13, $14, $15, $16
+            $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
+            $26, $27, $28, $29
         )`,
         [
             id,
@@ -120,7 +145,7 @@ async function insertCafe(input: CafeFixtureInput = {}): Promise<{ id: string; s
             "123 Test Street",
             input.city ?? "Makati",
             input.province ?? "Metro Manila",
-            "NCR",
+            input.region ?? "NCR",
             input.priceLevel ?? "mid",
             input.lat === undefined ? 14.5547 : input.lat,
             input.lng === undefined ? 121.0244 : input.lng,
@@ -132,6 +157,19 @@ async function insertCafe(input: CafeFixtureInput = {}): Promise<{ id: string; s
             input.isActive ?? true,
             input.isTest ?? false,
             input.updatedAt ?? "2026-12-11T10:00:00.000Z",
+            input.isHiddenGem ?? false,
+            amenities.wifi ?? null,
+            amenities.sockets ?? null,
+            amenities.aircon ?? null,
+            amenities.petFriendly ?? null,
+            amenities.workFriendly ?? null,
+            amenities.servesFood ?? null,
+            amenities.outdoor ?? null,
+            amenities.parking ?? null,
+            amenities.halal ?? null,
+            amenities.decaf ?? null,
+            amenities.nonDairy ?? null,
+            amenities.smoking ?? null,
         ],
     )
     if (input.rating !== null && input.rating !== undefined) {
@@ -299,6 +337,41 @@ describe.skipIf(databaseUrl === null)("offline catalogue snapshot and manifest",
         expect(JSON.stringify(snapshot)).not.toContain(testCafe.id)
     })
 
+    test("a cafe's amenities, hidden-gem flag, and region round-trip through the pack", async () => {
+        const cafe = await insertCafe({
+            name: "Pack Fields Cafe",
+            region: "Cordillera Administrative Region",
+            isHiddenGem: true,
+            amenities: {
+                wifi: true,
+                sockets: true,
+                aircon: false,
+                workFriendly: null,
+                halal: true,
+                smoking: false,
+            },
+        })
+        const app = createSyncApp()
+        const response = await fetchSnapshot(app)
+        expect(response.status).toBe(200)
+        const snapshot = (await response.json()) as CatalogueSnapshot
+
+        const row = snapshot.cafes.find((item) => item.s === cafe.slug)!
+        // Bit order: wifi(0), sockets(1), aircon(2), pet-friendly(3),
+        // work-friendly(4), serves-food(5), outdoor(6), parking(7),
+        // halal(8), decaf(9), non-dairy(10), smoking(11).
+        expect(row.am).toBe(1 | 2 | (1 << 8))
+        expect(row.hg).toBe(1)
+        expect(row.rg).toBeDefined()
+        expect(snapshot.regions![row.rg!]).toBe("Cordillera Administrative Region")
+
+        const parsed = parseCataloguePack(snapshot)
+        const parsedRow = parsed.cafes.find((item) => item.s === cafe.slug)!
+        expect(parsedRow.am).toBe(1 | 2 | (1 << 8))
+        expect(parsedRow.hg).toBe(1)
+        expect(parsed.regions![parsedRow.rg!]).toBe("Cordillera Administrative Region")
+    })
+
     test("a cafe removed from the catalogue is absent from the next snapshot", async () => {
         const keeping = await insertCafe({ name: "Keeping Cafe" })
         const leaving = await insertCafe({ name: "Leaving Cafe" })
@@ -441,8 +514,33 @@ describe.skipIf(databaseUrl === null)("offline catalogue snapshot and manifest",
 
         const built = buildCatalogueSnapshot(rows)
         expect(built.snapshot.count).toBe(116)
+        expect(CATALOGUE_SCHEMA_VERSION).toBe(1)
+        expect(built.snapshot.schema_version).toBe(1)
         expect(built.bytes.byteLength).toBeLessThanOrEqual(
             CATALOGUE_SNAPSHOT_MAX_BYTES,
+        )
+        const manifest = buildCatalogueManifest({
+            count: built.snapshot.count,
+            bytes: built.bytes.byteLength,
+            sha256: built.sha256,
+            cdnBase: "https://cdn.grounds.ph",
+            minAppVersion: "2.0.0",
+        })
+        expect(manifest.schema_version).toBe(1)
+        expect(manifest.bytes).toBe(built.bytes.byteLength)
+        expect(manifest.sha256).toBe(
+            createHash("sha256").update(built.bytes).digest("hex"),
+        )
+        expect(Object.keys(manifest).sort()).toEqual(
+            [
+                "bytes",
+                "count",
+                "min_app_version",
+                "pack_version",
+                "schema_version",
+                "sha256",
+                "url",
+            ].sort(),
         )
         const parsed = parseCataloguePack(built.snapshot)
         expect(parsed.cafes[0]!.i).toBe(1)
@@ -702,6 +800,7 @@ describe("offline catalogue validators", () => {
             count: 0,
             cities: [],
             provinces: [],
+            regions: [],
             cafes: [],
         }
         expect(parseCataloguePack(snapshot)).toEqual(snapshot)
@@ -711,5 +810,143 @@ describe("offline catalogue validators", () => {
         expect(() =>
             parseCataloguePack(snapshot, { supportedSchemaVersion: 2 }),
         ).toThrow(CatalogueSchemaUnsupportedError)
+    })
+
+    test("a pack in the old shape without the additive fields still validates", () => {
+        const oldShape = {
+            schema_version: 1,
+            count: 1,
+            cities: ["Makati"],
+            provinces: ["Metro Manila"],
+            cafes: [
+                {
+                    i: 1,
+                    s: "old-shape-cafe",
+                    n: "Old Shape Cafe",
+                    c: 0,
+                    p: 0,
+                    pl: 1,
+                    u: 1796983200,
+                },
+            ],
+        }
+        const parsed = parseCataloguePack(oldShape)
+        expect(parsed.schema_version).toBe(1)
+        expect(parsed.regions).toEqual([])
+        expect(parsed.cafes[0]!.am).toBeUndefined()
+        expect(parsed.cafes[0]!.hg).toBeUndefined()
+        expect(parsed.cafes[0]!.rg).toBeUndefined()
+    })
+
+    test("missing amenities leave absent bits and missing hg/rg keys are omitted", () => {
+        const base = {
+            id: "uuid-base",
+            name: "Missing Fields Cafe",
+            lat: 14.5547,
+            lng: 121.0244,
+            city: "Makati",
+            province: "Metro Manila",
+            priceLevel: "mid",
+            isChain: false,
+            thumbnail: null,
+            rating: null,
+            reviewCount: 0,
+            updatedAt: new Date(Date.UTC(2026, 11, 11, 10, 0, 0)),
+        }
+        const built = buildCatalogueSnapshot([
+            {
+                ...base,
+                syncId: 1,
+                slug: "partial-amenities",
+                amenities: { wifi: true, sockets: null, aircon: false },
+            },
+            {
+                ...base,
+                syncId: 2,
+                slug: "missing-fields",
+            },
+            {
+                ...base,
+                syncId: 3,
+                slug: "unknown-gem-region",
+                isHiddenGem: null,
+                region: null,
+            },
+            {
+                ...base,
+                syncId: 4,
+                slug: "known-false-gem",
+                isHiddenGem: false,
+                region: "NCR",
+            },
+        ])
+
+        const partial = built.snapshot.cafes.find((cafe) => cafe.s === "partial-amenities")!
+        expect(partial.am).toBe(1)
+        expect(partial.am! & (1 << 1)).toBe(0)
+        expect(partial.am! & (1 << 2)).toBe(0)
+
+        const missing = built.snapshot.cafes.find((cafe) => cafe.s === "missing-fields")!
+        expect("am" in missing).toBe(false)
+        expect("hg" in missing).toBe(false)
+        expect("rg" in missing).toBe(false)
+
+        const unknown = built.snapshot.cafes.find((cafe) => cafe.s === "unknown-gem-region")!
+        expect("am" in unknown).toBe(false)
+        expect("hg" in unknown).toBe(false)
+        expect("rg" in unknown).toBe(false)
+
+        const knownFalse = built.snapshot.cafes.find((cafe) => cafe.s === "known-false-gem")!
+        expect(knownFalse.hg).toBe(0)
+        expect(knownFalse.rg).toBeDefined()
+        expect(built.snapshot.regions[knownFalse.rg!]).toBe("NCR")
+    })
+
+    test("the regions dictionary covers every referenced index with no orphan indices", () => {
+        const base = {
+            id: "uuid-region",
+            name: "Region Cafe",
+            lat: null,
+            lng: null,
+            city: "Makati",
+            province: "Metro Manila",
+            priceLevel: "mid",
+            isChain: false,
+            thumbnail: null,
+            rating: null,
+            reviewCount: 0,
+            updatedAt: new Date(Date.UTC(2026, 11, 11, 10, 0, 0)),
+        }
+        const built = buildCatalogueSnapshot([
+            { ...base, syncId: 1, slug: "region-a", region: "NCR" },
+            { ...base, syncId: 2, slug: "region-b", region: "CAR" },
+            { ...base, syncId: 3, slug: "region-c", region: "NCR" },
+            { ...base, syncId: 4, slug: "region-missing", region: null },
+        ])
+        expect(built.snapshot.regions).toEqual(["CAR", "NCR"])
+        const referenced = new Set<number>()
+        for (const cafe of built.snapshot.cafes) {
+            if (cafe.s === "region-missing") {
+                expect(cafe.rg).toBeUndefined()
+                continue
+            }
+            expect(cafe.rg).toBeDefined()
+            expect(cafe.rg!).toBeGreaterThanOrEqual(0)
+            expect(cafe.rg!).toBeLessThan(built.snapshot.regions.length)
+            expect(built.snapshot.regions[cafe.rg!]).toBeTruthy()
+            referenced.add(cafe.rg!)
+        }
+        expect([...referenced].sort()).toEqual(
+            built.snapshot.regions.map((_, index) => index),
+        )
+
+        expect(() =>
+            parseCataloguePack({
+                ...built.snapshot,
+                regions: ["CAR"],
+                cafes: [{ ...built.snapshot.cafes[0]!, rg: 1 }],
+                count: 1,
+            }),
+        ).toThrow(CatalogueValidationError)
     })
 })

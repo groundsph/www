@@ -23,6 +23,29 @@ const PRICE_LEVELS: Record<string, number> = {
     luxury: 3,
 }
 
+/**
+ * Bit positions for the compact amenity mask (`am`). Each bit mirrors a live
+ * boolean column on `cafes`; unset bits mean the amenity is absent or
+ * unknown. Additive for schema v1 because older clients ignore unknown bits.
+ */
+export const CAFE_AMENITY_BITS = {
+    wifi: 1 << 0,
+    sockets: 1 << 1,
+    aircon: 1 << 2,
+    petFriendly: 1 << 3,
+    workFriendly: 1 << 4,
+    servesFood: 1 << 5,
+    outdoor: 1 << 6,
+    parking: 1 << 7,
+    halal: 1 << 8,
+    decaf: 1 << 9,
+    nonDairy: 1 << 10,
+    smoking: 1 << 11,
+} as const
+
+export type CafeAmenityKey = keyof typeof CAFE_AMENITY_BITS
+export type CafeAmenities = Partial<Record<CafeAmenityKey, boolean | null>>
+
 export interface CatalogueCafeRow {
     id: string
     syncId: number
@@ -32,12 +55,18 @@ export interface CatalogueCafeRow {
     lng: number | null
     city: string
     province: string
+    /** Region name, or null/undefined when unknown. */
+    region?: string | null
     priceLevel: string
     isChain: boolean
     thumbnail: string | null
     rating: number | null
     reviewCount: number
     updatedAt: Date
+    /** Server hidden-gem flag; null/undefined when unknown. */
+    isHiddenGem?: boolean | null
+    /** Live amenity booleans; null/undefined values encode as absent bits. */
+    amenities?: CafeAmenities
 }
 
 /**
@@ -70,6 +99,12 @@ export interface CompactCafe {
     r?: number
     /** Review count, omitted when zero. */
     rc?: number
+    /** Amenity bitmask over `CAFE_AMENITY_BITS`; absent bits mean absent/unknown. */
+    am?: number
+    /** Hidden-gem flag: 1 true, 0 false, omitted when unknown. */
+    hg?: 0 | 1
+    /** Index into the snapshot's `regions` dictionary, omitted when unknown. */
+    rg?: number
     /** Change marker: `updated_at` as epoch seconds. */
     u: number
 }
@@ -81,6 +116,8 @@ export interface CatalogueSnapshot {
     cities: string[]
     /** Shared province dictionary: compact rows carry an index, not the name. */
     provinces: string[]
+    /** Shared region dictionary: compact rows carry an index, not the name. */
+    regions: string[]
     cafes: CompactCafe[]
 }
 
@@ -134,7 +171,11 @@ function round(value: number, digits: number): number {
 
 export function compactCafe(
     row: CatalogueCafeRow,
-    dictionary: { cityIndex: Map<string, number>; provinceIndex: Map<string, number> },
+    dictionary: {
+        cityIndex: Map<string, number>
+        provinceIndex: Map<string, number>
+        regionIndex?: Map<string, number>
+    },
 ): CompactCafe {
     // Insert keys in the order the response schema declares them, so the
     // bytes hashed for the manifest match the bytes served.
@@ -162,6 +203,28 @@ export function compactCafe(
         compact.r = round(row.rating, 1)
     }
     if (row.reviewCount > 0) compact.rc = row.reviewCount
+
+    let amenityMask = 0
+    for (const [key, bit] of Object.entries(CAFE_AMENITY_BITS) as Array<
+        [CafeAmenityKey, number]
+    >) {
+        if (row.amenities?.[key] === true) amenityMask |= bit
+    }
+    // Omit the mask entirely when no amenity is known true: missing bits are
+    // unknown, not a claim that every amenity is false.
+    if (amenityMask !== 0) compact.am = amenityMask
+
+    if (typeof row.isHiddenGem === "boolean") {
+        compact.hg = row.isHiddenGem ? 1 : 0
+    }
+    if (
+        typeof row.region === "string" &&
+        row.region.length > 0 &&
+        dictionary.regionIndex
+    ) {
+        const regionIndex = dictionary.regionIndex.get(row.region)
+        if (regionIndex !== undefined) compact.rg = regionIndex
+    }
     compact.u = Math.floor(row.updatedAt.getTime() / 1000)
     return compact as unknown as CompactCafe
 }
@@ -175,15 +238,27 @@ export function buildCatalogueSnapshot(rows: CatalogueCafeRow[]): BuiltCatalogue
     const sorted = [...rows].sort((a, b) => a.syncId - b.syncId)
     const cities = [...new Set(sorted.map((row) => row.city))].sort()
     const provinces = [...new Set(sorted.map((row) => row.province))].sort()
+    const regions = [
+        ...new Set(
+            sorted
+                .map((row) => row.region)
+                .filter(
+                    (region): region is string =>
+                        typeof region === "string" && region.length > 0,
+                ),
+        ),
+    ].sort()
     const cityIndex = new Map(cities.map((value, index) => [value, index]))
     const provinceIndex = new Map(provinces.map((value, index) => [value, index]))
+    const regionIndex = new Map(regions.map((value, index) => [value, index]))
     const snapshot: CatalogueSnapshot = {
         schema_version: CATALOGUE_SCHEMA_VERSION,
         count: sorted.length,
         cities,
         provinces,
+        regions,
         cafes: sorted.map((row) =>
-            compactCafe(row, { cityIndex, provinceIndex }),
+            compactCafe(row, { cityIndex, provinceIndex, regionIndex }),
         ),
     }
     const bytes = new TextEncoder().encode(JSON.stringify(snapshot))
@@ -338,6 +413,24 @@ function parseCompactCafe(value: unknown): CompactCafe {
         if (!Number.isInteger(value.rc)) throw new CatalogueValidationError("Cafe rc must be an integer.")
         cafe.rc = value.rc as number
     }
+    if (value.am !== undefined) {
+        if (!Number.isInteger(value.am) || (value.am as number) < 0) {
+            throw new CatalogueValidationError("Cafe am must be a non-negative integer.")
+        }
+        cafe.am = value.am as number
+    }
+    if (value.hg !== undefined) {
+        if (value.hg !== 0 && value.hg !== 1) {
+            throw new CatalogueValidationError("Cafe hg must be 0 or 1.")
+        }
+        cafe.hg = value.hg as 0 | 1
+    }
+    if (value.rg !== undefined) {
+        if (!Number.isInteger(value.rg) || (value.rg as number) < 0) {
+            throw new CatalogueValidationError("Cafe rg must be a non-negative integer.")
+        }
+        cafe.rg = value.rg as number
+    }
     return cafe
 }
 
@@ -371,6 +464,16 @@ export function parseCataloguePack(
     ) {
         throw new CatalogueValidationError("Catalogue provinces must be an array of strings.")
     }
+    let regions: string[] = []
+    if (input.regions !== undefined) {
+        if (
+            !Array.isArray(input.regions) ||
+            !input.regions.every((value) => typeof value === "string")
+        ) {
+            throw new CatalogueValidationError("Catalogue regions must be an array of strings.")
+        }
+        regions = input.regions as string[]
+    }
     if (!Array.isArray(input.cafes)) {
         throw new CatalogueValidationError("Catalogue cafes must be an array.")
     }
@@ -385,12 +488,16 @@ export function parseCataloguePack(
         if (cafe.p < 0 || cafe.p >= input.provinces.length) {
             throw new CatalogueValidationError("Cafe province index is out of range.")
         }
+        if (cafe.rg !== undefined && (cafe.rg < 0 || cafe.rg >= regions.length)) {
+            throw new CatalogueValidationError("Cafe region index is out of range.")
+        }
     }
     return {
         schema_version: input.schema_version as number,
         count: input.count as number,
         cities: input.cities as string[],
         provinces: input.provinces as string[],
+        regions,
         cafes,
     }
 }

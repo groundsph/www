@@ -23,6 +23,7 @@ COPY db/index.ts ./db/index.ts
 COPY db/schema ./db/schema
 COPY lib/auth-config.ts ./lib/auth-config.ts
 COPY utils/allergens.ts ./utils/allergens.ts
+COPY utils/ai/tool-definitions.ts ./utils/ai/tool-definitions.ts
 COPY utils/auth/profile-provisioning.ts ./utils/auth/profile-provisioning.ts
 COPY utils/owner/owner-editable-fields.ts ./utils/owner/owner-editable-fields.ts
 COPY utils/payment-methods.ts ./utils/payment-methods.ts
