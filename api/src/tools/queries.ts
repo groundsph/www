@@ -354,6 +354,7 @@ export interface NearbyCafeResult {
     slug: string
     name: string
     distance_m: number
+    price: string
     url: string
 }
 
@@ -380,6 +381,7 @@ export async function findNearbyCafes(
         const result = await db.execute(sql`
             SELECT cafes.slug,
                    cafes.name,
+                   cafes.price_level AS price,
                    ${distance} AS distance_m
             FROM cafes
             WHERE ${whereClause(conditions)}
@@ -390,6 +392,7 @@ export async function findNearbyCafes(
         interface Row {
             slug: string
             name: string
+            price: string
             distance_m: number | string
         }
 
@@ -397,6 +400,7 @@ export async function findNearbyCafes(
             slug: toPlainText(row.slug, 80),
             name: toPlainText(row.name, 60),
             distance_m: Math.max(0, Math.round(Number(row.distance_m))),
+            price: row.price,
             url: siteUrl(
                 input.siteBase,
                 `/cafes/${encodeURIComponent(row.slug)}`,
@@ -829,6 +833,7 @@ export interface HiddenGemResult {
     province: string
     rating: number | null
     reviews: number
+    price: string
     finding_hint?: string
     url: string
 }
@@ -859,6 +864,7 @@ export async function findHiddenGems(
                    cafes.city_municipality AS city,
                    cafes.province AS province,
                    cafes.finding_hint,
+                   cafes.price_level AS price,
                    cafe_rating_stats.average_rating AS average_rating,
                    cafe_rating_stats.total_reviews AS total_reviews
             FROM cafes
@@ -875,6 +881,7 @@ export async function findHiddenGems(
             city: string
             province: string
             finding_hint: string | null
+            price: string
             average_rating: number | string | null
             total_reviews: number | string | null
         }
@@ -887,6 +894,7 @@ export async function findHiddenGems(
                 province: toPlainText(row.province, 60),
                 rating: roundRating(row.average_rating),
                 reviews: Number(row.total_reviews ?? 0),
+                price: row.price,
                 ...(hint ? { finding_hint: hint } : {}),
                 url: siteUrl(
                     input.siteBase,

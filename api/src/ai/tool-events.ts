@@ -17,6 +17,8 @@ export interface ChatCafeCardEvent {
     reviewCount: number | null
     lat: number | null
     lng: number | null
+    /** Price level, "budget" to "luxury"; null when the lookup has none. */
+    price: string | null
     filters: string[]
     flags: string[]
     custom?: string
@@ -105,6 +107,7 @@ function toCard(cafe: Record<string, unknown>, custom?: string): ChatCafeCardEve
         reviewCount: numberField(cafe, "reviews", "totalReviews", "reviewCount"),
         lat: numberField(cafe, "lat"),
         lng: numberField(cafe, "lng"),
+        price: stringField(cafe, "price"),
         filters: buildFilters(cafe),
         flags: buildFlags(cafe),
         ...(custom ? { custom } : {}),

@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs"
 import { localDatabaseUrl } from "../../__tests__/support"
 import type { MediaObjectStorage } from "../../media"
 import { getChatSystemPrompt } from "@/utils/ai/tool-definitions"
+import { buildChatCafeCards } from "../tool-events"
+import { executeTool } from "../tool-registry"
 
 setDefaultTimeout(30_000)
 
@@ -484,6 +486,59 @@ async function seedLoopCafe(input: {
     createdCafeIds.push(id)
     return { id, slug: input.slug }
 }
+
+describe("Chat cafe card price", () => {
+    test.skipIf(!liveDatabaseUrl)(
+        "every card-feeding lookup carries the price level onto the card",
+        async () => {
+            const suffix = randomUUID().slice(0, 8)
+            const city = `Price City ${suffix}`
+            const cafe = await seedLoopCafe({
+                name: `Price Cafe ${suffix}`,
+                slug: `price-${suffix}`,
+                city,
+                lat: 10.3157,
+                lng: 123.8854,
+                hasWifi: true,
+            })
+            await withClient((client) =>
+                client.query(
+                    "UPDATE cafes SET is_hidden_gem = true, is_verified = true WHERE id = $1",
+                    [cafe.id],
+                ),
+            )
+
+            const calls: Array<[string, Record<string, unknown>]> = [
+                ["query_cafes", { city }],
+                ["find_cafes_with_feature", { city, features: ["wifi"] }],
+                ["get_cafe_by_slug", { slug: cafe.slug }],
+                ["compare_cafes", { slugA: cafe.slug, slugB: cafe.slug }],
+                ["get_top_rated", { city }],
+                ["find_hidden_gems", { city }],
+                ["get_nearby_cafes", { lat: 10.3157, lng: 123.8854, radiusKm: 0.1 }],
+            ]
+            for (const [toolName, args] of calls) {
+                const outcome = await executeTool(toolName, args, {
+                    databaseUrl: liveDatabaseUrl!,
+                })
+                const { cafes } = buildChatCafeCards([{ toolName, ...outcome }])
+                const card = cafes.find((entry) => entry.slug === cafe.slug)
+                expect([toolName, card?.price]).toEqual([toolName, "mid"])
+            }
+        },
+    )
+
+    test("a lookup without a price yields a null card price", () => {
+        const { cafes } = buildChatCafeCards([
+            {
+                toolName: "get_top_rated",
+                params: {},
+                result: [{ slug: "a", name: "A" }],
+            },
+        ])
+        expect(cafes[0]?.price).toBeNull()
+    })
+})
 
 describe("Chat generation input contract", () => {
     test("the system prompt is the shared Marble persona with the configured model name", async () => {
