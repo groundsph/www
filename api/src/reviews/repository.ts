@@ -118,10 +118,14 @@ export interface UpdateReviewResponse extends ReviewView {
     data: ReviewView
 }
 
-export interface MineReviewResponse extends ReviewView {
+export interface AuthoredReviewView extends ReviewView {
+    author: RecentReviewItem["author"]
+}
+
+export interface MineReviewResponse extends AuthoredReviewView {
     success: true
-    review: ReviewView
-    data: ReviewView
+    review: AuthoredReviewView
+    data: AuthoredReviewView
 }
 
 export interface DeleteReviewResponse {
@@ -675,8 +679,14 @@ export async function getUserReviewForCafe(
     const db = getDatabase()
     const cafe = await resolvePublicCafeBySlug(db, cafeSlug)
     const [row] = await db
-        .select(reviewColumns)
+        .select({
+            ...reviewColumns,
+            authorDisplayName: user.name,
+            authorUsername: user.username,
+            authorAvatarUrl: user.image,
+        })
         .from(reviews)
+        .innerJoin(user, eq(reviews.userId, user.id))
         .where(
             and(
                 eq(reviews.cafeId, cafe.id),
@@ -685,7 +695,14 @@ export async function getUserReviewForCafe(
         )
         .limit(1)
     if (!row) throw new ApiError("not_found")
-    const view = reviewView(row as ReviewRow)
+    const view = {
+        ...reviewView(row as ReviewRow),
+        author: {
+            display_name: row.authorDisplayName ?? "",
+            username: row.authorUsername ?? "",
+            avatar_url: row.authorAvatarUrl ?? null,
+        },
+    }
     return { success: true, ...view, review: view, data: view }
 }
 

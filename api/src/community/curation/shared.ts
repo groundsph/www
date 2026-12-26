@@ -84,29 +84,6 @@ export function optionalBoolean(value: unknown, field: string): boolean | undefi
     return value
 }
 
-export function createOptionalViewerResolver(
-    resolveSession?: (request: Request) => Promise<unknown> | unknown,
-): (request: Request) => Promise<string | null> {
-    return async (request: Request) => {
-        if (!resolveSession) return null
-        try {
-            const session = await resolveSession(request)
-            if (!session || typeof session !== "object") return null
-            const record = session as Record<string, unknown>
-            const rawUser =
-                record.user && typeof record.user === "object"
-                    ? (record.user as Record<string, unknown>)
-                    : null
-            if (typeof record.userId === "string") return record.userId
-            if (typeof rawUser?.id === "string") return rawUser.id
-            if (typeof record.id === "string") return record.id
-            return null
-        } catch {
-            return null
-        }
-    }
-}
-
 export function authorFromUserRow(
     row:
         | {

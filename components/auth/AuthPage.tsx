@@ -312,23 +312,14 @@ export default function AuthPage() {
         setIsLoading(true)
 
         try {
-            // Call the forgot password endpoint
-            const response = await fetch("/api/auth/forgot-password", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    email,
-                    redirectTo: `${window.location.origin}/auth/reset-password`,
-                }),
-            })
+            const { error } = await authClient.requestPasswordReset({ email })
 
-            if (!response.ok) {
-                const data = await response.json()
-                throw new Error(data.message || "Failed to send reset email")
+            if (error) {
+                throw new Error(error.message || "Failed to send reset email")
             }
 
             addNotification(
-                "Password reset link sent! Check your email.",
+                "If that email has an account, a reset link is on its way.",
                 "success"
             )
             setEmail("")

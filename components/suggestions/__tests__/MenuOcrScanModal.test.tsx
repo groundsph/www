@@ -267,6 +267,9 @@ describe("MenuOcrScanModal — choosing a photo", () => {
         // reached the compressor.
         expect(options?.maxWidthOrHeight).toBe(1600)
         expect(options?.maxSizeMB).toBe(1.5)
+
+        // The scan must not outlive the test and count against the next one.
+        await waitFor(() => expect(streamScanSpy).toHaveBeenCalledTimes(1))
     })
 
     it("clears the input and starts a second scan for the same photo", async () => {

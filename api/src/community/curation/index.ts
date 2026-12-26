@@ -1,7 +1,4 @@
-export {
-    registerCommunityCuration,
-    type CommunityCurationOptions,
-} from "./plugin"
+export { registerCommunityCuration } from "./plugin"
 export {
     COLLECTION_PUBLIC_LIST,
     addCafeToCollection,

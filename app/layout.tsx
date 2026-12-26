@@ -1,8 +1,8 @@
 import type { Metadata } from "next"
 import { DM_Sans } from "next/font/google"
-import Script from "next/script"
 import { Suspense } from "react"
 import "./globals.css"
+import Analytics from "@/components/layout/Analytics"
 import AuthProvider from "@/components/layout/AuthProvider"
 
 /**
@@ -186,11 +186,7 @@ export default function RootLayout({
                     </BadgeNotificationProvider>
                 </NotificationProvider>
                 <AnalyticsBanner />
-                <Script
-                    src='https://stat.ranio.xyz/api/script.js'
-                    data-site-id='5'
-                    strategy='afterInteractive'
-                />
+                <Analytics />
             </body>
         </html>
     )

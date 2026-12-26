@@ -28,6 +28,37 @@ describe("apple-app-site-association", () => {
         })
     }
 
+    it("opens only the paths the app can show", async () => {
+        const response = await GET()
+        const body = (await response.json()) as {
+            applinks: {
+                details: Array<{ components: Array<{ "/": string }> }>
+            }
+        }
+
+        expect(body.applinks.details).toHaveLength(1)
+        expect(
+            body.applinks.details[0].components.map((component) => component["/"]),
+        ).toEqual(["/cafes/*", "/blog/*", "/community/*", "/profile/*"])
+    })
+
+    it("names the app under webcredentials", async () => {
+        const previous = process.env.APPLE_APP_ID
+        process.env.APPLE_APP_ID = "RYYQYRYY9T.com.example.app"
+        try {
+            const response = await GET()
+            const body = (await response.json()) as {
+                webcredentials: { apps: string[] }
+            }
+            expect(body.webcredentials.apps).toEqual([
+                "RYYQYRYY9T.com.example.app",
+            ])
+        } finally {
+            if (previous === undefined) delete process.env.APPLE_APP_ID
+            else process.env.APPLE_APP_ID = previous
+        }
+    })
+
     it("has no redirect configured for the associated-domains path", async () => {
         const redirects = (await nextConfig.redirects?.()) ?? []
         for (const redirect of redirects) {

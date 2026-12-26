@@ -12,6 +12,7 @@ export interface AuthSession {
         email?: string | null
         name?: string | null
         image?: string | null
+        role?: string | null
     }
 }
 

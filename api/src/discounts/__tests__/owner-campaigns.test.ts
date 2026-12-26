@@ -485,7 +485,7 @@ describe.skipIf(liveDatabaseUrl === null)(
                 authed(owner, { method: "PATCH", body: { name: "Nope" } }),
             )
             expect(missing.response.status).toBe(404)
-        }, 30_000)
+        })
 
         test("generating vouchers produces unique codes and respects the campaign's limits", async () => {
             const app = buildApp()
@@ -600,7 +600,7 @@ describe.skipIf(liveDatabaseUrl === null)(
                 authed(otherOwner),
             )
             expect(refusedList.response.status).toBe(403)
-        }, 30_000)
+        })
 
         test("looking up a voucher by code is refused for a code belonging to another cafe", async () => {
             const app = buildApp()
@@ -677,7 +677,7 @@ describe.skipIf(liveDatabaseUrl === null)(
             )
             expect(missingCode.response.status).toBe(422)
             expect(errorOf(missingCode.body).code).toBe("validation_failed")
-        }, 30_000)
+        })
 
         test("redeeming a voucher succeeds once and is refused a second time", async () => {
             const app = buildApp()
@@ -780,7 +780,7 @@ describe.skipIf(liveDatabaseUrl === null)(
                     [campaign.id],
                 ),
             ).toBe(1)
-        }, 30_000)
+        })
 
         test("cancelling a voucher prevents it being redeemed", async () => {
             const app = buildApp()
@@ -863,7 +863,7 @@ describe.skipIf(liveDatabaseUrl === null)(
             )
             expect(again.response.status).toBe(200)
             expect(again.body.status).toBe("cancelled")
-        }, 30_000)
+        })
 
         test("the redemption log records who redeemed what and when", async () => {
             const app = buildApp()
@@ -977,7 +977,7 @@ describe.skipIf(liveDatabaseUrl === null)(
                     [campaign.id],
                 ),
             ).toBe(2)
-        }, 30_000)
+        })
 
         test("staff may manage campaigns without being listed as an owner", async () => {
             const app = buildApp()
@@ -1009,6 +1009,6 @@ describe.skipIf(liveDatabaseUrl === null)(
             )
             expect(edited.response.status).toBe(200)
             expect(edited.body.name).toBe("Admin Rename")
-        }, 30_000)
+        })
     },
 )

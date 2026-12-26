@@ -440,8 +440,7 @@ describe("me submissions, suggestions, claims, badges, vouchers", () => {
                 expect(ids, path).not.toContain(expected[path]!.foreign)
                 expect(body.page, path).toBeDefined()
             }
-        },
-        30_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -499,8 +498,7 @@ describe("me submissions, suggestions, claims, badges, vouchers", () => {
                 region: "NCR",
                 preferred_region: "NCR",
             })
-        },
-        30_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -619,8 +617,7 @@ describe("me submissions, suggestions, claims, badges, vouchers", () => {
                 claimant,
             )
             expect(missingCafe.status).toBe(404)
-        },
-        30_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -644,8 +641,7 @@ describe("me submissions, suggestions, claims, badges, vouchers", () => {
                 region: null,
                 preferred_region: null,
             })
-        },
-        30_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -725,7 +721,6 @@ describe("me submissions, suggestions, claims, badges, vouchers", () => {
             expect(((await wrongSort.json()) as ErrorEnvelope).error.code).toBe(
                 "validation_failed",
             )
-        },
-        30_000,
+        }
     )
 })

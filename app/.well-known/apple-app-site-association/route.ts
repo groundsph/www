@@ -24,7 +24,6 @@ export function buildAppleAppSiteAssociation(appId: string) {
                         { "/": "/blog/*", comment: "Blog posts" },
                         { "/": "/community/*", comment: "Collections, crawls and events" },
                         { "/": "/profile/*", comment: "Public profiles" },
-                        { "/": "/*", comment: "Everything else" },
                     ],
                 },
             ],

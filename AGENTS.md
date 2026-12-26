@@ -160,7 +160,7 @@ branch, with separate watch paths so a push to one does not rebuild the other:
 | Application | Build type | Build path | Port | Domain | Watch paths |
 |---|---|---|---:|---|---|
 | `groundsph-web` | Railpack | `/` | 3000 | `grounds.ph` | `**`, `!api/**` |
-| `groundsph-api` | Dockerfile (`api/Dockerfile`, Docker context `.`) | `/` | 3001 | `api.grounds.ph` | `api/**`, `db/**`, `drizzle/**`, `drizzle.config.ts`, `lib/auth-config.ts` |
+| `groundsph-api` | Dockerfile (`api/Dockerfile`, Docker context `.`) | `/` | 3001 | `api.grounds.ph` | `api/**`, `db/**`, `drizzle/**`, `drizzle.config.ts`, `lib/auth-config.ts`, `utils/**`, `emails/**` |
 
 - The API has a Cloudflare Tunnel route `api.grounds.ph` → `http://localhost:80` (tunnel `ranio-s1`,
   targeting Dokploy's Traefik, which routes to `groundsph-api` on port 3001), a container health

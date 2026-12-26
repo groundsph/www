@@ -790,7 +790,7 @@ describe.skipIf(databaseUrl === null)("offline collection sync", () => {
             ),
         )
         expect(strangerWrite.status).toBe(404)
-    }, 30_000)
+    })
 })
 
 describe("offline catalogue validators", () => {

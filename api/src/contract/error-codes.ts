@@ -20,6 +20,16 @@ export const ERROR_CODE_DEFINITIONS = {
         retryable: false,
         message: "Authentication is required.",
     },
+    token_expired: {
+        status: 401,
+        retryable: false,
+        message: "The access token has expired. Refresh it and try again.",
+    },
+    session_ended: {
+        status: 401,
+        retryable: false,
+        message: "The session has ended. Sign in again.",
+    },
     forbidden: {
         status: 403,
         retryable: false,

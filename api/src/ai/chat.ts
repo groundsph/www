@@ -741,6 +741,7 @@ export function createChatEventStream(input: {
                 let lastId = input.lastEventId
                 for (;;) {
                     if (closed || isConversationInvalidated(input.conversationId)) break
+                    const message = await getChatMessage(input.databaseUrl, input.messageId)
                     const events = await listChatEventsAfter(
                         input.databaseUrl,
                         input.messageId,
@@ -752,7 +753,6 @@ export function createChatEventStream(input: {
                         lastId = Math.max(lastId, event.id)
                     }
                     if (closed) break
-                    const message = await getChatMessage(input.databaseUrl, input.messageId)
                     if (!message) break
                     const terminal =
                         message.status === "completed" || message.status === "failed"

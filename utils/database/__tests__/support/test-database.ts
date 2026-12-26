@@ -63,14 +63,21 @@ async function resolveAdminUrl(): Promise<string | null> {
 }
 
 /**
- * Create an empty temporary database carrying the restored production schema
- * (tables, enums, foreign keys, existing triggers/functions) but no rows.
- * Returns null when no local PostgreSQL rehearsal copy is available, so the
- * tests can skip cleanly on a machine without one.
+ * The subset of the schema, as it stood just before the shared-invariants
+ * migration, that these tests and the replayed migrations use. No rows. It is
+ * tracked because every other copy of that schema moves on with migrations.
+ */
+const BASELINE_SCHEMA_PATH = path.join(
+    process.cwd(),
+    "utils/database/__tests__/fixtures/schema-before-shared-invariants.sql"
+)
+
+/**
+ * Create a temporary database carrying the pre-invariants schema and no rows.
+ * Returns null when no PostgreSQL server is available, so the tests can skip
+ * cleanly on a machine without one.
  */
 export async function createTemporaryRehearsalDatabase(): Promise<TemporaryRehearsalDatabase | null> {
-    const sourceUrl = process.env.SCHEMA_SOURCE_DATABASE_URL ?? process.env.REHEARSAL_DATABASE_URL ?? DEFAULT_REHEARSAL_URL
-    if (!(await reachable(sourceUrl))) return null
     const adminUrl = await resolveAdminUrl()
     if (!adminUrl) return null
 
@@ -87,16 +94,6 @@ export async function createTemporaryRehearsalDatabase(): Promise<TemporaryRehea
     }
 
     try {
-        const dump = spawnSync(
-            "pg_dump",
-            ["--schema-only", "--no-owner", "--no-privileges", sourceUrl],
-            { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
-        )
-        if (dump.error) throw dump.error
-        if (dump.status !== 0) {
-            throw new Error(`pg_dump failed: ${dump.stderr || dump.stdout}`)
-        }
-
         const restore = spawnSync(
             "psql",
             [
@@ -104,12 +101,9 @@ export async function createTemporaryRehearsalDatabase(): Promise<TemporaryRehea
                 "--quiet",
                 "--set=ON_ERROR_STOP=1",
                 `--dbname=${url}`,
+                `--file=${BASELINE_SCHEMA_PATH}`,
             ],
-            {
-                input: dump.stdout,
-                encoding: "utf8",
-                maxBuffer: 64 * 1024 * 1024,
-            }
+            { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
         )
         if (restore.error) throw restore.error
         if (restore.status !== 0) {
@@ -163,7 +157,7 @@ export function readJournalEntries(): JournalEntry[] {
 
 /**
  * Apply every tracked migration at or after `fromIdx` in journal order. The
- * temporary database starts at the restored production snapshot, whose
+ * temporary database starts at the tracked schema snapshot, whose
  * migration history ends just before the shared-invariants migration.
  */
 export async function applyMigrationsFrom(databaseUrl: string, fromIdx: number): Promise<string[]> {

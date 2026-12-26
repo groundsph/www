@@ -418,7 +418,7 @@ describe.skipIf(liveDatabaseUrl === null)("cafe submissions and contact", () => 
         )
         expect(search.status).toBe(200)
         expect(await search.json()).toEqual([])
-    }, 20_000)
+    })
 
     test("duplicate detection by name and by proximity still blocks a submission", async () => {
         const userId = await createUser()
@@ -474,7 +474,7 @@ describe.skipIf(liveDatabaseUrl === null)("cafe submissions and contact", () => 
             return Number(result.rows[0]?.count ?? 0)
         })
         expect(count).toBe(0)
-    }, 20_000)
+    })
 
     test("five available menu items derive the price level while fewer fall back to the submitter's selection", async () => {
         const userId = await createUser()
@@ -552,7 +552,7 @@ describe.skipIf(liveDatabaseUrl === null)("cafe submissions and contact", () => 
             return result.rows[0]?.price_level
         })
         expect(unavailableLevel).toBe("luxury")
-    }, 20_000)
+    })
 
     test("a retry with the same idempotency key replays the response without creating a second submission", async () => {
         const userId = await createUser()
@@ -597,7 +597,7 @@ describe.skipIf(liveDatabaseUrl === null)("cafe submissions and contact", () => 
             }
         })
         expect(counts).toEqual({ cafes: 1, menu: 1 })
-    }, 20_000)
+    })
 
     test("uploaded objects must be ready, cafe photos, and owned by the submitter before any cafe is created", async () => {
         const userId = await createUser()
@@ -683,7 +683,7 @@ describe.skipIf(liveDatabaseUrl === null)("cafe submissions and contact", () => 
             { userId },
         )
         expect(accepted.status).toBe(201)
-    }, 20_000)
+    })
 
     test("the contact form needs no session, sends a bounded message, and is rate limited", async () => {
         const sent: Array<Record<string, unknown>> = []
@@ -729,5 +729,5 @@ describe.skipIf(liveDatabaseUrl === null)("cafe submissions and contact", () => 
             CONTACT_RATE_LIMIT.limit,
         )
         expect(sent).toHaveLength(CONTACT_RATE_LIMIT.limit)
-    }, 20_000)
+    })
 })

@@ -300,7 +300,7 @@ describe.skipIf(liveDatabaseUrl === null)("public discounts", () => {
             )
             expect(hidden.status).toBe(404)
         }
-    }, 20_000)
+    })
 
     test("campaigns attached to a test, unpublished or deactivated cafe are not public", async () => {
         const owner = await createUser("Campaign Owner")
@@ -333,7 +333,7 @@ describe.skipIf(liveDatabaseUrl === null)("public discounts", () => {
             )
             expect(detail.status).toBe(404)
         }
-    }, 20_000)
+    })
 
     test("a signed-in person claims a voucher from a campaign, and a retry with the same idempotency key does not claim a second one", async () => {
         const owner = await createUser("Campaign Owner")
@@ -399,7 +399,7 @@ describe.skipIf(liveDatabaseUrl === null)("public discounts", () => {
         expect(claimed).toHaveLength(1)
         expect(claimed[0]!.user_id).toBe(claimer)
         expect(rows.filter((row) => row.status === "available")).toHaveLength(1)
-    }, 20_000)
+    })
 
     test("a signed-in person claims by code, and an unknown or already-claimed code is refused", async () => {
         const owner = await createUser("Campaign Owner")
@@ -472,7 +472,7 @@ describe.skipIf(liveDatabaseUrl === null)("public discounts", () => {
             return result.rows
         })
         expect(rows).toEqual([{ user_id: firstUser, status: "claimed" }])
-    }, 20_000)
+    })
 
     test("a campaign's claim limit is enforced", async () => {
         const owner = await createUser("Campaign Owner")
@@ -584,7 +584,7 @@ describe.skipIf(liveDatabaseUrl === null)("public discounts", () => {
         expect(inventoryRows).toEqual([
             { user_id: secondUser, status: "claimed" },
         ])
-    }, 20_000)
+    })
 
     test("a campaign never issues more claims than its max redemptions", async () => {
         const owner = await createUser("Campaign Owner")
@@ -633,7 +633,7 @@ describe.skipIf(liveDatabaseUrl === null)("public discounts", () => {
         })
         expect(rows.filter((row) => row.status === "claimed")).toHaveLength(1)
         expect(rows.filter((row) => row.status === "available")).toHaveLength(1)
-    }, 20_000)
+    })
 
     test("an unauthenticated caller cannot claim", async () => {
         const owner = await createUser("Campaign Owner")
@@ -695,5 +695,5 @@ describe.skipIf(liveDatabaseUrl === null)("public discounts", () => {
             return result.rows
         })
         expect(rows).toEqual([{ status: "available" }])
-    }, 20_000)
+    })
 })

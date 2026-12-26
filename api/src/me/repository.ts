@@ -9,7 +9,6 @@ import type {
     MeLinkedAccount,
     MeProfile,
     MeProfilePatch,
-    MeSession,
     PublicProfile,
 } from "./types"
 
@@ -180,36 +179,6 @@ export function isUniqueViolation(error: unknown): boolean {
     )
 }
 
-export async function loadSessions(userId: string): Promise<MeSession[]> {
-    const result = await getPool().query(
-        `SELECT id, created_at, updated_at, expires_at, ip_address, user_agent
-           FROM session
-          WHERE user_id = $1
-          ORDER BY created_at DESC, id DESC`,
-        [userId],
-    )
-    return result.rows.map((row) => ({
-        id: String(row.id),
-        created_at: iso(row.created_at) ?? "",
-        updated_at: iso(row.updated_at) ?? "",
-        expires_at: iso(row.expires_at) ?? "",
-        ip_address: nullableString(row.ip_address),
-        user_agent: nullableString(row.user_agent),
-        current: false,
-    }))
-}
-
-export async function revokeSession(
-    userId: string,
-    sessionId: string,
-): Promise<boolean> {
-    const result = await getPool().query(
-        "DELETE FROM session WHERE id = $1 AND user_id = $2 RETURNING id",
-        [sessionId, userId],
-    )
-    return (result.rowCount ?? 0) > 0
-}
-
 export async function loadApiKeys(userId: string): Promise<MeApiKey[]> {
     const result = await getPool().query(
         `SELECT id, name, prefix, start, created_at, expires_at, enabled
@@ -347,6 +316,17 @@ export async function loadCredentialPassword(
         [userId],
     )
     return nullableString(result.rows[0]?.password)
+}
+
+export async function replacePasswordHash(
+    userId: string,
+    passwordHash: string,
+): Promise<void> {
+    await getPool().query(
+        `UPDATE account SET password = $2, updated_at = now()
+          WHERE user_id = $1 AND provider_id = 'credential'`,
+        [userId, passwordHash],
+    )
 }
 
 export async function savePasswordHash(

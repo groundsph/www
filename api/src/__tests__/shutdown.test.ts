@@ -116,7 +116,7 @@ console.log("LISTENING " + started.port)
             }),
         ])
         expect(exitCode).toBe(0)
-    }, 15_000)
+    })
 
     test("the real entrypoint exits cleanly on SIGTERM", async () => {
         const port = await freePort()
@@ -155,5 +155,5 @@ console.log("LISTENING " + started.port)
             }),
         ])
         expect(exitCode).toBe(0)
-    }, 15_000)
+    })
 })

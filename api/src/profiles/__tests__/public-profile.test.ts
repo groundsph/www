@@ -456,8 +456,7 @@ describe("public profiles", () => {
             const countsResponse = await request(app, `/v1/users/${author.username}/follow-counts`)
             expect(countsResponse.status).toBe(200)
             expect(await countsResponse.json()).toEqual({ followers: 1, following: 0 })
-        },
-        20_000,
+        }
     )
 
     test.skipIf(databaseUrl === null)(
@@ -501,8 +500,7 @@ describe("public profiles", () => {
             await compare("/collections")
             await compare("/followers")
             await compare("/follow-counts", stranger.id)
-        },
-        20_000,
+        }
     )
 
     test.skipIf(databaseUrl === null)(
@@ -550,8 +548,7 @@ describe("public profiles", () => {
             expect(followerReviews.status).toBe(200)
             const followerReviewsBody = (await followerReviews.json()) as { data: unknown[] }
             expect(followerReviewsBody.data).toHaveLength(1)
-        },
-        20_000,
+        }
     )
 
     test.skipIf(databaseUrl === null)(
@@ -626,8 +623,7 @@ describe("public profiles", () => {
             expect(likerReviews.status).toBe(200)
             const likerBody = (await likerReviews.json()) as { data: Array<Record<string, unknown>> }
             expect(likerBody.data[0]?.is_liked).toBe(true)
-        },
-        20_000,
+        }
     )
 
     test.skipIf(databaseUrl === null)(
@@ -761,7 +757,6 @@ describe("public profiles", () => {
                 `/v1/users/${target.username}/followers?cursor=not-a-cursor`,
             )
             expect(invalidCursor.status).toBe(422)
-        },
-        25_000,
+        }
     )
 })

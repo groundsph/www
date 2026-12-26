@@ -146,7 +146,6 @@ describe("profile read from the database", () => {
                     await client.query("DELETE FROM \"user\" WHERE id = $1", [userId])
                 })
             }
-        },
-        15_000,
+        }
     )
 })

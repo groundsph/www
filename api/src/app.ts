@@ -85,6 +85,7 @@ import {
     handleAuthRequest,
     type IdentityOptions,
 } from "./identity"
+import { registerProviderSignIn } from "./identity/provider-sign-in"
 import { registerMeRoutes } from "./me"
 import { visitsPlugin, type VisitsOptions } from "./visits"
 import { aiPlugin, type AiOptions } from "./ai"
@@ -1014,9 +1015,9 @@ export function createApp(options: CreateAppOptions = {}) {
 
     registerSearchRoutes(app)
 
-    registerCommunityCuration(app, {
-        resolveSession: options.identity?.resolveSession ?? options.resolveSession,
-    })
+    registerProviderSignIn(app, { apiBase: platform.apiBase })
+
+    registerCommunityCuration(app)
 
     registerAccountRoutes(app, {
         ...options.account,

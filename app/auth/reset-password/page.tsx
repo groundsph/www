@@ -3,10 +3,20 @@
 import { authClient } from "@/lib/auth-client"
 import { motion } from "motion/react"
 import Link from "next/link"
-import { useState } from "react"
+import { useSearchParams } from "next/navigation"
+import { Suspense, useState } from "react"
 import { useNotification } from "@/components/layout/NotificationProvider"
 
 export default function ResetPasswordPage() {
+    return (
+        <Suspense>
+            <ResetPasswordForm />
+        </Suspense>
+    )
+}
+
+function ResetPasswordForm() {
+    const token = useSearchParams().get("token")
     const { addNotification } = useNotification()
     const [password, setPassword] = useState("")
     const [confirmPassword, setConfirmPassword] = useState("")
@@ -15,6 +25,7 @@ export default function ResetPasswordPage() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (!token) return
 
         if (password !== confirmPassword) {
             addNotification("Passwords do not match", "error")
@@ -29,12 +40,9 @@ export default function ResetPasswordPage() {
         setIsLoading(true)
 
         try {
-            // Better Auth password reset using changePassword
-            // The user should already be authenticated via the reset token link
-            const { error: resetError } = await authClient.changePassword({
+            const { error: resetError } = await authClient.resetPassword({
                 newPassword: password,
-                currentPassword: "", // Not required for reset flow
-                revokeOtherSessions: true,
+                token,
             })
 
             if (resetError) {
@@ -89,6 +97,11 @@ export default function ResetPasswordPage() {
                             Password updated successfully! Redirecting to
                             login...
                         </div>
+                    ) : !token ? (
+                        <p className='text-text text-sm'>
+                            This reset link is incomplete. Request a new one
+                            from the sign in page.
+                        </p>
                     ) : (
                         <form
                             onSubmit={handleSubmit}

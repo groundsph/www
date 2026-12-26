@@ -163,7 +163,20 @@ export function authGuardPlugin(options: GuardPluginOptions = {}) {
                 }
             }
 
-            const session = normalizeSession(await resolveSession(request))
+            let resolved: unknown
+            try {
+                resolved = await resolveSession(request)
+            } catch (error) {
+                // Where signing in is optional an unrecognised credential is
+                // anonymous, but the app must hear that its token is refused.
+                const isOptional =
+                    requirement === "public_session" || requirement === "session_or_device"
+                if (!isOptional || !(error instanceof ApiError) || error.code !== "unauthenticated") {
+                    throw error
+                }
+                resolved = null
+            }
+            const session = normalizeSession(resolved)
             if (!session) {
                 return {
                     authRequirement: requirement,

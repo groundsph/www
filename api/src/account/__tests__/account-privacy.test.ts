@@ -308,8 +308,7 @@ describe("account deletion", () => {
                 ),
             )
             expect(Number(sessions.rows[0]?.count)).toBe(2)
-        },
-        15_000,
+        }
     )
 
     test.skipIf(databaseUrl === null)(
@@ -426,8 +425,7 @@ describe("account deletion", () => {
 
             const profile = await loadProfileFromDatabase(fixture.userId)
             expect(profile).toBeNull()
-        },
-        15_000,
+        }
     )
 
     test.skipIf(databaseUrl === null)(
@@ -550,8 +548,7 @@ describe("account deletion", () => {
                 expect(visit.rowCount).toBe(1)
                 expect(visit.rows[0]?.companions ?? []).not.toContain(fixture.userId)
             })
-        },
-        15_000,
+        }
     )
 
     test.skipIf(databaseUrl === null)(
@@ -589,8 +586,7 @@ describe("account deletion", () => {
                 )
                 expect(tombstone.rows[0]?.deleted_at).not.toBeNull()
             })
-        },
-        15_000,
+        }
     )
 
     test.skipIf(databaseUrl === null)(
@@ -654,8 +650,7 @@ describe("account deletion", () => {
                     externalTransactionId,
                 )
             })
-        },
-        15_000,
+        }
     )
 
     test.skipIf(databaseUrl === null)(
@@ -684,8 +679,7 @@ describe("account deletion", () => {
                 deleteRequest({ confirm: "DELETE", password: fixture.password }),
             )
             expect(deleteAgain.status).toBe(401)
-        },
-        15_000,
+        }
     )
 
     test.skipIf(databaseUrl === null)(
@@ -709,8 +703,7 @@ describe("account deletion", () => {
                 )
                 expect(Number(row.rows[0]?.count)).toBe(0)
             })
-        },
-        15_000,
+        }
     )
 })
 
@@ -764,8 +757,7 @@ describe("account export", () => {
             expect(json.visits).toHaveLength(1)
             expect(json.visits[0]!.cafe_id).toBe(fixture.cafeId)
             expect(JSON.stringify(json)).not.toContain(fixture.passwordHash)
-        },
-        15_000,
+        }
     )
 
     test.skipIf(databaseUrl === null)(
@@ -859,8 +851,7 @@ describe("account export", () => {
             const serialized = JSON.stringify(json.supporter_payments)
             expect(serialized).not.toContain(otherExternalTransactionId)
             expect(serialized).not.toContain(`person-${other.userId}@example.test`)
-        },
-        15_000,
+        }
     )
 
     test.skipIf(databaseUrl === null)(
@@ -870,8 +861,7 @@ describe("account export", () => {
             const app = appFor(fixture, { session: null })
             const response = await app.handle(new Request("http://localhost/v1/me/export"))
             expect(response.status).toBe(401)
-        },
-        15_000,
+        }
     )
 })
 

@@ -198,3 +198,29 @@ describe("profile gate", () => {
         expect(location.searchParams.get("redirect")).toBe("/profile")
     })
 })
+
+describe("password reset page", () => {
+    const sessionCookie = `better-auth.session_token=${LIVE_TOKEN}.signature`
+
+    it("opens for a signed-in visitor", async () => {
+        completedProfile = true
+
+        const response = await proxy(
+            requestFor("/auth/reset-password?token=abc", sessionCookie)
+        )
+
+        expect(response.status).toBe(200)
+        expect(response.headers.get("location")).toBeNull()
+    })
+
+    it("leaves every other auth page redirecting a signed-in visitor", async () => {
+        completedProfile = true
+
+        for (const path of ["/auth", "/auth/reset-password-other"]) {
+            const response = await proxy(requestFor(path, sessionCookie))
+
+            expect(response.status).toBe(307)
+            expect(new URL(response.headers.get("location")!).pathname).toBe("/")
+        }
+    })
+})

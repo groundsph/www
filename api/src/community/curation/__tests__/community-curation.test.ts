@@ -361,8 +361,7 @@ describe("public collections and crawls", () => {
 
             const refusedSort = await request(app, `/v1/community/collections?sort=bogus`)
             expect(refusedSort.response.status).toBe(422)
-        },
-        30_000,
+        }
     )
 
     test.skipIf(!hasDatabase)(
@@ -436,8 +435,7 @@ describe("public collections and crawls", () => {
             expect(searched.response.status).toBe(200)
             const searchedBody = searched.body as ListBody<{ id: string }>
             expect(searchedBody.data.map((row) => row.id)).toEqual([second.id])
-        },
-        30_000,
+        }
     )
 })
 
@@ -657,8 +655,7 @@ describe("collections: ownership, cafes and lifecycle", () => {
             expect(gone.response.status).toBe(404)
             const gonePublic = await request(app, `/v1/community/collections/${editBody.slug}`)
             expect(gonePublic.response.status).toBe(404)
-        },
-        30_000,
+        }
     )
 })
 
@@ -802,8 +799,7 @@ describe("crawls: ownership and lifecycle", () => {
             expect(deleted.response.status).toBe(200)
             const gone = await request(app, `/v1/community/crawls/${crawl.id}`)
             expect(gone.response.status).toBe(404)
-        },
-        30_000,
+        }
     )
 })
 
@@ -1041,8 +1037,7 @@ describe("likes, saves and reports", () => {
                 return Number(result.rows[0]?.count ?? 0)
             })
             expect(reportRows).toBe(1)
-        },
-        30_000,
+        }
     )
 })
 
@@ -1083,7 +1078,6 @@ describe("test cafe visibility", () => {
             expect(crawlItems.map((item) => item.cafe_id ?? item.cafeId)).toEqual([
                 publicCafe.id,
             ])
-        },
-        30_000,
+        }
     )
 })

@@ -22,7 +22,7 @@ These 10 endpoints live in `app/api/**/route.ts` and will need to be ported to E
 | # | Route | Method | Purpose | File |
 |---|-------|--------|---------|------|
 | 1 | `/api/auth/[...all]` | GET, POST | Better Auth catch-all — delegates all auth routes (sign-in, sign-up, session, etc.) to the Better Auth library | `app/api/auth/[...all]/route.ts` |
-| 2 | `/api/auth/reset-password` | POST | Sends a password reset email via Better Auth's `forgetPassword` endpoint. Always returns success to prevent email enumeration | `app/api/auth/reset-password/route.ts` |
+| 2 | `/api/auth/request-password-reset`, `/api/auth/reset-password` | POST | Better Auth password reset (served by the catch-all; API: `/v1/auth/*`). Sends a 1-hour, single-use link to the website reset page, then sets the password and ends every session and app token | `lib/auth-config.ts` |
 | 3 | `/api/analytics/page-view` | POST | Records a cafe page view. Accepts `cafeId`, `visitorId`, `deviceType`, `referrer`. Silently succeeds on error | `app/api/analytics/page-view/route.ts` |
 | 4 | `/api/chat/stream` | POST | SSE (Server-Sent Events) streaming chat endpoint. Validates message, checks rate limits, moderates content, creates conversation, streams AI response, saves messages, returns remaining count | `app/api/chat/stream/route.ts` |
 | 5 | `/api/chat-status` | GET | Returns `{ enabled: boolean }` — checks if chat feature is enabled via feature flags | `app/api/chat-status/route.ts` |
@@ -719,7 +719,26 @@ contract. Relevant routes for the Buy Me a Coffee migration:
 | Route | Method | Purpose | Source |
 |-------|--------|---------|--------|
 | `/v1/inbound/webhooks/buymeacoffee` | POST | Buy Me a Coffee signed webhook (API only; the System hosts no webhook route). Verifies `x-signature-sha256` HMAC-SHA256 over the raw body, records supporter payments in the provider-neutral ledger, recomputes Supporter status and badge, and sends the Discord notification best-effort | `api/src/inbound/buymeacoffee.ts` |
+| `/v1/me/auth-methods` | GET | The caller's sign-in methods and connected accounts | `api/src/me/routes.ts` |
+| `/v1/me/password/change` | POST | Change the password with the current one; `revoke_other_sessions` also signs out the other devices | `api/src/me/routes.ts` |
+| `/v1/me/passkeys` | GET, POST | List passkeys; finish adding one with the WebAuthn response and `challenge_token` | `api/src/identity/passkeys.ts` |
+| `/v1/me/passkeys/registration-options` | POST | Start adding a passkey | `api/src/identity/passkeys.ts` |
+| `/v1/me/passkeys/:id` | DELETE | Remove one of the caller's passkeys | `api/src/identity/passkeys.ts` |
+| `/v1/me/sessions` | GET | Signed-in devices, including app sign-ins | `api/src/identity/sign-ins.ts` |
+| `/v1/me/sessions/:id` | DELETE | Sign out one device and revoke its access and refresh tokens | `api/src/identity/sign-ins.ts` |
+| `/v1/me/sessions/revoke-others` | POST | Sign out every other device | `api/src/identity/sign-ins.ts` |
 | `/v1/me/supporter/claim` | GET, POST | GET reports `can_claim`, the account email and current supporter fields. POST accepts `email` or `bmc_email` (which must match the signed-in account's email, case-insensitive); the retired `kofi_email` field is rejected as a validation error | `api/src/owner-verification/plugin.ts` |
 
 The retired `/v1/inbound/webhooks/kofi` route is removed (owner-approved removal, recorded in
 [`docs/api-changelog.md`](api-changelog.md)).
+
+### API identity
+
+| Credential | Accepted on | Refusals | Source |
+|------------|-------------|----------|--------|
+| Website session cookie | Every route that requires a session, and `/v1/auth/*` | `401 unauthenticated` | `api/src/identity/session.ts` |
+| `Authorization: Bearer` access token of the app client | Every route that requires a session (not the Better Auth `/v1/auth/*` routes) | `401 token_expired`, `session_ended` or `unauthenticated` | `api/src/identity/bearer.ts` |
+
+| Path | Method | Purpose | Source |
+|------|--------|---------|--------|
+| `/v1/native-auth/start` | GET | Public. Starts the app's Google or Discord sign-in with its PKCE challenge and state; the sheet ends at the app callback with a one-time code | `api/src/identity/provider-sign-in.ts` |

@@ -1,10 +1,8 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test"
 import { createHmac, randomUUID } from "node:crypto"
 import { Client } from "pg"
 import { createApp } from "../../app"
 import { reachableDatabaseUrl } from "../../__tests__/support"
-
-setDefaultTimeout(30_000)
 
 const TEST_SECRET = "test-bmc-signing-secret"
 const DAY_SECONDS = 86_400

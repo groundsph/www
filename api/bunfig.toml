@@ -2,3 +2,4 @@
 # repository root applies to its own test runs.
 [test]
 root = "./src"
+preload = ["./src/test-setup.ts"]

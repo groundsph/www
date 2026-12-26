@@ -13,6 +13,7 @@ const { createApp } = await import("../../app")
 const { toPublicProfile } = await import("../profile-projection")
 const { loadPublicProfileByUsername } = await import("../repository")
 
+const run = randomUUID().replace(/-/g, "").slice(0, 8)
 const createdUserIds: string[] = []
 const createdRateBuckets: Array<{ scope: string; subjectId: string }> = []
 
@@ -106,6 +107,7 @@ function createTestApp() {
             return {
                 id: sessionId,
                 userId,
+                createdAt: new Date(),
                 expiresAt: new Date(Date.now() + 60 * 60 * 1000),
                 user: {
                     id: userId,
@@ -177,7 +179,9 @@ afterEach(async () => {
     await withClient(async (client) => {
         if (userIds.length > 0) {
             await client.query(
-                "DELETE FROM verification WHERE (value::jsonb ->> 'user_id') = ANY($1::text[])",
+                `DELETE FROM verification
+                  WHERE CASE WHEN identifier LIKE 'me-confirmation:%'
+                             THEN value::jsonb ->> 'user_id' END = ANY($1::text[])`,
                 [userIds],
             )
             await client.query("DELETE FROM \"user\" WHERE id = ANY($1::uuid[])", [
@@ -206,7 +210,7 @@ describe("me profile", () => {
         const user = await createUser("Alice", {
             dietaryAllergens: ["milk"],
         })
-        const taken = await createUser("Taken", { username: "taken_name" })
+        const taken = await createUser("Taken", { username: `taken_name_${run}` })
         const app = createTestApp()
 
         const before = await request(app, "/v1/me", { userId: user.id })
@@ -229,7 +233,7 @@ describe("me profile", () => {
                 display_name: "Alice Updated",
                 bio: "Coffee explorer",
                 avatar_url: "https://cdn.grounds.ph/alice.webp",
-                username: "Alice_New",
+                username: `Alice_New_${run}`,
                 profile_completed: true,
                 dietary_allergens: ["peanuts", "milk", "peanuts"],
             },
@@ -240,7 +244,7 @@ describe("me profile", () => {
             profile: { username: string; display_name: string; dietary_allergens: string[] }
         }
         expect(patchBody.success).toBe(true)
-        expect(patchBody.profile.username).toBe("alice_new")
+        expect(patchBody.profile.username).toBe(`alice_new_${run}`)
         expect(patchBody.profile.display_name).toBe("Alice Updated")
         expect(patchBody.profile.dietary_allergens).toEqual(["milk", "peanuts"])
 
@@ -257,7 +261,7 @@ describe("me profile", () => {
             [user.id],
         )
         expect(row).toMatchObject({
-            username: "alice_new",
+            username: `alice_new_${run}`,
             name: "Alice Updated",
             bio: "Coffee explorer",
             image: "https://cdn.grounds.ph/alice.webp",
@@ -292,7 +296,7 @@ describe("me profile", () => {
 
         const publicProjection = toPublicProfile({
             id: user.id,
-            username: "alice_new",
+            username: `alice_new_${run}`,
             display_name: "Alice Updated",
             avatar_url: null,
             bio: "Coffee explorer",
@@ -312,12 +316,12 @@ describe("me profile", () => {
         expect(JSON.stringify(publicProjection)).not.toContain("dietary")
         expect(JSON.stringify(publicProjection)).not.toContain("peanuts")
 
-        const publicFromDatabase = await loadPublicProfileByUsername("alice_new")
+        const publicFromDatabase = await loadPublicProfileByUsername(`alice_new_${run}`)
         expect(publicFromDatabase).not.toBeNull()
-        expect(publicFromDatabase!.username).toBe("alice_new")
+        expect(publicFromDatabase!.username).toBe(`alice_new_${run}`)
         expect("dietary_allergens" in publicFromDatabase!).toBe(false)
         expect(JSON.stringify(publicFromDatabase)).not.toContain("peanuts")
-    }, 15_000)
+    })
 
     test("a person reads and changes their privacy setting", async () => {
         const user = await createUser("Privacy")
@@ -687,7 +691,7 @@ describe("me profile", () => {
         expect(
             await query("SELECT id FROM apikey WHERE id = $1", [created[0].id]),
         ).toHaveLength(0)
-    }, 30_000)
+    })
 
     test("a confirmation is single-use, expires, and is refused for a different named action", async () => {
         const user = await createUser("ConfirmUser", { password: "StrongPass123!" })
@@ -726,7 +730,9 @@ describe("me profile", () => {
         expect(wrongPassword.status).toBe(422)
         expect(
             await query(
-                "SELECT id FROM verification WHERE (value::jsonb ->> 'user_id') = $1",
+                `SELECT id FROM verification
+                  WHERE CASE WHEN identifier LIKE 'me-confirmation:%'
+                             THEN value::jsonb ->> 'user_id' END = $1`,
                 [user.id],
             ),
         ).toHaveLength(0)
@@ -861,17 +867,17 @@ describe("me profile", () => {
             userId: passkeyUser.id,
             body: { action: "cafe:delete", method: "passkey" },
         })
-        expect(passkeyIssue.status).toBe(201)
-    }, 20_000)
+        expect(passkeyIssue.status).toBe(422)
+    })
 
     test("no endpoint accepts a caller-supplied user identifier", async () => {
         const attacker = await createUser("Attacker", {
             role: "admin",
-            username: "attacker_handle",
+            username: `attacker_handle_${run}`,
         })
         const victim = await createUser("Victim", {
             role: "admin",
-            username: "victim_handle",
+            username: `victim_handle_${run}`,
             password: "VictimPass123!",
             isPrivate: false,
         })
@@ -1119,6 +1125,6 @@ describe("me profile", () => {
         )
         expect(usernameSpoof.status).toBe(200)
         expect(await usernameSpoof.json()).toEqual({ available: false })
-    }, 30_000)
+    })
 
 })

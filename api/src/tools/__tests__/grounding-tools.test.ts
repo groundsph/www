@@ -47,11 +47,11 @@ describe("on-device grounding tools", () => {
         if (!databaseUrl) return
         handle = await createToolsFixture(databaseUrl)
         fixture = handle.fixture
-    }, 30_000)
+    })
 
     afterAll(async () => {
         if (handle) await handle.cleanup()
-    }, 30_000)
+    })
 
     test.skipIf(databaseUrl === null)(
         "cafe search returns compact plain-text results, excludes hidden cafes, and is bounded",
@@ -464,8 +464,7 @@ describe("on-device grounding tools", () => {
                     "application/json",
                 )
             }
-        },
-        30_000,
+        }
     )
 
     test.skipIf(databaseUrl === null)(

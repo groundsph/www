@@ -33,6 +33,7 @@ import {
     markMediaUploadReady,
     withMediaIdempotency,
 } from "./repository"
+import { resolveBetterAuthSession } from "../identity/session"
 
 export interface SessionUser {
     id: string
@@ -47,13 +48,9 @@ export interface MediaOptions {
 }
 
 async function defaultResolveSession(request: Request): Promise<SessionUser | null> {
-    const { auth } = await import("@/lib/auth-config")
-    const session = await auth.api.getSession({ headers: request.headers })
-    if (!session?.user) return null
-    return {
-        id: session.user.id,
-        role: (session.user as { role?: string | null }).role ?? null,
-    }
+    const session = await resolveBetterAuthSession(request)
+    if (!session) return null
+    return { id: session.userId, role: session.user.role ?? null }
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

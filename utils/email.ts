@@ -8,8 +8,13 @@ import EventApprovedEmail from "@/emails/EventApprovedEmail"
 import EventRejectedEmail from "@/emails/EventRejectedEmail"
 import VerificationApprovedEmail from "@/emails/VerificationApprovedEmail"
 
-// Initialize Resend client
-const resend = new Resend(process.env.RESEND_API_KEY)
+let client: Resend | null = null
+
+/** Built on first send: the constructor throws without a key, and sign-in imports this module. */
+function resend(): Resend {
+    client ??= new Resend(process.env.RESEND_API_KEY)
+    return client
+}
 
 // Email sender
 const FROM_EMAIL = "GroundsPH <noreply@grounds.ph>"
@@ -19,7 +24,7 @@ const FROM_EMAIL = "GroundsPH <noreply@grounds.ph>"
  */
 export async function sendPasswordResetEmail(to: string, resetUrl: string) {
     try {
-        const { data, error } = await resend.emails.send({
+        const { data, error } = await resend().emails.send({
             from: FROM_EMAIL,
             to,
             subject: "Reset Your GroundsPH Password",
@@ -51,7 +56,7 @@ export async function sendCafeApprovedEmail(
     submitterName?: string
 ) {
     try {
-        const { data, error } = await resend.emails.send({
+        const { data, error } = await resend().emails.send({
             from: FROM_EMAIL,
             to,
             subject: `🎉 Your cafe "${cafeName}" has been approved!`,
@@ -83,7 +88,7 @@ export async function sendCafeRejectedEmail(
     reason?: string
 ) {
     try {
-        const { data, error } = await resend.emails.send({
+        const { data, error } = await resend().emails.send({
             from: FROM_EMAIL,
             to,
             subject: `Update on your cafe submission "${cafeName}"`,
@@ -115,7 +120,7 @@ export async function sendSuggestionApprovedEmail(
     submitterName?: string
 ) {
     try {
-        const { data, error } = await resend.emails.send({
+        const { data, error } = await resend().emails.send({
             from: FROM_EMAIL,
             to,
             subject: `✨ Your edit for "${cafeName}" has been approved!`,
@@ -147,7 +152,7 @@ export async function sendSuggestionRejectedEmail(
     reason?: string
 ) {
     try {
-        const { data, error } = await resend.emails.send({
+        const { data, error } = await resend().emails.send({
             from: FROM_EMAIL,
             to,
             subject: `Update on your suggested edit for "${cafeName}"`,
@@ -178,7 +183,7 @@ export async function sendEventApprovedEmail(
     submitterName?: string
 ) {
     try {
-        const { data, error } = await resend.emails.send({
+        const { data, error } = await resend().emails.send({
             from: FROM_EMAIL,
             to,
             subject: `🎉 Your event "${eventTitle}" has been approved!`,
@@ -210,7 +215,7 @@ export async function sendVerificationApprovedEmail(
     ownerName?: string
 ) {
     try {
-        const { data, error } = await resend.emails.send({
+        const { data, error } = await resend().emails.send({
             from: FROM_EMAIL,
             to,
             subject: `Your ownership verification for "${cafeName}" was approved`,
@@ -242,7 +247,7 @@ export async function sendEventRejectedEmail(
     reason?: string
 ) {
     try {
-        const { data, error } = await resend.emails.send({
+        const { data, error } = await resend().emails.send({
             from: FROM_EMAIL,
             to,
             subject: `Update on your event submission "${eventTitle}"`,

@@ -2,24 +2,26 @@ import { t } from "elysia"
 import type { AnyElysia } from "elysia"
 import { ApiError } from "../contract/errors"
 import type { AuthSession } from "../identity"
+import {
+    PROOF_RATE_LIMIT,
+    hasFreshProof,
+    passkeyProofSchema,
+    passwordProofSchema,
+    reauthenticationRequired,
+    type Proof,
+} from "../identity/proof"
 import { apiPath } from "../platform"
 import {
     ACCOUNT_EXPORT_ENTRY_NAME,
     ACCOUNT_EXPORT_FILENAME_PREFIX,
     ACCOUNT_HARD_DELETE_WINDOW_DAYS,
-    REAUTH_RECENT_SIGN_IN_MS,
 } from "./constants"
 import { buildPrivacyInventory } from "./privacy"
-import {
-    collectAccountExport,
-    deleteUserAccount,
-    verifyAccountPassword,
-} from "./repository"
+import { collectAccountExport, deleteUserAccount } from "./repository"
 import { createStoredZip } from "./zip"
 
-export interface DeleteMeInput {
+export interface DeleteMeInput extends Proof {
     confirm?: string
-    password?: string
     reason?: string
 }
 
@@ -46,8 +48,14 @@ export interface AccountOptions {
 
 const deleteMeBodySchema = t.Optional(
     t.Object({
-        confirm: t.Optional(t.String({ maxLength: 32 })),
-        password: t.Optional(t.String({ minLength: 1, maxLength: 256 })),
+        confirm: t.Optional(
+            t.String({
+                maxLength: 32,
+                description: 'Required. Must be the string "DELETE".',
+            }),
+        ),
+        password: t.Optional(passwordProofSchema),
+        passkey: t.Optional(passkeyProofSchema),
         reason: t.Optional(t.String({ maxLength: 500 })),
     }),
 )
@@ -105,37 +113,23 @@ function failField(path: string, message: string): never {
     })
 }
 
-function recentSessionProof(
-    session: AuthSession,
-    now: Date,
-    maxAgeMs: number,
-): boolean {
-    if (!session.createdAt) return false
-    const createdAt = new Date(session.createdAt)
-    if (Number.isNaN(createdAt.getTime())) return false
-    const age = now.getTime() - createdAt.getTime()
-    return age >= 0 && age <= maxAgeMs
-}
-
 export function registerAccountRoutes(
     app: AnyElysia,
     options: AccountOptions = {},
 ): void {
     const now = options.now ?? (() => new Date())
-    const freshMs = options.sessionFreshMs ?? REAUTH_RECENT_SIGN_IN_MS
     const databaseUrl = options.databaseUrl
     const verify =
         options.verifyReauthentication ??
-        (async (context: ReauthenticationContext) => {
-            if (context.body.password !== undefined) {
-                return verifyAccountPassword(
-                    context.databaseUrl,
-                    context.userId,
-                    context.body.password,
-                )
-            }
-            return recentSessionProof(context.session, context.now, freshMs)
-        })
+        ((context: ReauthenticationContext) =>
+            hasFreshProof({
+                userId: context.userId,
+                session: context.session,
+                proof: context.body,
+                databaseUrl: context.databaseUrl,
+                now: context.now,
+                freshMs: options.sessionFreshMs,
+            }))
 
     app.delete(
         apiPath("/me"),
@@ -157,13 +151,7 @@ export function registerAccountRoutes(
                 databaseUrl,
                 now: at,
             })
-            if (!proven) {
-                throw new ApiError("reauthentication_required", {
-                    details: {
-                        methods: ["password", "recent_sign_in"],
-                    },
-                })
-            }
+            if (!proven) throw reauthenticationRequired()
 
             const result = await deleteUserAccount(databaseUrl, viewer.id, {
                 now: at,
@@ -184,6 +172,7 @@ export function registerAccountRoutes(
             auth: "session",
             body: deleteMeBodySchema,
             response: { 200: deleteMeResponseSchema },
+            rateLimit: { ...PROOF_RATE_LIMIT },
             detail: {
                 tags: ["me"],
                 summary: "Delete and anonymise the caller's account",

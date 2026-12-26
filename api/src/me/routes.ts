@@ -1,9 +1,25 @@
 import { randomBytes, randomUUID } from "node:crypto"
-import bcrypt from "bcrypt"
 import { t } from "elysia"
 import type { AnyElysia } from "elysia"
 import { authConfig } from "@/lib/auth-config"
+import { verifyAccountPassword } from "../account/repository"
 import { ApiError } from "../contract/errors"
+import { loadBearerGrant } from "../identity/bearer"
+import {
+    addPasskey,
+    deletePasskey,
+    listPasskeys,
+    startPasskeyProof,
+    startPasskeyRegistration,
+    verifyPasskeyProof,
+} from "../identity/passkeys"
+import {
+    PROOF_RATE_LIMIT,
+    passkeyProofSchema,
+    passwordProofSchema,
+    requireFreshProof,
+} from "../identity/proof"
+import { endOtherSignIns, endSignIn, listSignIns } from "../identity/sign-ins"
 import { parsePagination } from "../manage/events-blog/shared"
 import { listWriterBlogPosts } from "../manage/blog/repository"
 import {
@@ -16,8 +32,7 @@ import {
     loadCredentialPassword,
     loadPrivacy,
     loadProfile,
-    loadSessions,
-    revokeSession,
+    replacePasswordHash,
     savePasswordHash,
     updatePrivacy,
     updateProfile,
@@ -110,7 +125,10 @@ const profileSchema = t.Object({
     updated_at: t.String(),
 })
 
-const meResponseSchema = t.Object({ profile: profileSchema })
+const meResponseSchema = t.Object({
+    profile: profileSchema,
+    email: t.Optional(nullableString),
+})
 const updateMeResponseSchema = t.Object({
     success: t.Boolean(),
     profile: profileSchema,
@@ -153,6 +171,7 @@ const authMethodsResponseSchema = t.Object({
 const setPasswordBodySchema = t.Object({
     password: t.Optional(t.String({ maxLength: 256 })),
     new_password: t.Optional(t.String({ maxLength: 256 })),
+    passkey: t.Optional(passkeyProofSchema),
 })
 
 const setPasswordResponseSchema = t.Object({
@@ -178,6 +197,68 @@ const revokeSessionResponseSchema = t.Object({
     success: t.Boolean(),
     id: t.String(),
     revoked: t.Boolean(),
+})
+
+const revokeOtherSessionsResponseSchema = t.Object({
+    success: t.Boolean(),
+    revoked: t.Number(),
+})
+
+export const PASSWORD_CHANGE_RATE_LIMIT = {
+    scope: "me-password-change",
+    limit: 10,
+    windowMs: 60_000,
+} as const
+
+const changePasswordBodySchema = t.Object({
+    current_password: t.Optional(passwordProofSchema),
+    passkey: t.Optional(passkeyProofSchema),
+    new_password: t.String({ minLength: 1, maxLength: 256 }),
+    revoke_other_sessions: t.Optional(t.Boolean()),
+})
+
+const changePasswordResponseSchema = t.Object({ success: t.Boolean() })
+
+const passkeySchema = t.Object({
+    id: t.String(),
+    name: nullableString,
+    device_type: t.String(),
+    backed_up: t.Boolean(),
+    created_at: nullableString,
+})
+
+const passkeysResponseSchema = t.Object({ passkeys: t.Array(passkeySchema) })
+
+const proofFields = {
+    password: t.Optional(passwordProofSchema),
+    passkey: t.Optional(passkeyProofSchema),
+}
+
+const passkeyOptionsBodySchema = t.Object({
+    ...proofFields,
+    name: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
+})
+
+const passkeyOptionsResponseSchema = t.Object({
+    options: t.Any(),
+    challenge_token: t.String(),
+})
+
+const addPasskeyBodySchema = t.Object({
+    ...proofFields,
+    response: t.Any(),
+    challenge_token: t.String({ pattern: "^[A-Za-z0-9._%-]+$", maxLength: 512 }),
+    name: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
+})
+
+const addPasskeyResponseSchema = t.Object({ passkey: passkeySchema })
+
+const deletePasskeyBodySchema = t.Optional(t.Object(proofFields))
+
+const deletePasskeyResponseSchema = t.Object({
+    success: t.Boolean(),
+    id: t.String(),
+    deleted: t.Boolean(),
 })
 
 const apiKeySchema = t.Object({
@@ -227,6 +308,7 @@ const issueConfirmationBodySchema = t.Object({
     action: t.String({ minLength: 1, maxLength: 100 }),
     method: t.Optional(t.String({ maxLength: 32 })),
     password: t.Optional(t.String({ maxLength: 256 })),
+    passkey: t.Optional(passkeyProofSchema),
     code: t.Optional(t.String({ maxLength: 64 })),
 })
 
@@ -255,8 +337,12 @@ const ACTION_PATTERN = /^[a-z0-9][a-z0-9:_-]*$/
 const UUID_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const updatePrivacyBodySchema = t.Object({
-    is_private: t.Optional(t.Boolean()),
-    isPrivate: t.Optional(t.Boolean()),
+    is_private: t.Optional(
+        t.Boolean({ description: "Send one of is_private or isPrivate." }),
+    ),
+    isPrivate: t.Optional(
+        t.Boolean({ description: "Alias: send one of is_private or isPrivate." }),
+    ),
 })
 
 function validatePatch(input: {
@@ -310,15 +396,15 @@ function sharedPasswordHasher(): PasswordHasher {
     return hash
 }
 
-async function hashPassword(password: string): Promise<string> {
-    validatePasswordPolicyMessage(password)
+async function hashPassword(password: string, field = "password"): Promise<string> {
+    validatePasswordPolicyMessage(password, field)
     const hash = sharedPasswordHasher()
     try {
         return await hash(password)
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         if (message.startsWith("Password must contain")) {
-            failField("password", message)
+            failField(field, message)
         }
         throw error
     }
@@ -331,7 +417,7 @@ export function registerMeRoutes(app: AnyElysia): void {
             if (!viewer) throw new ApiError("unauthenticated")
             const profile = await loadProfile(viewer.id)
             if (!profile) throw new ApiError("not_found")
-            return profileResponse(profile)
+            return { ...profileResponse(profile), email: viewer.email }
         },
         {
             auth: "session",
@@ -441,13 +527,19 @@ export function registerMeRoutes(app: AnyElysia): void {
 
     app.post(
         "/v1/me/password",
-        async ({ viewer, body, set }) => {
+        async ({ viewer, authSession, body, set }) => {
             if (!viewer) throw new ApiError("unauthenticated")
-            const input = body as { password?: string; new_password?: string }
+            const input = body as typeof setPasswordBodySchema.static
             const password = input.password ?? input.new_password
             if (typeof password !== "string" || password.length === 0) {
                 failField("password", "A password is required.")
             }
+            // Here `password` is the new one, so it proves nothing.
+            await requireFreshProof({
+                userId: viewer.id,
+                session: authSession,
+                proof: { passkey: input.passkey },
+            })
             const hash = await hashPassword(password)
             const saved = await savePasswordHash(viewer.id, hash)
             if (!saved) {
@@ -459,27 +551,157 @@ export function registerMeRoutes(app: AnyElysia): void {
         {
             auth: "session",
             body: setPasswordBodySchema,
+            rateLimit: { ...PROOF_RATE_LIMIT },
             response: { 201: setPasswordResponseSchema },
             detail: { tags: ["me"], summary: "Add a password to the account" },
         },
     )
 
+    app.post(
+        "/v1/me/password/change",
+        async ({ viewer, authSession, body, request }) => {
+            if (!viewer) throw new ApiError("unauthenticated")
+            const input = body as typeof changePasswordBodySchema.static
+            const current = await loadCredentialPassword(viewer.id)
+            if (!current) {
+                failField("current_password", "This account has no password yet.")
+            }
+            if (input.current_password === undefined) {
+                await requireFreshProof({
+                    userId: viewer.id,
+                    session: authSession,
+                    proof: { passkey: input.passkey },
+                })
+            } else if (
+                !(await verifyAccountPassword(undefined, viewer.id, input.current_password))
+            ) {
+                failField("current_password", "The current password is not correct.")
+            }
+            await replacePasswordHash(viewer.id, await hashPassword(input.new_password, "new_password"))
+            if (input.revoke_other_sessions) {
+                await endOtherSignIns(viewer.id, {
+                    sessionId: viewer.sessionId,
+                    grant: await loadBearerGrant(request),
+                })
+            }
+            return { success: true }
+        },
+        {
+            auth: "session",
+            body: changePasswordBodySchema,
+            response: { 200: changePasswordResponseSchema },
+            rateLimit: { ...PASSWORD_CHANGE_RATE_LIMIT },
+            detail: { tags: ["me"], summary: "Change the account password" },
+        },
+    )
+
     app.get(
-        "/v1/me/sessions",
+        "/v1/me/passkeys",
         async ({ viewer }) => {
             if (!viewer) throw new ApiError("unauthenticated")
-            const sessions = await loadSessions(viewer.id)
+            return { passkeys: await listPasskeys(viewer.id) }
+        },
+        {
+            auth: "session",
+            response: { 200: passkeysResponseSchema },
+            detail: { tags: ["me"], summary: "List the caller's passkeys" },
+        },
+    )
+
+    app.post(
+        "/v1/me/proof/passkey-options",
+        async ({ viewer }) => {
+            if (!viewer) throw new ApiError("unauthenticated")
+            return startPasskeyProof(viewer.id)
+        },
+        {
+            auth: "session",
+            response: { 200: passkeyOptionsResponseSchema },
+            detail: {
+                tags: ["me"],
+                summary: "Start proving identity with a passkey",
+            },
+        },
+    )
+
+    app.post(
+        "/v1/me/passkeys/registration-options",
+        async ({ viewer, authSession, body }) => {
+            if (!viewer) throw new ApiError("unauthenticated")
+            const input = body as typeof passkeyOptionsBodySchema.static
+            await requireFreshProof({ userId: viewer.id, session: authSession, proof: input })
+            return startPasskeyRegistration(viewer.id, input.name)
+        },
+        {
+            auth: "session",
+            body: passkeyOptionsBodySchema,
+            rateLimit: { ...PROOF_RATE_LIMIT },
+            response: { 200: passkeyOptionsResponseSchema },
+            detail: { tags: ["me"], summary: "Start adding a passkey" },
+        },
+    )
+
+    app.post(
+        "/v1/me/passkeys",
+        async ({ viewer, authSession, body, set }) => {
+            if (!viewer) throw new ApiError("unauthenticated")
+            const input = body as typeof addPasskeyBodySchema.static
+            await requireFreshProof({ userId: viewer.id, session: authSession, proof: input })
+            const passkey = await addPasskey(viewer.id, input)
+            set.status = 201
+            return { passkey }
+        },
+        {
+            auth: "session",
+            body: addPasskeyBodySchema,
+            rateLimit: { ...PROOF_RATE_LIMIT },
+            response: { 201: addPasskeyResponseSchema },
+            detail: { tags: ["me"], summary: "Finish adding a passkey" },
+        },
+    )
+
+    app.delete(
+        "/v1/me/passkeys/:id",
+        async ({ viewer, authSession, params, body }) => {
+            if (!viewer) throw new ApiError("unauthenticated")
+            await requireFreshProof({
+                userId: viewer.id,
+                session: authSession,
+                proof: (body ?? {}) as typeof deletePasskeyBodySchema.static & object,
+            })
+            if (!UUID_PATTERN.test(params.id)) throw new ApiError("not_found")
+            const deleted = await deletePasskey(viewer.id, params.id)
+            if (!deleted) throw new ApiError("not_found")
+            return { success: true, id: params.id, deleted: true }
+        },
+        {
+            auth: "session",
+            params: idParamsSchema,
+            body: deletePasskeyBodySchema,
+            rateLimit: { ...PROOF_RATE_LIMIT },
+            response: { 200: deletePasskeyResponseSchema },
+            detail: { tags: ["me"], summary: "Remove one of the caller's passkeys" },
+        },
+    )
+
+    app.get(
+        "/v1/me/sessions",
+        async ({ viewer, request }) => {
+            if (!viewer) throw new ApiError("unauthenticated")
             return {
-                sessions: sessions.map((session) => ({
-                    ...session,
-                    current: session.id === viewer.sessionId,
-                })),
+                sessions: await listSignIns(viewer.id, {
+                    sessionId: viewer.sessionId,
+                    grant: await loadBearerGrant(request),
+                }),
             }
         },
         {
             auth: "session",
             response: { 200: sessionsResponseSchema },
-            detail: { tags: ["me"], summary: "List the caller's active sessions" },
+            detail: {
+                tags: ["me"],
+                summary: "List the caller's signed-in devices",
+            },
         },
     )
 
@@ -488,7 +710,7 @@ export function registerMeRoutes(app: AnyElysia): void {
         async ({ viewer, params }) => {
             if (!viewer) throw new ApiError("unauthenticated")
             if (!UUID_PATTERN.test(params.id)) throw new ApiError("not_found")
-            const revoked = await revokeSession(viewer.id, params.id)
+            const revoked = await endSignIn(viewer.id, params.id)
             if (!revoked) throw new ApiError("not_found")
             return { success: true, id: params.id, revoked: true }
         },
@@ -496,7 +718,27 @@ export function registerMeRoutes(app: AnyElysia): void {
             auth: "session",
             params: idParamsSchema,
             response: { 200: revokeSessionResponseSchema },
-            detail: { tags: ["me"], summary: "Revoke one of the caller's sessions" },
+            detail: {
+                tags: ["me"],
+                summary: "Sign out one device and revoke its tokens",
+            },
+        },
+    )
+
+    app.post(
+        "/v1/me/sessions/revoke-others",
+        async ({ viewer, request }) => {
+            if (!viewer) throw new ApiError("unauthenticated")
+            const revoked = await endOtherSignIns(viewer.id, {
+                sessionId: viewer.sessionId,
+                grant: await loadBearerGrant(request),
+            })
+            return { success: true, revoked }
+        },
+        {
+            auth: "session",
+            response: { 200: revokeOtherSessionsResponseSchema },
+            detail: { tags: ["me"], summary: "Sign out every other device" },
         },
     )
 
@@ -627,6 +869,7 @@ export function registerMeRoutes(app: AnyElysia): void {
                 action: string
                 method?: string
                 password?: string
+                passkey?: typeof passkeyProofSchema.static
             }
             if (!ACTION_PATTERN.test(input.action)) {
                 failField("action", "action must name a lowercase action.")
@@ -653,13 +896,18 @@ export function registerMeRoutes(app: AnyElysia): void {
                 if (typeof input.password !== "string" || input.password.length === 0) {
                     failField("password", "A password is required.")
                 }
-                const stored = await loadCredentialPassword(viewer.id)
-                if (!stored || !(await bcrypt.compare(input.password, stored))) {
+                if (!(await verifyAccountPassword(undefined, viewer.id, input.password))) {
                     failField("password", "Invalid password.")
                 }
             } else if (method === "passkey") {
                 if (!methods.has_passkey) {
                     failField("method", "No passkey is configured for this account.")
+                }
+                if (!input.passkey) {
+                    failField("passkey", "A passkey assertion is required.")
+                }
+                if (!(await verifyPasskeyProof(viewer.id, input.passkey))) {
+                    failField("passkey", "The passkey could not be verified.")
                 }
             } else {
                 failField("method", `Unknown confirmation method: ${String(method)}`)
@@ -687,6 +935,7 @@ export function registerMeRoutes(app: AnyElysia): void {
         },
         {
             auth: "session",
+            rateLimit: { ...PROOF_RATE_LIMIT },
             body: issueConfirmationBodySchema,
             response: { 201: issueConfirmationResponseSchema },
             detail: {

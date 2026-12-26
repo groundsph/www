@@ -304,8 +304,7 @@ console.log("ready " + running.port)
                 }
                 fs.rmSync(dir, { recursive: true, force: true })
             }
-        },
-        20_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -358,8 +357,7 @@ console.log("ready " + running.port)
             } finally {
                 await client.end()
             }
-        },
-        15_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -393,8 +391,7 @@ console.log("ready " + running.port)
             expect(envelope.error.retryable).toBe(true)
             expect(envelope.request_id).toBeTruthy()
             expect(envelope.server_time).toBeTruthy()
-        },
-        10_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -438,8 +435,7 @@ console.log("ready " + running.port)
             expect(
                 body.errors.find((entry) => entry.code === "quota_exhausted")?.status,
             ).toBe(429)
-        },
-        10_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -535,7 +531,6 @@ console.log("ready " + running.port)
             } finally {
                 await client.end()
             }
-        },
-        15_000,
+        }
     )
 })

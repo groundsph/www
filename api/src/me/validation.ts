@@ -58,8 +58,8 @@ export function validateDietaryAllergens(values: readonly string[]): string[] {
     return normalizeAllergens(values)
 }
 
-export function validatePasswordPolicyMessage(password: string): void {
+export function validatePasswordPolicyMessage(password: string, field: string): void {
     if (password.length > 128) {
-        failField("password", "Password must be at most 128 characters.")
+        failField(field, "Password must be at most 128 characters.")
     }
 }

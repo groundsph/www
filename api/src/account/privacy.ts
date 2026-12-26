@@ -167,6 +167,7 @@ export function buildPrivacyInventory(): PrivacyInventory {
             reauthentication_required: true,
             reauthentication_methods: [
                 "password",
+                "passkey",
                 `recent_sign_in_within_${REAUTH_RECENT_SIGN_IN_SECONDS}_seconds`,
             ],
             confirmation_required: "DELETE",

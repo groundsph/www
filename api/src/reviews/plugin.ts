@@ -55,7 +55,23 @@ const updateReviewResponseSchema = t.Object({
     data: reviewViewSchema,
 })
 
-const mineReviewResponseSchema = updateReviewResponseSchema
+const authoredReviewSchema = t.Object({
+    ...reviewViewSchema.properties,
+    author: t.Optional(
+        t.Object({
+            display_name: t.String(),
+            username: t.String(),
+            avatar_url: nullableString,
+        }),
+    ),
+})
+
+const mineReviewResponseSchema = t.Object({
+    success: t.Literal(true),
+    ...authoredReviewSchema.properties,
+    review: authoredReviewSchema,
+    data: authoredReviewSchema,
+})
 
 const deleteReviewResponseSchema = t.Object({
     success: t.Literal(true),

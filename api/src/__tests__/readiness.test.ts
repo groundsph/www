@@ -101,7 +101,7 @@ describe("liveness and readiness endpoints", () => {
         expect(ready.status).toBe(503)
         expect(ready.headers.get("content-type")).toContain("application/json")
         expect(await ready.json()).toEqual({ status: "unavailable" })
-    }, 10_000)
+    })
 
     test("readiness fails when no database is configured", async () => {
         const base = await start({ DATABASE_URL: undefined })
@@ -109,7 +109,7 @@ describe("liveness and readiness endpoints", () => {
         const ready = await fetch(`${base}/readyz`)
         expect(ready.status).toBe(503)
         expect(await ready.json()).toEqual({ status: "unavailable" })
-    }, 10_000)
+    })
 
     test.skipIf(liveDatabaseUrl === null)(
         "readiness succeeds when the database is reachable",
@@ -120,7 +120,6 @@ describe("liveness and readiness endpoints", () => {
             expect(ready.status).toBe(200)
             expect(ready.headers.get("content-type")).toContain("application/json")
             expect(await ready.json()).toEqual({ status: "ready" })
-        },
-        10_000
+        }
     )
 })

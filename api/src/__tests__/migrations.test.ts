@@ -264,8 +264,7 @@ describe("scheduled migration runner", () => {
                 fs.rmSync(fixtureDir, { recursive: true, force: true })
                 await dropTemporaryDatabase(adminUrl!, database.name)
             }
-        },
-        15_000
+        }
     )
 
     test.skipIf(adminUrl === null)(
@@ -321,8 +320,7 @@ describe("scheduled migration runner", () => {
                 fs.rmSync(fixture.dir, { recursive: true, force: true })
                 await dropTemporaryDatabase(adminUrl!, database.name)
             }
-        },
-        15_000
+        }
     )
 
     test.skipIf(adminUrl === null)(
@@ -433,8 +431,7 @@ describe("scheduled migration runner", () => {
                 fs.rmSync(fixture.dir, { recursive: true, force: true })
                 await dropTemporaryDatabase(adminUrl!, database.name)
             }
-        },
-        20_000
+        }
     )
 
     test.skipIf(adminUrl === null)(
@@ -482,7 +479,6 @@ describe("scheduled migration runner", () => {
                 fs.rmSync(fixture.dir, { recursive: true, force: true })
                 await dropTemporaryDatabase(adminUrl!, database.name)
             }
-        },
-        15_000
+        }
     )
 })

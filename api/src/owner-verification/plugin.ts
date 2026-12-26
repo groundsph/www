@@ -22,6 +22,7 @@ import {
     insertMallVerification,
     insertOwnerVerification,
     linkedBranchExists,
+    type SupporterAccount,
 } from "./repository"
 
 /**
@@ -136,6 +137,17 @@ const supporterStatusResponseSchema = t.Object({
 
 function toIso(value: Date | null | undefined): string | null {
     return value ? value.toISOString() : null
+}
+
+function alreadySupporter(account: SupporterAccount) {
+    return {
+        success: true,
+        already_supporter: true,
+        is_lifetime: account.supporterExpiresAt === null,
+        badge_awarded: false,
+        support_since: toIso(account.supportSince),
+        supporter_expires_at: toIso(account.supporterExpiresAt),
+    }
 }
 
 function parseOptionalDate(
@@ -567,24 +579,14 @@ export function ownerVerificationPlugin(
                     }
                 }
 
-                if (account.isSupporter) {
-                    return {
-                        success: true,
-                        already_supporter: true,
-                        is_lifetime:
-                            account.supporterExpiresAt === null,
-                        badge_awarded: false,
-                        support_since: toIso(account.supportSince),
-                        supporter_expires_at: toIso(
-                            account.supporterExpiresAt,
-                        ),
-                    }
-                }
+                if (account.isSupporter) return alreadySupporter(account)
 
                 const payment = await findUnclaimedSupporterPayment(
                     account.email,
                 )
                 if (!payment) {
+                    const current = await getSupporterAccount(viewer.id)
+                    if (current?.isSupporter) return alreadySupporter(current)
                     throw new ApiError("not_found", {
                         message:
                             "No unclaimed supporter payment was found for the signed-in account's email address.",

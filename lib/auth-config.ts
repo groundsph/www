@@ -1,7 +1,7 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth"
-import { createAuthMiddleware } from "better-auth/api"
+import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
-import { eq } from "drizzle-orm"
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm"
 import { db } from "@/db"
 import { profileFieldsForNewUser } from "@/utils/auth/profile-provisioning"
 import { admin, jwt, lastLoginMethod } from "better-auth/plugins"
@@ -12,6 +12,8 @@ import { oauthProvider } from "@better-auth/oauth-provider"
 import { passkey } from "@better-auth/passkey"
 import * as authSchema from "@/db/schema/auth"
 import bcrypt from "bcrypt"
+import { sendPasswordResetEmail } from "@/utils/email"
+import { PASSWORD_RESET_PATH } from "@/utils/password-reset"
 import { APIError } from "better-call"
 
 /** Roles Better Auth's admin plugin validates for `user.role`. */
@@ -65,6 +67,125 @@ function cookieDomainForScope(): string | undefined {
 }
 
 const oauthCookieDomain = cookieDomainForScope()
+
+const baseURL =
+    process.env.BETTER_AUTH_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    "https://localhost:3000"
+
+/** The page lives on the website, whichever service received the request. */
+function passwordResetLink(token: string): string {
+    const site =
+        process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || baseURL
+    const link = new URL(PASSWORD_RESET_PATH, site)
+    link.searchParams.set("token", token)
+    return link.toString()
+}
+
+/**
+ * The one way to revoke app tokens: all of a person's, or those of the chosen
+ * sessions and grants. Refresh tokens are deleted rather than marked revoked
+ * because Better Auth treats a revoked one being presented as theft and drops
+ * every sign-in the person has.
+ */
+export async function endAppTokens(
+    userId: string,
+    only?: { sessionIds: string[]; grants: string[] },
+    store: Pick<typeof db, "update" | "delete"> = db,
+): Promise<void> {
+    const access = authSchema.oauthAccessToken
+    const refresh = authSchema.oauthRefreshToken
+    await store
+        .update(access)
+        .set({ revoked: new Date() })
+        .where(
+            and(
+                eq(access.userId, userId),
+                isNull(access.revoked),
+                only &&
+                    or(
+                        inArray(access.sessionId, only.sessionIds),
+                        inArray(
+                            sql`coalesce(${access.authorizationCodeId}, ${access.refreshId}::text)`,
+                            only.grants,
+                        ),
+                    ),
+            ),
+        )
+    await store
+        .delete(refresh)
+        .where(
+            and(
+                eq(refresh.userId, userId),
+                only &&
+                    inArray(
+                        sql`coalesce(${refresh.authorizationCodeId}, ${refresh.id}::text)`,
+                        only.grants,
+                    ),
+            ),
+        )
+}
+
+const SESSION_REVOKING_PATHS = ["/revoke-session", "/revoke-other-sessions", "/revoke-sessions"]
+
+async function appGrantsOf(userId: string) {
+    const refresh = authSchema.oauthRefreshToken
+    return db
+        .select({
+            grant: sql<string>`coalesce(${refresh.authorizationCodeId}, ${refresh.id}::text)`,
+            sessionId: refresh.sessionId,
+        })
+        .from(refresh)
+        .where(eq(refresh.userId, userId))
+}
+
+/**
+ * Better Auth's own session revocation leaves `offline_access` refresh tokens
+ * working, so the app sign-ins end first, while they still name their session.
+ */
+const endAppSignInsPlugin = () => ({
+    id: "groundsph-end-app-sign-ins",
+    hooks: {
+        before: [
+            {
+                matcher: (ctx: { path?: string }) =>
+                    SESSION_REVOKING_PATHS.includes(ctx.path ?? ""),
+                handler: createAuthMiddleware(async (ctx) => {
+                    const current = await getSessionFromCtx(ctx, { disableCookieCache: true })
+                    if (!current) return
+                    const userId = current.user.id
+
+                    if (ctx.path === "/revoke-sessions") return endAppTokens(userId)
+
+                    if (ctx.path === "/revoke-session") {
+                        const token: unknown = ctx.body?.token
+                        if (typeof token !== "string") return
+                        const target = await ctx.context.internalAdapter.findSession(token)
+                        if (target?.session.userId !== userId) return
+                        const grants = (await appGrantsOf(userId))
+                            .filter((row) => row.sessionId === target.session.id)
+                            .map((row) => row.grant)
+                        return endAppTokens(userId, { sessionIds: [target.session.id], grants })
+                    }
+
+                    const rows = await appGrantsOf(userId)
+                    const kept = new Set(
+                        rows
+                            .filter((row) => row.sessionId === current.session.id)
+                            .map((row) => row.grant),
+                    )
+                    const sessions = await ctx.context.internalAdapter.listSessions(userId)
+                    return endAppTokens(userId, {
+                        sessionIds: sessions
+                            .map((session) => session.id)
+                            .filter((id) => id !== current.session.id),
+                        grants: rows.map((row) => row.grant).filter((grant) => !kept.has(grant)),
+                    })
+                }),
+            },
+        ],
+    },
+})
 
 const nativeOAuthRedirectUrls = (
     process.env.NATIVE_OAUTH_REDIRECT_URIS ?? "groundsph://auth/callback"
@@ -153,10 +274,7 @@ const nativeOAuthClientPlugin = () => ({
 export { ensureTrustedNativeClient }
 
 export const authConfig = {
-    baseURL:
-        process.env.BETTER_AUTH_URL ||
-        process.env.NEXT_PUBLIC_APP_URL ||
-        "https://localhost:3000",
+    baseURL,
     database: drizzleAdapter(db, {
         provider: "pg",
         schema: {
@@ -215,6 +333,8 @@ export const authConfig = {
         },
     },
     advanced: {
+        // Cloudflare sets CF-Connecting-IP and a caller cannot override it.
+        ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] },
         database: {
             generateId: false
         },
@@ -226,6 +346,14 @@ export const authConfig = {
         enabled: true,
         requireEmailVerification: false,
         minPasswordLength: 12,
+        resetPasswordTokenExpiresIn: 60 * 60,
+        revokeSessionsOnPasswordReset: true,
+        // Not awaited: waiting on the mail service would reveal which emails have accounts.
+        sendResetPassword: async ({ user, token }) => {
+            void sendPasswordResetEmail(user.email, passwordResetLink(token))
+        },
+        // Deleting sessions leaves `offline_access` refresh tokens alive.
+        onPasswordReset: async ({ user }) => endAppTokens(user.id),
         password: {
             hash: async (password) => {
                 // Validate password requirements before hashing
@@ -237,7 +365,9 @@ export const authConfig = {
                 if (!/[^A-Za-z0-9]/.test(password)) errors.push("one special character")
 
                 if (errors.length > 0) {
-                    throw new Error(`Password must contain ${errors.join(", ")}`)
+                    throw new APIError("BAD_REQUEST", {
+                        message: `Password must contain ${errors.join(", ")}`,
+                    })
                 }
 
                 return await bcrypt.hash(password, 10);
@@ -284,6 +414,7 @@ export const authConfig = {
             consentPage: nativeOAuthLoginPage,
         }),
         nativeOAuthClientPlugin(),
+        endAppSignInsPlugin(),
     ],
     account: {
         accountLinking: {
@@ -295,10 +426,6 @@ export const authConfig = {
     session: {
         expiresIn: 60 * 60 * 24 * 7, // 7 days
         updateAge: 60 * 60 * 24, // 1 day
-        cookieCache: {
-            enabled: true,
-            maxAge: 15 * 60, // 15 minutes (was 5, increased to reduce DB lookups)
-        },
     },
     rateLimit: {
         enabled: true,

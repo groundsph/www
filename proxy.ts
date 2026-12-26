@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { db } from "@/db"
 import { session, user } from "@/db/schema"
 import { eq } from "drizzle-orm"
+import { PASSWORD_RESET_PATH } from "@/utils/password-reset"
 
 // Routes that require authentication (exact match)
 const protectedRoutesExact = ["/profile", "/profile/settings", "/profile/claim-supporter", "/profile/visits", "/profile/activity"]
@@ -153,7 +154,8 @@ export async function proxy(request: NextRequest) {
     }
 
     const isProtected = isProtectedRoute(pathname)
-    const isAuthPage = pathname.startsWith("/auth")
+    // A reset link must open even where the browser already holds a session.
+    const isAuthPage = pathname.startsWith("/auth") && pathname !== PASSWORD_RESET_PATH
 
     // Early exit: If route is not protected and not auth page, skip auth
     if (!isProtected && !isAuthPage) {

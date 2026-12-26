@@ -34,7 +34,6 @@ import {
     toggleSaveCrawl,
     updateCrawl,
 } from "./crawls"
-import { resolveBetterAuthSession } from "../../identity/session"
 import {
     collectionCafeMutationResponseSchema,
     collectionCafeRemovalResponseSchema,
@@ -58,7 +57,6 @@ import {
     savedCollectionListResponseSchema,
     savedCrawlListResponseSchema,
 } from "./schemas"
-import { createOptionalViewerResolver } from "./shared"
 
 type RouteContext = {
     request: Request
@@ -95,10 +93,6 @@ interface RouteHost {
         handler: (context: RouteContext) => unknown,
         options?: Record<string, unknown>,
     ): unknown
-}
-
-export interface CommunityCurationOptions {
-    resolveSession?: (request: Request) => Promise<unknown> | unknown
 }
 
 const publicListQuerySchema = (list: typeof COLLECTION_PUBLIC_LIST) =>
@@ -139,16 +133,8 @@ function bodyRecord(context: RouteContext): Record<string, unknown> {
     return body as Record<string, unknown>
 }
 
-export function registerCommunityCuration(
-    app: unknown,
-    options: CommunityCurationOptions = {},
-): void {
+export function registerCommunityCuration(app: unknown): void {
     const host = app as RouteHost
-    const resolveSession =
-        options.resolveSession ??
-        ((request: Request) => resolveBetterAuthSession(request))
-    const optionalViewerId = createOptionalViewerResolver(resolveSession)
-
     // ── Collections ────────────────────────────────────────────────────────
     host.get(
         apiPath("/community/collections"),
@@ -182,7 +168,7 @@ export function registerCommunityCuration(
     host.get(
         apiPath("/community/collections/:id"),
         async (context) => {
-            const viewerId = await optionalViewerId(context.request)
+            const viewerId = context.viewer?.id ?? null
             return getCollectionBySlug(
                 context.params.id ?? "",
                 viewerId,
@@ -191,7 +177,7 @@ export function registerCommunityCuration(
         },
         {
             params: t.Object({ id: t.String() }),
-            auth: "public",
+            auth: "public_session",
             response: { 200: collectionDetailSchema },
             detail: { tags: ["community"], summary: "A public collection by slug" },
         },
@@ -355,7 +341,7 @@ export function registerCommunityCuration(
     host.get(
         apiPath("/community/crawls/slug/:slug"),
         async (context) => {
-            const viewerId = await optionalViewerId(context.request)
+            const viewerId = context.viewer?.id ?? null
             return getCrawlBySlug(
                 context.params.slug ?? "",
                 viewerId,
@@ -364,7 +350,7 @@ export function registerCommunityCuration(
         },
         {
             params: t.Object({ slug: t.String() }),
-            auth: "public",
+            auth: "public_session",
             response: { 200: crawlDetailSchema },
             detail: { tags: ["community"], summary: "A public crawl by slug" },
         },
@@ -373,7 +359,7 @@ export function registerCommunityCuration(
     host.get(
         apiPath("/community/crawls/:id"),
         async (context) => {
-            const viewerId = await optionalViewerId(context.request)
+            const viewerId = context.viewer?.id ?? null
             return getCrawlById(
                 context.params.id ?? "",
                 viewerId,
@@ -382,7 +368,7 @@ export function registerCommunityCuration(
         },
         {
             params: t.Object({ id: t.String() }),
-            auth: "public",
+            auth: "public_session",
             response: { 200: crawlDetailSchema },
             detail: { tags: ["community"], summary: "A public crawl by id" },
         },

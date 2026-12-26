@@ -34,6 +34,9 @@
       "name": "explore"
     },
     {
+      "name": "identity"
+    },
+    {
       "name": "inbound"
     },
     {
@@ -20462,6 +20465,32 @@
                         }
                       ]
                     },
+                    "author": {
+                      "type": "object",
+                      "required": [
+                        "display_name",
+                        "username",
+                        "avatar_url"
+                      ],
+                      "properties": {
+                        "display_name": {
+                          "type": "string"
+                        },
+                        "username": {
+                          "type": "string"
+                        },
+                        "avatar_url": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
                     "review": {
                       "type": "object",
                       "required": [
@@ -20553,6 +20582,32 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "author": {
+                          "type": "object",
+                          "required": [
+                            "display_name",
+                            "username",
+                            "avatar_url"
+                          ],
+                          "properties": {
+                            "display_name": {
+                              "type": "string"
+                            },
+                            "username": {
+                              "type": "string"
+                            },
+                            "avatar_url": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          }
                         }
                       }
                     },
@@ -20647,6 +20702,32 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "author": {
+                          "type": "object",
+                          "required": [
+                            "display_name",
+                            "username",
+                            "avatar_url"
+                          ],
+                          "properties": {
+                            "display_name": {
+                              "type": "string"
+                            },
+                            "username": {
+                              "type": "string"
+                            },
+                            "avatar_url": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          }
                         }
                       }
                     }
@@ -22438,7 +22519,7 @@
           "community"
         ],
         "summary": "A public collection by slug",
-        "x-auth-requirement": "public",
+        "x-auth-requirement": "public_session",
         "security": [],
         "parameters": [
           {
@@ -24550,7 +24631,7 @@
           "community"
         ],
         "summary": "A public crawl by slug",
-        "x-auth-requirement": "public",
+        "x-auth-requirement": "public_session",
         "security": [],
         "parameters": [
           {
@@ -25100,7 +25181,7 @@
           "community"
         ],
         "summary": "A public crawl by id",
-        "x-auth-requirement": "public",
+        "x-auth-requirement": "public_session",
         "security": [],
         "parameters": [
           {
@@ -71901,12 +71982,33 @@
                 "properties": {
                   "confirm": {
                     "maxLength": 32,
+                    "description": "Required. Must be the string \"DELETE\".",
                     "type": "string"
                   },
                   "password": {
                     "minLength": 1,
                     "maxLength": 256,
+                    "description": "Proof of identity: the account password. Without `password` or `passkey`, the sign-in must be under 5 minutes old.",
                     "type": "string"
+                  },
+                  "passkey": {
+                    "description": "Proof of identity: an assertion from one of the account's passkeys. Without `password` or `passkey`, the sign-in must be under 5 minutes old.",
+                    "type": "object",
+                    "required": [
+                      "response",
+                      "challenge_token"
+                    ],
+                    "properties": {
+                      "response": {
+                        "description": "The WebAuthn assertion (authentication response) as JSON."
+                      },
+                      "challenge_token": {
+                        "pattern": "^[A-Za-z0-9._%-]+$",
+                        "maxLength": 512,
+                        "description": "From POST /v1/me/proof/passkey-options. Works once.",
+                        "type": "string"
+                      }
+                    }
                   },
                   "reason": {
                     "maxLength": 500,
@@ -72203,6 +72305,16 @@
                           "type": "string"
                         }
                       }
+                    },
+                    "email": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   }
                 }
@@ -75753,6 +75865,25 @@
                   "password": {
                     "maxLength": 256,
                     "type": "string"
+                  },
+                  "passkey": {
+                    "description": "Proof of identity: an assertion from one of the account's passkeys. Without `password` or `passkey`, the sign-in must be under 5 minutes old.",
+                    "type": "object",
+                    "required": [
+                      "response",
+                      "challenge_token"
+                    ],
+                    "properties": {
+                      "response": {
+                        "description": "The WebAuthn assertion (authentication response) as JSON."
+                      },
+                      "challenge_token": {
+                        "pattern": "^[A-Za-z0-9._%-]+$",
+                        "maxLength": 512,
+                        "description": "From POST /v1/me/proof/passkey-options. Works once.",
+                        "type": "string"
+                      }
+                    }
                   },
                   "code": {
                     "maxLength": 64,
@@ -81875,6 +82006,728 @@
         }
       }
     },
+    "/v1/me/passkeys": {
+      "get": {
+        "operationId": "getV1MePasskeys",
+        "tags": [
+          "me"
+        ],
+        "summary": "List the caller's passkeys",
+        "x-auth-requirement": "session",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "passkeys"
+                  ],
+                  "properties": {
+                    "passkeys": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name",
+                          "device_type",
+                          "backed_up",
+                          "created_at"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "device_type": {
+                            "type": "string"
+                          },
+                          "backed_up": {
+                            "type": "boolean"
+                          },
+                          "created_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postV1MePasskeys",
+        "tags": [
+          "me"
+        ],
+        "summary": "Finish adding a passkey",
+        "x-auth-requirement": "session",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "response",
+                  "challenge_token"
+                ],
+                "properties": {
+                  "password": {
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "description": "Proof of identity: the account password. Without `password` or `passkey`, the sign-in must be under 5 minutes old.",
+                    "type": "string"
+                  },
+                  "passkey": {
+                    "description": "Proof of identity: an assertion from one of the account's passkeys. Without `password` or `passkey`, the sign-in must be under 5 minutes old.",
+                    "type": "object",
+                    "required": [
+                      "response",
+                      "challenge_token"
+                    ],
+                    "properties": {
+                      "response": {
+                        "description": "The WebAuthn assertion (authentication response) as JSON."
+                      },
+                      "challenge_token": {
+                        "pattern": "^[A-Za-z0-9._%-]+$",
+                        "maxLength": 512,
+                        "description": "From POST /v1/me/proof/passkey-options. Works once.",
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "response": {},
+                  "challenge_token": {
+                    "pattern": "^[A-Za-z0-9._%-]+$",
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "passkey"
+                  ],
+                  "properties": {
+                    "passkey": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "name",
+                        "device_type",
+                        "backed_up",
+                        "created_at"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "device_type": {
+                          "type": "string"
+                        },
+                        "backed_up": {
+                          "type": "boolean"
+                        },
+                        "created_at": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "malformed_request — The request could not be parsed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "payload_too_large — The request payload is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/passkeys/registration-options": {
+      "post": {
+        "operationId": "postV1MePasskeysRegistration_options",
+        "tags": [
+          "me"
+        ],
+        "summary": "Start adding a passkey",
+        "x-auth-requirement": "session",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "description": "Proof of identity: the account password. Without `password` or `passkey`, the sign-in must be under 5 minutes old.",
+                    "type": "string"
+                  },
+                  "passkey": {
+                    "description": "Proof of identity: an assertion from one of the account's passkeys. Without `password` or `passkey`, the sign-in must be under 5 minutes old.",
+                    "type": "object",
+                    "required": [
+                      "response",
+                      "challenge_token"
+                    ],
+                    "properties": {
+                      "response": {
+                        "description": "The WebAuthn assertion (authentication response) as JSON."
+                      },
+                      "challenge_token": {
+                        "pattern": "^[A-Za-z0-9._%-]+$",
+                        "maxLength": 512,
+                        "description": "From POST /v1/me/proof/passkey-options. Works once.",
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "options",
+                    "challenge_token"
+                  ],
+                  "properties": {
+                    "options": {},
+                    "challenge_token": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "malformed_request — The request could not be parsed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "payload_too_large — The request payload is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/passkeys/{id}": {
+      "delete": {
+        "operationId": "deleteV1MePasskeysBy_id",
+        "tags": [
+          "me"
+        ],
+        "summary": "Remove one of the caller's passkeys",
+        "x-auth-requirement": "session",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "maxLength": 64,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "description": "Proof of identity: the account password. Without `password` or `passkey`, the sign-in must be under 5 minutes old.",
+                    "type": "string"
+                  },
+                  "passkey": {
+                    "description": "Proof of identity: an assertion from one of the account's passkeys. Without `password` or `passkey`, the sign-in must be under 5 minutes old.",
+                    "type": "object",
+                    "required": [
+                      "response",
+                      "challenge_token"
+                    ],
+                    "properties": {
+                      "response": {
+                        "description": "The WebAuthn assertion (authentication response) as JSON."
+                      },
+                      "challenge_token": {
+                        "pattern": "^[A-Za-z0-9._%-]+$",
+                        "maxLength": 512,
+                        "description": "From POST /v1/me/proof/passkey-options. Works once.",
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "id",
+                    "deleted"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "deleted": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "malformed_request — The request could not be parsed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "payload_too_large — The request payload is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/me/password": {
       "post": {
         "operationId": "postV1MePassword",
@@ -81905,6 +82758,25 @@
                   "new_password": {
                     "maxLength": 256,
                     "type": "string"
+                  },
+                  "passkey": {
+                    "description": "Proof of identity: an assertion from one of the account's passkeys. Without `password` or `passkey`, the sign-in must be under 5 minutes old.",
+                    "type": "object",
+                    "required": [
+                      "response",
+                      "challenge_token"
+                    ],
+                    "properties": {
+                      "response": {
+                        "description": "The WebAuthn assertion (authentication response) as JSON."
+                      },
+                      "challenge_token": {
+                        "pattern": "^[A-Za-z0-9._%-]+$",
+                        "maxLength": 512,
+                        "description": "From POST /v1/me/proof/passkey-options. Works once.",
+                        "type": "string"
+                      }
+                    }
                   }
                 }
               }
@@ -81927,6 +82799,182 @@
                       "type": "boolean"
                     },
                     "has_password": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "malformed_request — The request could not be parsed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "payload_too_large — The request payload is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/password/change": {
+      "post": {
+        "operationId": "postV1MePasswordChange",
+        "tags": [
+          "me"
+        ],
+        "summary": "Change the account password",
+        "x-auth-requirement": "session",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "new_password"
+                ],
+                "properties": {
+                  "current_password": {
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "description": "Proof of identity: the account password. Without `password` or `passkey`, the sign-in must be under 5 minutes old.",
+                    "type": "string"
+                  },
+                  "passkey": {
+                    "description": "Proof of identity: an assertion from one of the account's passkeys. Without `password` or `passkey`, the sign-in must be under 5 minutes old.",
+                    "type": "object",
+                    "required": [
+                      "response",
+                      "challenge_token"
+                    ],
+                    "properties": {
+                      "response": {
+                        "description": "The WebAuthn assertion (authentication response) as JSON."
+                      },
+                      "challenge_token": {
+                        "pattern": "^[A-Za-z0-9._%-]+$",
+                        "maxLength": 512,
+                        "description": "From POST /v1/me/proof/passkey-options. Works once.",
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "new_password": {
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "type": "string"
+                  },
+                  "revoke_other_sessions": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success"
+                  ],
+                  "properties": {
+                    "success": {
                       "type": "boolean"
                     }
                   }
@@ -82147,9 +83195,11 @@
                 "type": "object",
                 "properties": {
                   "is_private": {
+                    "description": "Send one of is_private or isPrivate.",
                     "type": "boolean"
                   },
                   "isPrivate": {
+                    "description": "Alias: send one of is_private or isPrivate.",
                     "type": "boolean"
                   }
                 }
@@ -82218,6 +83268,106 @@
           },
           "422": {
             "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/proof/passkey-options": {
+      "post": {
+        "operationId": "postV1MeProofPasskey_options",
+        "tags": [
+          "me"
+        ],
+        "summary": "Start proving identity with a passkey",
+        "x-auth-requirement": "session",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "options",
+                    "challenge_token"
+                  ],
+                  "properties": {
+                    "options": {},
+                    "challenge_token": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
             "content": {
               "application/json": {
                 "schema": {
@@ -82391,7 +83541,7 @@
         "tags": [
           "me"
         ],
-        "summary": "List the caller's active sessions",
+        "summary": "List the caller's signed-in devices",
         "x-auth-requirement": "session",
         "security": [
           {
@@ -82532,13 +83682,115 @@
         }
       }
     },
+    "/v1/me/sessions/revoke-others": {
+      "post": {
+        "operationId": "postV1MeSessionsRevoke_others",
+        "tags": [
+          "me"
+        ],
+        "summary": "Sign out every other device",
+        "x-auth-requirement": "session",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "revoked"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "revoked": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/me/sessions/{id}": {
       "delete": {
         "operationId": "deleteV1MeSessionsBy_id",
         "tags": [
           "me"
         ],
-        "summary": "Revoke one of the caller's sessions",
+        "summary": "Sign out one device and revoke its tokens",
         "x-auth-requirement": "session",
         "security": [
           {
@@ -87432,6 +88684,135 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/native-auth/start": {
+      "get": {
+        "operationId": "getV1Native_authStart",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Start the app's Google or Discord sign-in in a web sheet",
+        "x-auth-requirement": "public",
+        "security": [],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "google",
+                  "type": "string"
+                },
+                {
+                  "const": "discord",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          {
+            "name": "redirect_uri",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "const": "groundsph://auth/callback",
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "maxLength": 512,
+              "type": "string"
+            }
+          },
+          {
+            "name": "code_challenge",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{43}$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "code_challenge_method",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "const": "S256",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null"
                 }
               }
             }
@@ -97191,6 +98572,15 @@
                               }
                             ]
                           },
+                          "status": {
+                            "type": "string"
+                          },
+                          "is_public": {
+                            "type": "boolean"
+                          },
+                          "isPublic": {
+                            "type": "boolean"
+                          },
                           "itemCount": {
                             "type": "number"
                           },
@@ -102836,6 +104226,8 @@
                   "malformed_request",
                   "invalid_cookie",
                   "unauthenticated",
+                  "token_expired",
+                  "session_ended",
                   "forbidden",
                   "reauthentication_required",
                   "not_found",

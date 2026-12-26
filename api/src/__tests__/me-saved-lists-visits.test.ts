@@ -282,8 +282,7 @@ describe("me saved lists", () => {
                 alice,
             )
             expect(missingCafe.status).toBe(404)
-        },
-        20_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -325,8 +324,7 @@ describe("me saved lists", () => {
                 }
                 expect(bobBody.data.map((entry) => entry.id)).toEqual([cafe.id])
             }
-        },
-        20_000,
+        }
     )
     test.skipIf(liveDatabaseUrl === null)(
         "pages a saved list with a stable cursor over saved order",
@@ -365,8 +363,7 @@ describe("me saved lists", () => {
 
             const badSort = await request("GET", "/v1/me/wishlist?sort=name", alice)
             expect(badSort.status).toBe(422)
-        },
-        20_000,
+        }
     )
 
 })
@@ -436,8 +433,7 @@ describe("me visit history and count", () => {
                 visit_count: 1,
                 cafes_visited: 1,
             })
-        },
-        20_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -473,8 +469,7 @@ describe("me visit history and count", () => {
                 visit_count: 2,
                 cafes_visited: 1,
             })
-        },
-        20_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -495,8 +490,7 @@ describe("me visit history and count", () => {
                 visit_count: 2,
                 cafes_visited: 2,
             })
-        },
-        20_000,
+        }
     )
 })
 

@@ -338,14 +338,14 @@ describe.skipIf(databaseUrl === null)("widget bundle endpoints", () => {
         const client = new Client({ connectionString: databaseUrl })
         await client.connect()
         fixture = await createFixture(client)
-    }, 30_000)
+    })
 
     afterAll(async () => {
         if (fixture) {
             await cleanup(fixture.client)
             await fixture.client.end().catch(() => {})
         }
-    }, 30_000)
+    })
 
     test("each widget endpoint returns everything its widget shows in one response, under 3 KB, with no images", async () => {
         const app = createWidgetApp(fixture!.viewer.id, fixture!.viewer.username)

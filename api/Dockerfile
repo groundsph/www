@@ -27,11 +27,14 @@ COPY utils/ai/tool-definitions.ts ./utils/ai/tool-definitions.ts
 COPY utils/auth/profile-provisioning.ts ./utils/auth/profile-provisioning.ts
 COPY utils/owner/owner-editable-fields.ts ./utils/owner/owner-editable-fields.ts
 COPY utils/payment-methods.ts ./utils/payment-methods.ts
+COPY utils/password-reset.ts ./utils/password-reset.ts
 COPY utils/types/blog-blocks.ts ./utils/types/blog-blocks.ts
 COPY utils/storage/types.ts ./utils/storage/types.ts
 COPY utils/storage/helpers.ts ./utils/storage/helpers.ts
 COPY utils/storage/factory.ts ./utils/storage/factory.ts
 COPY utils/storage/providers/cloudflare-r2.ts ./utils/storage/providers/cloudflare-r2.ts
+COPY utils/email.ts ./utils/email.ts
+COPY emails ./emails
 COPY utils/leaderboard.ts ./utils/leaderboard.ts
 COPY utils/filters.ts ./utils/filters.ts
 COPY utils/ph-regions.ts ./utils/ph-regions.ts
@@ -39,7 +42,7 @@ COPY utils/date/leaderboard-months.ts ./utils/date/leaderboard-months.ts
 COPY drizzle/migrations ./drizzle/migrations
 COPY drizzle.config.ts ./drizzle.config.ts
 
-RUN chmod -R a+rX /app/api /app/db /app/drizzle /app/drizzle.config.ts /app/lib /app/utils
+RUN chmod -R a+rX /app/api /app/db /app/drizzle /app/drizzle.config.ts /app/emails /app/lib /app/utils
 USER bun
 EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \

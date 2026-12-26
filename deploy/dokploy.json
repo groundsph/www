@@ -33,6 +33,7 @@
         "drizzle/**",
         "drizzle.config.ts",
         "lib/auth-config.ts",
+        "emails/**",
         "utils/**"
       ],
       "port": 3001,

@@ -1,11 +1,9 @@
-import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
+import { afterAll, afterEach, describe, expect, test } from "bun:test"
 import { randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import path from "node:path"
 import { Client } from "pg"
 import { localDatabaseUrl } from "../../__tests__/support"
-
-setDefaultTimeout(30_000)
 
 process.env.BETTER_AUTH_SECRET ??= "test-secret-at-least-32-characters-long"
 process.env.BETTER_AUTH_URL ??= "https://localhost:3000"

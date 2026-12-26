@@ -208,8 +208,7 @@ describe("me favourites idempotent set endpoint", () => {
             expect(listed.status).toBe(200)
             const body = (await listed.json()) as { data: Array<{ id: string }> }
             expect(body.data.map((entry) => entry.id)).toEqual([cafe.id])
-        },
-        20_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -239,8 +238,7 @@ describe("me favourites idempotent set endpoint", () => {
             ).toBe("validation_failed")
 
             expect(await favoriteIdsFor(alice.id)).toEqual([])
-        },
-        20_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -270,8 +268,7 @@ describe("me favourites idempotent set endpoint", () => {
             expect(await replay.json()).toEqual({ favorited: true })
             expect(await favoriteIdsFor(alice.id)).toEqual([cafe.id])
             expect(await idempotencyRowCount(alice.id, key)).toBe(1)
-        },
-        20_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -312,8 +309,7 @@ describe("me favourites idempotent set endpoint", () => {
             const listed = await request("GET", "/v1/me/favourites", { user: alice })
             expect(listed.status).toBe(200)
             expect(((await listed.json()) as { data: unknown[] }).data).toEqual([])
-        },
-        20_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -354,8 +350,7 @@ describe("me favourites idempotent set endpoint", () => {
 
             expect(await favoriteIdsFor(alice.id)).toEqual([])
             expect(await favoriteIdsFor(cafe.id)).toEqual([])
-        },
-        20_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -403,8 +398,7 @@ describe("me favourites idempotent set endpoint", () => {
             expect(legacyRemove.status).toBe(200)
             expect(await legacyRemove.json()).toEqual({ favorited: false })
             expect(await favoriteIdsFor(alice.id)).toEqual([])
-        },
-        20_000,
+        }
     )
 })
 

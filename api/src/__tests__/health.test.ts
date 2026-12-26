@@ -62,7 +62,7 @@ describe("liveness endpoint", () => {
         expect(response.status).toBe(200)
         expect(response.headers.get("content-type")).toContain("application/json")
         expect(await response.json()).toEqual({ status: "ok" })
-    }, 10_000)
+    })
 
     test("the service starts with no database configuration at all", async () => {
         const port = await freePort()
@@ -80,5 +80,5 @@ describe("liveness endpoint", () => {
 
         expect(response.status).toBe(200)
         expect(await response.json()).toEqual({ status: "ok" })
-    }, 10_000)
+    })
 })

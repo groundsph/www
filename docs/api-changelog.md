@@ -11,6 +11,85 @@ clients must tolerate. Removing or retyping a field requires a new major version
 Compatibility aliases (for example a `data` key alongside a named array key, and snake_case +
 camelCase pagination fields such as `page_size`/`pageSize`) are retained for pre-1.0 compatibility.
 
+## 2026-12-26 — Passkey confirmations need an assertion
+
+- `POST /v1/me/confirmations` with `method: "passkey"` now needs
+  `passkey: { response, challenge_token }`, from `POST /v1/me/proof/passkey-options`. It used to
+  issue a token without checking any passkey. Without a valid assertion the answer is
+  `422 validation_failed`.
+- `POST /v1/me/confirmations` now shares the rate limit of the other proof routes (10 a minute);
+  past it the answer is `429 rate_limited`.
+
+## 2026-12-26 — Fresh proof of identity for dangerous actions
+
+- One proof step covers `DELETE /v1/me`, `POST /v1/me/password`, `POST /v1/me/password/change`,
+  `POST /v1/me/passkeys/registration-options`, `POST /v1/me/passkeys` and
+  `DELETE /v1/me/passkeys/:id`. It accepts `password`, `passkey`, or a sign-in (any method,
+  providers included) under 5 minutes old. Refreshing a token does not renew a sign-in. Without
+  proof the answer is `403 reauthentication_required`; a wrong `password` or `passkey` is refused
+  however recent the sign-in.
+- New `POST /v1/me/proof/passkey-options` returns WebAuthn `options` and a `challenge_token`. Send
+  `passkey: { response, challenge_token }` with the assertion; it works once.
+- On `POST /v1/me/password/change` the password proof stays `current_password`, now optional; a wrong
+  one still answers `422 validation_failed`. On `POST /v1/me/password`, `password` is the new one, so
+  only `passkey` or a recent sign-in proves identity.
+- These routes, apart from password change (which keeps its own limit), share 10 requests per minute
+  per account.
+
+## 2026-12-26 — Password reset by email
+
+- `POST /v1/auth/request-password-reset` `{ email }` is enabled. The reply is the same whether or
+  not the email has an account. It emails a link to `<website>/auth/reset-password?token=…`; a
+  `redirectTo` in the body is ignored.
+- `POST /v1/auth/reset-password` `{ token, newPassword }` works once, within 1 hour. A token that is
+  used, expired or unknown answers `400 INVALID_TOKEN`; a password that breaks the rules answers
+  `400` naming the rule. Success ends every website session and app sign-in: access tokens are
+  revoked and refresh tokens rejected, without affecting sign-ins made afterwards.
+- Reset requests are limited to 3 per minute and sign-in to 3 per 10 seconds, per
+  `CF-Connecting-IP`.
+- A revoked website session is now refused at once (the 15-minute session cookie cache is off).
+
+## 2026-12-26 — Account routes for app sign-ins
+
+All of these accept an app access token or a website session.
+
+- New `POST /v1/me/password/change` with `current_password`, `new_password` and optional
+  `revoke_other_sessions`. A wrong current password, a weak new one or an account without a password
+  answers `422 validation_failed`. 10 requests per minute.
+- New `GET /v1/me/passkeys`, `POST /v1/me/passkeys/registration-options` (optional `name`; returns
+  WebAuthn `options` and a `challenge_token`), `POST /v1/me/passkeys` (`response`,
+  `challenge_token`, optional `name`) and `DELETE /v1/me/passkeys/:id`.
+- New `POST /v1/me/sessions/revoke-others`, answering `{ success, revoked }`.
+- `GET /v1/me/sessions` now lists signed-in devices: it includes app sign-ins whose website session
+  has ended, and leaves out expired sessions that no app sign-in uses.
+- `DELETE /v1/me/sessions/:id` now also ends the app sign-ins made through that session. Their
+  access tokens answer `401 session_ended` and their refresh tokens are rejected. Before this, the
+  app kept access.
+- Connected accounts are read from the existing `GET /v1/me/auth-methods`.
+
+## 2026-12-26 — App Google and Discord sign-in
+
+- New `GET /v1/native-auth/start`, opened in the app's web sheet. Query (all required): `provider`
+  (`google` or `discord`), `redirect_uri` (a registered app callback), `state`, `code_challenge`
+  and `code_challenge_method=S256`. It redirects to the provider.
+- The sheet ends at `redirect_uri` with `code`, `state` and `iss`; the code is exchanged at
+  `POST /v1/auth/oauth2/token` with the verifier. A cancelled or failed provider sign-in ends at
+  `redirect_uri` with `state` and `error`.
+- A missing or malformed parameter, another provider or another redirect address answers `422
+  validation_failed`. The route allows 20 requests per minute per client address.
+
+## 2026-12-26 — App access tokens
+
+- Every route that accepts a website session cookie now also accepts
+  `Authorization: Bearer <access token>` for a token issued to the registered app client
+  (`groundsph-ios`), fixing groundsph/www #148. The token must be unexpired and unrevoked, and its
+  owner present and not banned. A request with a bearer token ignores its cookies. The Better Auth
+  routes under `/v1/auth/*` are unchanged.
+- New `401` error codes: `token_expired` (refresh the access token) and `session_ended` (sign in
+  again: the token was revoked, or its owner was deleted or banned). `unauthenticated` still covers a
+  missing or unknown token and one issued to another client.
+- On routes where signing in is optional, a refused token is treated as anonymous.
+
 ## 2026-12-21 — Buy Me a Coffee supporter migration
 
 - New inbound webhook route `POST /v1/inbound/webhooks/buymeacoffee` for Buy Me a Coffee signed

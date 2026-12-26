@@ -1,9 +1,7 @@
-import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
+import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import crypto from "node:crypto"
 import { Client } from "pg"
 import { localDatabaseUrl } from "../../__tests__/support"
-
-setDefaultTimeout(30_000)
 
 process.env.BETTER_AUTH_SECRET ??= "test-secret-at-least-32-characters-long"
 process.env.BETTER_AUTH_URL ??= "https://localhost:3000"
@@ -41,6 +39,7 @@ if (liveDatabaseUrl && !process.env.DATABASE_URL) {
 
 const { createApp } = await import("../../app")
 const { PROOF_URL_TTL_SECONDS } = await import("../index")
+const { getPgPool } = await import("../../pg")
 
 type ErrorEnvelope = {
     error: {
@@ -661,8 +660,7 @@ describe("owner verification, claims, mall verification and supporter claim", ()
                 },
             )
             expect(anonymous.response.status).toBe(401)
-        },
-        30_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -803,8 +801,7 @@ describe("owner verification, claims, mall verification and supporter claim", ()
             )
             expect(missingClaim.response.status).toBe(404)
             expect(errorOf(missingClaim.json).code).toBe("not_found")
-        },
-        30_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -879,8 +876,7 @@ describe("owner verification, claims, mall verification and supporter claim", ()
                 path: upload.objectPath,
                 expiresIn: PROOF_URL_TTL_SECONDS,
             })
-        },
-        30_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -975,8 +971,7 @@ describe("owner verification, claims, mall verification and supporter claim", ()
             })
             expect(await getPaymentUserId(newestPayment.id)).toBe(user.id)
             expect(await countSupporterBadges(user.id)).toBe(1)
-        },
-        30_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -1035,8 +1030,7 @@ describe("owner verification, claims, mall verification and supporter claim", ()
                 supporter_expires_at: "2099-01-01T00:00:00.000Z",
             })
             expect(await getPaymentUserId(payment.id)).toBe(user.id)
-        },
-        30_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -1101,8 +1095,7 @@ describe("owner verification, claims, mall verification and supporter claim", ()
             expect(attackerAfter?.support_since).toBeNull()
             expect(attackerAfter?.supporter_expires_at).toBeNull()
             expect(await countSupporterBadges(attacker.id)).toBe(0)
-        },
-        30_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -1145,8 +1138,7 @@ describe("owner verification, claims, mall verification and supporter claim", ()
             expect(userAfter?.support_since).toBeNull()
             expect(userAfter?.supporter_expires_at).toBeNull()
             expect(await countSupporterBadges(user.id)).toBe(0)
-        },
-        30_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -1177,8 +1169,7 @@ describe("owner verification, claims, mall verification and supporter claim", ()
                 supporter_expires_at: "2099-01-01T00:00:00.000Z",
             })
             expect(await getPaymentUserId(payment.id)).toBe(user.id)
-        },
-        30_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -1236,8 +1227,7 @@ describe("owner verification, claims, mall verification and supporter claim", ()
                 ).toISOString(),
             ).toBe("2099-02-01T00:00:00.000Z")
             expect(await countSupporterBadges(user.id)).toBe(1)
-        },
-        30_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -1294,8 +1284,7 @@ describe("owner verification, claims, mall verification and supporter claim", ()
             })
             expect(await getPaymentUserId(payment.id)).toBe(user.id)
             expect(await countSupporterBadges(user.id)).toBe(1)
-        },
-        30_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -1332,8 +1321,7 @@ describe("owner verification, claims, mall verification and supporter claim", ()
             })
             expect(await getPaymentUserId(payment.id)).toBe(user.id)
             expect(await countSupporterBadges(user.id)).toBe(1)
-        },
-        30_000,
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -1368,8 +1356,42 @@ describe("owner verification, claims, mall verification and supporter claim", ()
             })
             expect(await getPaymentUserId(payment.id)).toBe(user.id)
             expect(await countSupporterBadges(user.id)).toBe(1)
-        },
-        30_000,
+        }
+    )
+
+    test.skipIf(liveDatabaseUrl === null)(
+        "a claim that loses the payment to another claim still finds the account a supporter",
+        async () => {
+            const app = buildApp(new MemoryStorage())
+            const user = await createUser()
+            await createSupporterBadge()
+            await createSupporterPayment(user.email, {
+                createdAt: new Date("2026-12-01T00:00:00.000Z"),
+                supporterExpiresAt: new Date("2099-01-01T00:00:00.000Z"),
+            })
+            const claim = () => postJson(app, "/v1/me/supporter/claim", user.id, {})
+
+            const pool = getPgPool()
+            const query = pool.query.bind(pool) as (...args: unknown[]) => Promise<unknown>
+            let winner: Awaited<ReturnType<typeof claim>> | undefined
+            let raced = false
+            const spy = spyOn(pool, "query").mockImplementation((async (...args: unknown[]) => {
+                if (!raced && String(args[0]).includes("FROM supporter_subscriptions")) {
+                    raced = true
+                    winner = await claim()
+                }
+                return query(...args)
+            }) as never)
+            try {
+                const loser = await claim()
+                expect(winner?.json.already_supporter).toBe(false)
+                expect(loser.response.status).toBe(200)
+                expect(loser.json.already_supporter).toBe(true)
+            } finally {
+                spy.mockRestore()
+            }
+            expect(await countSupporterBadges(user.id)).toBe(1)
+        }
     )
 
     test.skipIf(liveDatabaseUrl === null)(
@@ -1406,8 +1428,7 @@ describe("owner verification, claims, mall verification and supporter claim", ()
             expect(await countSupporterBadges(user.id)).toBe(1)
             const userAfter = await getUserRow(user.id)
             expect(userAfter?.is_supporter).toBe(true)
-        },
-        30_000,
+        }
     )
 })
 

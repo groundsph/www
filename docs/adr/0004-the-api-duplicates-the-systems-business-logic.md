@@ -31,8 +31,11 @@ deliberately not in that set.
   the website does, and vice versa.
 - Anything that must hold regardless of which application wrote the row has to live in PostgreSQL —
   see ADR 0006. There is no second place the two agree.
-- The API imports nothing from the System's application code: not helpers, not validation, not server
-  actions. It reads the schema, the auth config and the migration history, and nothing else.
+- The API imports no business logic from the System: not validation, not server actions. It reads the
+  schema, the auth config and the migration history. The one exception to "nothing else" is outbound
+  mail: the password reset link is sent by the existing mail service, so the auth config pulls in
+  `utils/email.ts`, `utils/password-reset.ts` and the `emails/` templates, and `api/Dockerfile` copies
+  them.
 - Divergence is detected by a differential harness that drives the same operation through both
   implementations and compares the results. It is run at parity acceptance and on demand, not as a
   gate on every change, because it needs the System to stay runnable.

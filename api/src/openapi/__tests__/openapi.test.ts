@@ -145,7 +145,7 @@ describe("OpenAPI document", () => {
             expect(Array.isArray(operation.tags)).toBe(true)
 
             const successStatuses = Object.keys(operation.responses).filter(
-                (status) => /^2\d\d$/.test(status),
+                (status) => /^[23]\d\d$/.test(status),
             )
             expect(
                 successStatuses.length,

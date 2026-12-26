@@ -167,7 +167,7 @@ describe.skipIf(databaseUrl === null)("native OAuth provider", () => {
         const plainLocation = new URL(plain.headers.get("location") ?? "")
         expect(plainLocation.searchParams.get("error")).toBe("invalid_request")
         expect(plainLocation.searchParams.get("code")).toBeNull()
-    }, 30_000)
+    })
 
     test("refreshing rotates the refresh token and rejects the previous one", async () => {
         const app = createApp({ allowedOrigins: ["https://grounds.ph"] })
@@ -194,7 +194,7 @@ describe.skipIf(databaseUrl === null)("native OAuth provider", () => {
         expect(replay.status).toBe(400)
         const replayBody = (await replay.json()) as { error: string }
         expect(replayBody.error).toBe("invalid_grant")
-    }, 30_000)
+    })
 
     test("revocation endpoint invalidates refresh and access tokens", async () => {
         const app = createApp({ allowedOrigins: ["https://grounds.ph"] })
@@ -246,5 +246,5 @@ describe.skipIf(databaseUrl === null)("native OAuth provider", () => {
             }),
         )
         expect(userinfoAfter.status).toBe(401)
-    }, 30_000)
+    })
 })
