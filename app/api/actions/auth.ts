@@ -9,6 +9,7 @@ import { headers } from "next/headers"
 export type LinkedAccount = {
     provider: string
     createdAt: Date
+    id: string
 }
 
 export type AuthMethod = "passkey" | "totp" | "password" | "oauth"
@@ -36,6 +37,7 @@ export async function getLinkedAccounts(): Promise<LinkedAccount[]> {
 
     const accounts = await db
         .select({
+            id: account.id,
             providerId: account.providerId,
             createdAt: account.createdAt,
         })
@@ -43,6 +45,7 @@ export async function getLinkedAccounts(): Promise<LinkedAccount[]> {
         .where(eq(account.userId, session.user.id))
 
     return accounts.map((acc) => ({
+        id: acc.id,
         provider: acc.providerId,
         createdAt: acc.createdAt,
     }))

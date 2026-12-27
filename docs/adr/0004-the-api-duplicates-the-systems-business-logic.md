@@ -36,6 +36,10 @@ deliberately not in that set.
   mail: the password reset link is sent by the existing mail service, so the auth config pulls in
   `utils/email.ts`, `utils/password-reset.ts` and the `emails/` templates, and `api/Dockerfile` copies
   them.
+- One business rule is shared on purpose: `removeSignInMethod` in `lib/auth-config.ts`, the lockout
+  guard that refuses to remove the last way to sign in. Better Auth's own removal routes need it, and
+  so do the API's `/v1/me` removal routes. It counts and deletes under one lock on the user row, so
+  there is one copy, not two that could drift.
 - Divergence is detected by a differential harness that drives the same operation through both
   implementations and compares the results. It is run at parity acceptance and on demand, not as a
   gate on every change, because it needs the System to stay runnable.

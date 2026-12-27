@@ -11,6 +11,26 @@ clients must tolerate. Removing or retyping a field requires a new major version
 Compatibility aliases (for example a `data` key alongside a named array key, and snake_case +
 camelCase pagination fields such as `page_size`/`pageSize`) are retained for pre-1.0 compatibility.
 
+## 2026-12-27 — Connected accounts
+
+- New `DELETE /v1/me/linked-accounts/{provider}` (`google`, `discord`, `apple`) disconnects every
+  account of that provider. Optional body `password` or `passkey`, as on the other proof routes;
+  without either the sign-in must be under 5 minutes old, else `403 reauthentication_required`.
+  Answers `200 { success, provider, disconnected }`, `404 not_found` when not connected,
+  `409 last_sign_in_method` when no password, passkey or other provider would remain. The password
+  cannot be removed this way (`422 validation_failed`). Shares the proof rate limit.
+- New error code `last_sign_in_method`. `DELETE /v1/me/passkeys/:id` also answers it.
+- `POST /v1/auth/unlink-account` and `POST /v1/auth/passkey/delete-passkey` answer
+  `400 LAST_SIGN_IN_METHOD` for the same reason, and `404 SIGN_IN_METHOD_NOT_FOUND` for an id that
+  is not the caller's.
+- Provider sign-in no longer joins an existing account that has the same email, verified or not.
+  Id-token sign-in (`POST /v1/auth/sign-in/social`) answers `401 { code: "OAUTH_LINK_ERROR",
+  message: "An account with this email already exists. Sign in to it, then connect this provider in
+  Settings." }`. The web sheet returns `groundsph://auth/callback?error=account_not_linked&state=…`.
+  Accounts already connected sign in as before; connecting while signed in still works, with a
+  different email too.
+- Google now always shows its account chooser and Discord its consent screen.
+
 ## 2026-12-26 — Passkey confirmations need an assertion
 
 - `POST /v1/me/confirmations` with `method: "passkey"` now needs

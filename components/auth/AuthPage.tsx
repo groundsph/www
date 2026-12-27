@@ -11,6 +11,7 @@ import Link from "next/link"
 import { useSearchParams, useRouter } from "next/navigation"
 import { useState, useEffect } from "react"
 import { useNotification } from "@/components/layout/NotificationProvider"
+import { describeProviderError } from "@/utils/auth/oauth-error"
 
 type AuthMode = "signin" | "signup" | "username" | "reset"
 
@@ -22,6 +23,11 @@ export default function AuthPage() {
     // Constants
     const searchParams = useSearchParams()
     const router = useRouter()
+    const authError = searchParams.get("error")
+    const providerError =
+        authError && authError !== "auth_failed"
+            ? describeProviderError(authError, "signin")
+            : null
 
     // States
     const [mode, setMode] = useState<AuthMode>("signin")
@@ -48,7 +54,6 @@ export default function AuthPage() {
     // Effects
     useEffect(() => {
         const setup = searchParams.get("setup")
-        const authError = searchParams.get("error")
 
         if (setup === "username" && user) {
             setMode("username")
@@ -73,7 +78,7 @@ export default function AuthPage() {
         if (authError === "auth_failed") {
             addNotification("Authentication failed. Please try again.", "error")
         }
-    }, [searchParams, user, addNotification])
+    }, [searchParams, user, authError, addNotification])
 
     // Debounced username availability check
     useEffect(() => {
@@ -171,6 +176,28 @@ export default function AuthPage() {
     }, [mode, searchParams])
 
     // Functions
+    const handleProviderSignIn = async (
+        provider: "google" | "discord" | "apple",
+        name: string
+    ) => {
+        setIsLoading(true)
+        const redirect = searchParams.get("redirect")
+        try {
+            const result = await signIn.social({
+                provider,
+                callbackURL: redirect || "/",
+                errorCallbackURL: redirect
+                    ? `/auth?redirect=${encodeURIComponent(redirect)}`
+                    : "/auth",
+            })
+            if (!result.error) return
+        } catch (err) {
+            console.error(`${name} sign in error`, err)
+        }
+        addNotification(`Failed to sign in with ${name}`, "error")
+        setIsLoading(false)
+    }
+
     const checkPasswordRequirements = (password: string) => {
         return {
             length: password.length >= 12,
@@ -513,6 +540,15 @@ export default function AuthPage() {
                         </form>
                     )}
 
+                    {providerError && (mode === "signin" || mode === "signup") && (
+                        <p
+                            role='alert'
+                            className='mb-4 p-4 border border-text/20 bg-text/5 rounded-xl text-sm text-text'
+                        >
+                            {providerError}
+                        </p>
+                    )}
+
                     {/* Sign In / Sign Up Forms */}
                     {(mode === "signin" || mode === "signup") && (
                         <>
@@ -772,28 +808,9 @@ export default function AuthPage() {
 
                             <div className='flex flex-col gap-3 mb-4 [&_button]:cursor-pointer'>
                                 <button
-                                    onClick={async () => {
-                                        setIsLoading(true)
-                                        try {
-                                            await signIn.social({
-                                                provider: "google",
-                                                callbackURL:
-                                                    searchParams.get(
-                                                        "redirect"
-                                                    ) || "/",
-                                            })
-                                        } catch (err) {
-                                            console.error(
-                                                "Google sign in error",
-                                                err
-                                            )
-                                            addNotification(
-                                                "Failed to sign in with Google",
-                                                "error"
-                                            )
-                                            setIsLoading(false)
-                                        }
-                                    }}
+                                    onClick={() =>
+                                        handleProviderSignIn("google", "Google")
+                                    }
                                     disabled={isLoading}
                                     className='w-full py-3 bg-text/10 text-text font-semibold rounded-xl hover:bg-text/15 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer'
                                 >
@@ -862,28 +879,9 @@ export default function AuthPage() {
                                     Facebook
                                 </button> */}
                                 <button
-                                    onClick={async () => {
-                                        setIsLoading(true)
-                                        try {
-                                            await signIn.social({
-                                                provider: "discord",
-                                                callbackURL:
-                                                    searchParams.get(
-                                                        "redirect"
-                                                    ) || "/",
-                                            })
-                                        } catch (err) {
-                                            console.error(
-                                                "Discord sign in error",
-                                                err
-                                            )
-                                            addNotification(
-                                                "Failed to sign in with Discord",
-                                                "error"
-                                            )
-                                            setIsLoading(false)
-                                        }
-                                    }}
+                                    onClick={() =>
+                                        handleProviderSignIn("discord", "Discord")
+                                    }
                                     disabled={isLoading}
                                     className='w-full py-3 bg-text/10 text-text font-semibold rounded-xl hover:bg-text/15 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer'
                                 >
@@ -902,28 +900,9 @@ export default function AuthPage() {
                                     )}
                                 </button>
                                 <button
-                                    onClick={async () => {
-                                        setIsLoading(true)
-                                        try {
-                                            await signIn.social({
-                                                provider: "apple",
-                                                callbackURL:
-                                                    searchParams.get(
-                                                        "redirect"
-                                                    ) || "/",
-                                            })
-                                        } catch (err) {
-                                            console.error(
-                                                "Apple sign in error",
-                                                err
-                                            )
-                                            addNotification(
-                                                "Failed to sign in with Apple",
-                                                "error"
-                                            )
-                                            setIsLoading(false)
-                                        }
-                                    }}
+                                    onClick={() =>
+                                        handleProviderSignIn("apple", "Apple")
+                                    }
                                     disabled={isLoading}
                                     className='w-full py-3 bg-text/10 text-text font-semibold rounded-xl hover:bg-text/15 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer'
                                 >

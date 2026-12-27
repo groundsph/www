@@ -80079,6 +80079,212 @@
         }
       }
     },
+    "/v1/me/linked-accounts/{provider}": {
+      "delete": {
+        "operationId": "deleteV1MeLinked_accountsBy_provider",
+        "tags": [
+          "me"
+        ],
+        "summary": "Disconnect a Google, Discord or Apple account",
+        "x-auth-requirement": "session",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "google",
+                  "type": "string"
+                },
+                {
+                  "const": "discord",
+                  "type": "string"
+                },
+                {
+                  "const": "apple",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "description": "Proof of identity: the account password. Without `password` or `passkey`, the sign-in must be under 5 minutes old.",
+                    "type": "string"
+                  },
+                  "passkey": {
+                    "description": "Proof of identity: an assertion from one of the account's passkeys. Without `password` or `passkey`, the sign-in must be under 5 minutes old.",
+                    "type": "object",
+                    "required": [
+                      "response",
+                      "challenge_token"
+                    ],
+                    "properties": {
+                      "response": {
+                        "description": "The WebAuthn assertion (authentication response) as JSON."
+                      },
+                      "challenge_token": {
+                        "pattern": "^[A-Za-z0-9._%-]+$",
+                        "maxLength": 512,
+                        "description": "From POST /v1/me/proof/passkey-options. Works once.",
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "provider",
+                    "disconnected"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "provider": {
+                      "type": "string"
+                    },
+                    "disconnected": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "malformed_request — The request could not be parsed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "payload_too_large — The request payload is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/me/mall-verifications/{slug}": {
       "get": {
         "operationId": "getV1MeMall_verificationsBy_slug",
@@ -104234,6 +104440,7 @@
                   "conflict",
                   "payload_too_large",
                   "validation_failed",
+                  "last_sign_in_method",
                   "duplicate_notification",
                   "app_version_unsupported",
                   "rate_limited",

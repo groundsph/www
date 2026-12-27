@@ -168,10 +168,3 @@ export async function listPasskeys(userId: string): Promise<PasskeyEntry[]> {
     }))
 }
 
-export async function deletePasskey(userId: string, id: string): Promise<boolean> {
-    const result = await getPgPool().query(
-        "DELETE FROM passkey WHERE id = $1 AND user_id = $2",
-        [id, userId],
-    )
-    return (result.rowCount ?? 0) > 0
-}

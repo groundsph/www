@@ -1,5 +1,10 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth"
-import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api"
+import {
+    createAuthMiddleware,
+    freshSessionMiddleware,
+    getSessionFromCtx,
+    sessionMiddleware,
+} from "better-auth/api"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm"
 import { db } from "@/db"
@@ -125,6 +130,162 @@ export async function endAppTokens(
             ),
         )
 }
+
+const socialProviders = {
+    google: {
+        clientId: process.env.GOOGLE_CLIENT_ID || "",
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
+        // Without a prompt Google can finish with no screen to cancel.
+        prompt: "select_account" as const,
+    },
+    // facebook: {
+    //     clientId: process.env.FACEBOOK_CLIENT_ID || "",
+    //     clientSecret: process.env.FACEBOOK_CLIENT_SECRET || "",
+    // },
+    discord: {
+        clientId: process.env.DISCORD_CLIENT_ID || "",
+        clientSecret: process.env.DISCORD_CLIENT_SECRET || "",
+        // Better Auth's default, `none`, finishes with no screen to cancel.
+        prompt: "consent" as const,
+    },
+    apple: {
+        clientId: process.env.APPLE_CLIENT_ID || "",
+        clientSecret: process.env.APPLE_CLIENT_SECRET || "",
+        ...(process.env.APPLE_APP_BUNDLE_IDENTIFIER
+            ? { appBundleIdentifier: process.env.APPLE_APP_BUNDLE_IDENTIFIER }
+            : {}),
+    },
+}
+
+export type SignInMethod =
+    | { accountId: string }
+    | { provider: string }
+    | { passkeyId: string }
+
+/**
+ * The one way to remove an account row or a passkey. Refused when no password,
+ * passkey or configured provider would be left. The user row lock stops two
+ * removals from each counting the method the other is deleting.
+ */
+export async function removeSignInMethod(
+    userId: string,
+    method: SignInMethod,
+): Promise<"removed" | "not_found" | "last_method"> {
+    const { user, account, passkey } = authSchema
+    return db.transaction(async (tx) => {
+        await tx.select({ id: user.id }).from(user).where(eq(user.id, userId)).for("update")
+        const accounts = await tx
+            .select({
+                id: account.id,
+                providerId: account.providerId,
+                hasPassword: sql<boolean>`${account.password} is not null`,
+            })
+            .from(account)
+            .where(eq(account.userId, userId))
+        const passkeys = await tx
+            .select({ id: passkey.id })
+            .from(passkey)
+            .where(eq(passkey.userId, userId))
+
+        const goesAccount = (row: (typeof accounts)[number]) =>
+            "accountId" in method
+                ? row.id === method.accountId
+                : "provider" in method && row.providerId === method.provider
+        const goesPasskey = (row: (typeof passkeys)[number]) =>
+            "passkeyId" in method && row.id === method.passkeyId
+
+        const accountIds = accounts.filter(goesAccount).map((row) => row.id)
+        const passkeyIds = passkeys.filter(goesPasskey).map((row) => row.id)
+        if (accountIds.length + passkeyIds.length === 0) return "not_found"
+
+        const canSignIn = (row: (typeof accounts)[number]) =>
+            row.providerId === "credential"
+                ? row.hasPassword
+                : Object.entries(socialProviders).some(
+                      ([id, keys]) =>
+                          id === row.providerId && keys.clientId && keys.clientSecret,
+                  )
+        const staysSignable =
+            passkeys.some((row) => !goesPasskey(row)) ||
+            accounts.some((row) => !goesAccount(row) && canSignIn(row))
+        if (!staysSignable) return "last_method"
+
+        if (accountIds.length) await tx.delete(account).where(inArray(account.id, accountIds))
+        if (passkeyIds.length) await tx.delete(passkey).where(inArray(passkey.id, passkeyIds))
+        return "removed"
+    })
+}
+
+const REMOVAL_ROUTES = {
+    "/unlink-account": { field: "accountId", session: freshSessionMiddleware },
+    "/passkey/delete-passkey": { field: "id", session: sessionMiddleware },
+} as const
+
+/**
+ * Answers Better Auth's two removal routes itself: a check ahead of its own
+ * delete could not hold the lock across it, and it knows nothing of passkeys.
+ */
+const keepSignInMethodPlugin = () => ({
+    id: "groundsph-keep-sign-in-method",
+    hooks: {
+        before: [
+            {
+                matcher: (ctx: { path?: string }) => Object.hasOwn(REMOVAL_ROUTES, ctx.path ?? ""),
+                handler: createAuthMiddleware(async (ctx) => {
+                    const route = REMOVAL_ROUTES[ctx.path as keyof typeof REMOVAL_ROUTES]
+                    // The hook asks for headers back, which a called middleware would wrap its result in.
+                    const { session } = await route.session({ ...ctx, returnHeaders: false })
+                    const id: unknown = ctx.body?.[route.field]
+                    // Ids are uuids; anything else matches nothing.
+                    const value = typeof id === "string" ? id : ""
+                    const outcome = await removeSignInMethod(
+                        session.user.id,
+                        route.field === "id" ? { passkeyId: value } : { accountId: value },
+                    )
+                    if (outcome === "last_method") {
+                        throw new APIError("BAD_REQUEST", {
+                            code: "LAST_SIGN_IN_METHOD",
+                            message:
+                                "Add a password, passkey or another account before removing your only way to sign in.",
+                        })
+                    }
+                    if (outcome === "not_found") {
+                        throw new APIError("NOT_FOUND", {
+                            code: "SIGN_IN_METHOD_NOT_FOUND",
+                            message: "That sign-in method was not found.",
+                        })
+                    }
+                    return ctx.json({ status: true })
+                }),
+            },
+        ],
+    },
+})
+
+/**
+ * Words id-token sign-in's refusal, which Better Auth leaves as "account not
+ * linked". The code stays: the redirect flows say `account_not_linked` instead.
+ */
+const accountNotLinkedPlugin = () => ({
+    id: "groundsph-account-not-linked",
+    hooks: {
+        after: [
+            {
+                matcher: (ctx: { path?: string }) => ctx.path === "/sign-in/social",
+                handler: createAuthMiddleware(async (ctx) => {
+                    const returned: unknown = ctx.context.returned
+                    if (!(returned instanceof APIError)) return
+                    if (returned.body?.message !== "account not linked") return
+                    throw new APIError("UNAUTHORIZED", {
+                        code: "OAUTH_LINK_ERROR",
+                        message:
+                            "An account with this email already exists. Sign in to it, then connect this provider in Settings.",
+                    })
+                }),
+            },
+        ],
+    },
+})
 
 const SESSION_REVOKING_PATHS = ["/revoke-session", "/revoke-other-sessions", "/revoke-sessions"]
 
@@ -377,27 +538,7 @@ export const authConfig = {
             }
         }
     },
-    socialProviders: {
-        google: {
-            clientId: process.env.GOOGLE_CLIENT_ID || "",
-            clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
-        },
-        // facebook: {
-        //     clientId: process.env.FACEBOOK_CLIENT_ID || "",
-        //     clientSecret: process.env.FACEBOOK_CLIENT_SECRET || "",
-        // },
-        discord: {
-            clientId: process.env.DISCORD_CLIENT_ID || "",
-            clientSecret: process.env.DISCORD_CLIENT_SECRET || "",
-        },
-        apple: {
-            clientId: process.env.APPLE_CLIENT_ID || "",
-            clientSecret: process.env.APPLE_CLIENT_SECRET || "",
-            ...(process.env.APPLE_APP_BUNDLE_IDENTIFIER
-                ? { appBundleIdentifier: process.env.APPLE_APP_BUNDLE_IDENTIFIER }
-                : {}),
-        },
-    },
+    socialProviders,
     plugins: [
         admin({
             adminUserIds: process.env.ADMIN_USER_IDS?.split(",") || [],
@@ -415,12 +556,16 @@ export const authConfig = {
         }),
         nativeOAuthClientPlugin(),
         endAppSignInsPlugin(),
+        keepSignInMethodPlugin(),
+        accountNotLinkedPlugin(),
     ],
     account: {
         accountLinking: {
             enabled: true,
             trustedProviders: ["google", "apple", /* "facebook", */ "discord"],
             allowDifferentEmails: true,
+            // Matching emails never join accounts: only a signed-in person connects a provider.
+            disableImplicitLinking: true,
         },
     },
     session: {

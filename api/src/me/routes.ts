@@ -1,13 +1,12 @@
 import { randomBytes, randomUUID } from "node:crypto"
 import { t } from "elysia"
 import type { AnyElysia } from "elysia"
-import { authConfig } from "@/lib/auth-config"
+import { authConfig, removeSignInMethod, type SignInMethod } from "@/lib/auth-config"
 import { verifyAccountPassword } from "../account/repository"
 import { ApiError } from "../contract/errors"
 import { loadBearerGrant } from "../identity/bearer"
 import {
     addPasskey,
-    deletePasskey,
     listPasskeys,
     startPasskeyProof,
     startPasskeyRegistration,
@@ -253,12 +252,22 @@ const addPasskeyBodySchema = t.Object({
 
 const addPasskeyResponseSchema = t.Object({ passkey: passkeySchema })
 
-const deletePasskeyBodySchema = t.Optional(t.Object(proofFields))
+const proofBodySchema = t.Optional(t.Object(proofFields))
 
 const deletePasskeyResponseSchema = t.Object({
     success: t.Boolean(),
     id: t.String(),
     deleted: t.Boolean(),
+})
+
+const linkedAccountParamsSchema = t.Object({
+    provider: t.Union([t.Literal("google"), t.Literal("discord"), t.Literal("apple")]),
+})
+
+const disconnectAccountResponseSchema = t.Object({
+    success: t.Boolean(),
+    provider: t.String(),
+    disconnected: t.Boolean(),
 })
 
 const apiKeySchema = t.Object({
@@ -408,6 +417,12 @@ async function hashPassword(password: string, field = "password"): Promise<strin
         }
         throw error
     }
+}
+
+async function removeOrRefuse(userId: string, method: SignInMethod): Promise<void> {
+    const outcome = await removeSignInMethod(userId, method)
+    if (outcome === "not_found") throw new ApiError("not_found")
+    if (outcome === "last_method") throw new ApiError("last_sign_in_method")
 }
 
 export function registerMeRoutes(app: AnyElysia): void {
@@ -667,20 +682,41 @@ export function registerMeRoutes(app: AnyElysia): void {
             await requireFreshProof({
                 userId: viewer.id,
                 session: authSession,
-                proof: (body ?? {}) as typeof deletePasskeyBodySchema.static & object,
+                proof: (body ?? {}) as typeof proofBodySchema.static & object,
             })
             if (!UUID_PATTERN.test(params.id)) throw new ApiError("not_found")
-            const deleted = await deletePasskey(viewer.id, params.id)
-            if (!deleted) throw new ApiError("not_found")
+            await removeOrRefuse(viewer.id, { passkeyId: params.id })
             return { success: true, id: params.id, deleted: true }
         },
         {
             auth: "session",
             params: idParamsSchema,
-            body: deletePasskeyBodySchema,
+            body: proofBodySchema,
             rateLimit: { ...PROOF_RATE_LIMIT },
             response: { 200: deletePasskeyResponseSchema },
             detail: { tags: ["me"], summary: "Remove one of the caller's passkeys" },
+        },
+    )
+
+    app.delete(
+        "/v1/me/linked-accounts/:provider",
+        async ({ viewer, authSession, params, body }) => {
+            if (!viewer) throw new ApiError("unauthenticated")
+            await requireFreshProof({
+                userId: viewer.id,
+                session: authSession,
+                proof: (body ?? {}) as typeof proofBodySchema.static & object,
+            })
+            await removeOrRefuse(viewer.id, { provider: params.provider })
+            return { success: true, provider: params.provider, disconnected: true }
+        },
+        {
+            auth: "session",
+            params: linkedAccountParamsSchema,
+            body: proofBodySchema,
+            rateLimit: { ...PROOF_RATE_LIMIT },
+            response: { 200: disconnectAccountResponseSchema },
+            detail: { tags: ["me"], summary: "Disconnect a Google, Discord or Apple account" },
         },
     )
 

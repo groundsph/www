@@ -60,6 +60,11 @@ export const ERROR_CODE_DEFINITIONS = {
         retryable: false,
         message: "Request validation failed.",
     },
+    last_sign_in_method: {
+        status: 409,
+        retryable: false,
+        message: "Add another way to sign in before removing your only one.",
+    },
     duplicate_notification: {
         status: 409,
         retryable: false,
