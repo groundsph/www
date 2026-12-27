@@ -21,7 +21,7 @@ These 10 endpoints live in `app/api/**/route.ts` and will need to be ported to E
 
 | # | Route | Method | Purpose | File |
 |---|-------|--------|---------|------|
-| 1 | `/api/auth/[...all]` | GET, POST | Better Auth catch-all — delegates all auth routes (sign-in, sign-up, session, etc.) to the Better Auth library | `app/api/auth/[...all]/route.ts` |
+| 1 | `/api/auth/[...all]` | GET, POST | Better Auth catch-all (sign-in, sign-up, session, etc.), passed to the API's `/v1/auth/*` with the visitor's signed address (ADR 0008) | `app/api/auth/[...all]/route.ts` |
 | 2 | `/api/auth/request-password-reset`, `/api/auth/reset-password` | POST | Better Auth password reset (served by the catch-all; API: `/v1/auth/*`). Sends a 1-hour, single-use link to the website reset page, then sets the password and ends every session and app token | `lib/auth-config.ts` |
 | 3 | `/api/analytics/page-view` | POST | Records a cafe page view. Accepts `cafeId`, `visitorId`, `deviceType`, `referrer`. Silently succeeds on error | `app/api/analytics/page-view/route.ts` |
 | 4 | `/api/chat/stream` | POST | SSE (Server-Sent Events) streaming chat endpoint. Validates message, checks rate limits, moderates content, creates conversation, streams AI response, saves messages, returns remaining count | `app/api/chat/stream/route.ts` |

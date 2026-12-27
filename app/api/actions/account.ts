@@ -1,20 +1,12 @@
 "use server"
 
 import { headers } from "next/headers"
+import { apiBaseUrl } from "@/utils/api-base-url"
 
 export interface DeleteOwnAccountResult {
     success: boolean
     error?: string
     code?: string
-}
-
-function accountServiceBaseUrl(): string {
-    const configured =
-        process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_URL
-    if (configured) return configured.replace(/\/+$/, "")
-    return process.env.NODE_ENV === "production"
-        ? "https://api.grounds.ph"
-        : "http://localhost:3001"
 }
 
 function deletionErrorMessage(code: string | undefined, message: string | undefined): string {
@@ -47,7 +39,7 @@ export async function deleteOwnAccount(input: {
     }
 
     try {
-        const response = await fetch(`${accountServiceBaseUrl()}/v1/me`, {
+        const response = await fetch(`${apiBaseUrl()}/v1/me`, {
             method: "DELETE",
             headers: {
                 "content-type": "application/json",

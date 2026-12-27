@@ -17,6 +17,15 @@ Applications from `github.com/groundsph/www` on `prod`:
   still the container/Dokploy health probes; they carry `Deprecation: true` and `Sunset` headers.
   Public clients should use `/v1/platform/health` and `/v1/platform/readyz`.
 
+## Website sign-in
+
+The website forwards `/api/auth/*` to the API (ADR 0008), so these must be set on **`groundsph-api`**
+with the website's values: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (`https://grounds.ph`),
+`NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_SITE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `APPLE_CLIENT_ID`, `APPLE_CLIENT_SECRET`,
+`ADMIN_USER_IDS`, `AUTH_COOKIE_DOMAIN` (if set on the website) and `RESEND_API_KEY`. The website
+reaches the API at `API_BASE_URL`, defaulting to `https://api.grounds.ph` in production.
+
 ## Tunnel route
 
 Inspected live through the Cloudflare API on 2026-12-18:

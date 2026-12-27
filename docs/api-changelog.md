@@ -11,6 +11,12 @@ clients must tolerate. Removing or retyping a field requires a new major version
 Compatibility aliases (for example a `data` key alongside a named array key, and snake_case +
 camelCase pagination fields such as `page_size`/`pageSize`) are retained for pre-1.0 compatibility.
 
+## 2026-12-27 — Website sign-in served by the API
+
+- The website's `/api/auth/*` now forwards to `/v1/auth/*`. Paths, bodies and cookies are unchanged.
+- The `/v1/auth/*` rate limits accept the visitor's address from the website in a signed
+  `x-grounds-visitor` header. Other callers are limited by `CF-Connecting-IP` as before.
+
 ## 2026-12-27 — Connected accounts
 
 - New `DELETE /v1/me/linked-accounts/{provider}` (`google`, `discord`, `apple`) disconnects every

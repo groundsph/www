@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { headers } from "next/headers"
 import { getCurrentUser } from "@/lib/auth"
+import { apiBaseUrl } from "@/utils/api-base-url"
 
 export interface ClaimResult {
     success: boolean
@@ -18,15 +19,6 @@ interface ClaimApiResponse {
     badge_awarded?: boolean
     is_lifetime?: boolean
     error?: { code?: string; message?: string }
-}
-
-function supporterServiceBaseUrl(): string {
-    const configured =
-        process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_URL
-    if (configured) return configured.replace(/\/+$/, "")
-    return process.env.NODE_ENV === "production"
-        ? "https://api.grounds.ph"
-        : "http://localhost:3001"
 }
 
 function claimErrorMessage(
@@ -87,7 +79,7 @@ export async function claimSupporterStatus(email: string): Promise<ClaimResult> 
 
     try {
         const response = await fetch(
-            `${supporterServiceBaseUrl()}/v1/me/supporter/claim`,
+            `${apiBaseUrl()}/v1/me/supporter/claim`,
             {
                 method: "POST",
                 headers: {

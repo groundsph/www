@@ -158,6 +158,7 @@ describe("Dokploy deployment manifest", () => {
         const sharedFiles = [
             "utils/allergens.ts",
             "utils/auth/profile-provisioning.ts",
+            "utils/auth/visitor-address.ts",
             "utils/owner/owner-editable-fields.ts",
             "utils/payment-methods.ts",
             "utils/types/blog-blocks.ts",

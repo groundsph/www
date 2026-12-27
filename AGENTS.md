@@ -86,7 +86,8 @@ Two PostgreSQL databases, both reachable only over the private NetBird network. 
 
 - **Next.js 16 App Router**, React 19, TypeScript strict.
 - **DB**: PostgreSQL + Drizzle ORM. Schemas in `db/schema/`, migrations in `drizzle/migrations/`.
-- **Auth**: Better Auth with Drizzle-backed sessions. Route at `app/api/auth/[...all]/route.ts`.
+- **Auth**: Better Auth with Drizzle-backed sessions. The website's `/api/auth/*` passes to the API
+  (`app/api/auth/[...all]/route.ts`, ADR 0008), so local website sign-in needs `bun run dev` in `api/`.
 - **Storage**: Cloudflare R2 through the server — there are **no** presigned upload URLs. Flow: client posts `FormData` to `app/api/storage/upload/route.ts` (or a storage server action) → `validateFile` (extension, MIME, size, magic-byte sniff) → `PutObjectCommand` → public URL on `cdn.grounds.ph`. `getSignedUrl` is used only for reading private objects (ownership proofs).
 - **Email**: Resend + React Email templates in `emails/`.
 - **Maps**: Leaflet + react-leaflet.

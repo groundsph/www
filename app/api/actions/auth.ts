@@ -213,41 +213,6 @@ export async function getUserAuthMethods(): Promise<UserAuthMethods> {
 }
 
 /**
- * Verify user's password for sensitive action confirmation
- */
-export async function verifyUserPassword(
-    password: string
-): Promise<{ success: boolean; error?: string }> {
-    const hdrs = await headers()
-    const session = await auth.api.getSession({
-        headers: hdrs,
-    })
-
-    if (!session?.user) {
-        return { success: false, error: "Unauthorized" }
-    }
-
-    try {
-        const result = await auth.api.signInEmail({
-            body: {
-                email: session.user.email,
-                password,
-            },
-            headers: hdrs,
-        })
-
-        if (!result || "error" in result) {
-            return { success: false, error: "Invalid password" }
-        }
-
-        return { success: true }
-    } catch (error) {
-        console.error("Password verification error:", error)
-        return { success: false, error: "Password verification failed" }
-    }
-}
-
-/**
  * Verify TOTP code for sensitive action confirmation
  * Note: Requires @better-auth/totp plugin
  */

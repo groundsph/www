@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth"
-import { toNextJsHandler } from "better-auth/next-js"
+import { passAuthToApi } from "@/utils/auth/api-pass-through"
 
-export const { GET, POST } = toNextJsHandler(auth)
+export const GET = passAuthToApi
+export const POST = passAuthToApi
