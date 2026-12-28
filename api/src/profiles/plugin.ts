@@ -15,6 +15,7 @@ import {
 import {
     readFollowCounts,
     readFollowList,
+    readProfileData,
     readPublicProfile,
     readUserBadges,
     readUserCollections,
@@ -229,6 +230,51 @@ const followCountsResponseSchema = t.Object({
     following: t.Number(),
 })
 
+const profileCafeFields = {
+    cafe_id: t.String(),
+    name: t.String(),
+    slug: t.String(),
+    thumbnail: nullableString,
+}
+
+const profileDataSchema = t.Object({
+    rank: t.Object({
+        scout_rank: t.String(),
+        activity_points: t.Number(),
+        next_rank: nullableString,
+        points_to_next_rank: t.Number(),
+        progress: t.Number(),
+    }),
+    totals: t.Object({
+        total_reviews: t.Number(),
+        total_photos: t.Number(),
+        total_scouted: t.Number(),
+        contributions: t.Number(),
+    }),
+    visits: t.Array(
+        t.Object({
+            ...profileCafeFields,
+            badge_stamp_url: nullableString,
+            visit_count: t.Number(),
+            first_visit: nullableString,
+            last_visit: nullableString,
+        }),
+    ),
+    favorite_spots: t.Array(t.Object({ ...profileCafeFields, visit_count: t.Number() })),
+    favorites: t.Array(t.Object(profileCafeFields)),
+    wishlist: t.Array(t.Object(profileCafeFields)),
+    badges: t.Optional(
+        t.Array(
+            t.Object({
+                ...badgeDefinitionSchema.properties,
+                rarity: t.Union([t.Literal("common"), t.Literal("rare"), t.Literal("legendary")]),
+                earned: t.Boolean(),
+                awarded_at: nullableString,
+            }),
+        ),
+    ),
+})
+
 function markViewerDependent(set: { headers: RouteHeaders }) {
     set.headers["cache-control"] = "private, no-store"
     const rawVary = set.headers.vary
@@ -269,6 +315,26 @@ export function registerPublicProfiles(app: PublicProfileRouteRegistrar) {
             detail: {
                 tags: ["users"],
                 summary: "Public profile of a person",
+            },
+        },
+    )
+
+    app.get(
+        apiPath("/users/:username/profile-data"),
+        async ({ params, viewer, set }) => {
+            markViewerDependent(set)
+            const viewerId = viewer?.id ?? null
+            const target = await resolveVisibleProfile(params.username, viewerId)
+            const data = await readProfileData(target.id)
+            if (!data) throw new ApiError("not_found")
+            return data
+        },
+        {
+            auth: "public_session",
+            response: { 200: profileDataSchema },
+            detail: {
+                tags: ["users"],
+                summary: "Rank, totals, visit entries, saved cafes and badges of a person",
             },
         },
     )

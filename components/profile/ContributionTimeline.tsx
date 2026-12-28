@@ -14,6 +14,7 @@ import {
     getUserContributions,
     ContributionLogWithCafe,
 } from "@/app/api/actions/contributions"
+import { isTimelineContribution } from "@/utils/profile/timeline"
 
 interface ContributionTimelineProps {
     userId: string
@@ -94,9 +95,7 @@ export default function ContributionTimeline({
         )
     }
 
-    const visibleContributions = contributions.filter(
-        (log) => log.action_type !== "SUGGEST"
-    )
+    const visibleContributions = contributions.filter(isTimelineContribution)
 
     if (visibleContributions.length === 0) {
         return (

@@ -500,6 +500,8 @@ describe("public profiles", () => {
             await compare("/collections")
             await compare("/followers")
             await compare("/follow-counts", stranger.id)
+            await compare("/profile-data")
+            await compare("/profile-data", stranger.id)
         }
     )
 
@@ -586,6 +588,7 @@ describe("public profiles", () => {
                 "/followers",
                 "/following",
                 "/follow-counts",
+                "/profile-data",
             ]
             const spoof = `viewerId=${approvedFollower.id}&viewer_id=${approvedFollower.id}&as_user=${approvedFollower.id}`
             for (const suffix of suffixes) {

@@ -99857,6 +99857,414 @@
         }
       }
     },
+    "/v1/users/{username}/profile-data": {
+      "get": {
+        "operationId": "getV1UsersBy_usernameProfile_data",
+        "tags": [
+          "users"
+        ],
+        "summary": "Rank, totals, visit entries, saved cafes and badges of a person",
+        "x-auth-requirement": "public_session",
+        "security": [],
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "rank",
+                    "totals",
+                    "visits",
+                    "favorite_spots",
+                    "favorites",
+                    "wishlist"
+                  ],
+                  "properties": {
+                    "rank": {
+                      "type": "object",
+                      "required": [
+                        "scout_rank",
+                        "activity_points",
+                        "next_rank",
+                        "points_to_next_rank",
+                        "progress"
+                      ],
+                      "properties": {
+                        "scout_rank": {
+                          "type": "string"
+                        },
+                        "activity_points": {
+                          "type": "number"
+                        },
+                        "next_rank": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "points_to_next_rank": {
+                          "type": "number"
+                        },
+                        "progress": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "totals": {
+                      "type": "object",
+                      "required": [
+                        "total_reviews",
+                        "total_photos",
+                        "total_scouted",
+                        "contributions"
+                      ],
+                      "properties": {
+                        "total_reviews": {
+                          "type": "number"
+                        },
+                        "total_photos": {
+                          "type": "number"
+                        },
+                        "total_scouted": {
+                          "type": "number"
+                        },
+                        "contributions": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "visits": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "cafe_id",
+                          "name",
+                          "slug",
+                          "thumbnail",
+                          "badge_stamp_url",
+                          "visit_count",
+                          "first_visit",
+                          "last_visit"
+                        ],
+                        "properties": {
+                          "cafe_id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "thumbnail": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "badge_stamp_url": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "visit_count": {
+                            "type": "number"
+                          },
+                          "first_visit": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "last_visit": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "favorite_spots": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "cafe_id",
+                          "name",
+                          "slug",
+                          "thumbnail",
+                          "visit_count"
+                        ],
+                        "properties": {
+                          "cafe_id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "thumbnail": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "visit_count": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "favorites": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "cafe_id",
+                          "name",
+                          "slug",
+                          "thumbnail"
+                        ],
+                        "properties": {
+                          "cafe_id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "thumbnail": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "wishlist": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "cafe_id",
+                          "name",
+                          "slug",
+                          "thumbnail"
+                        ],
+                        "properties": {
+                          "cafe_id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "thumbnail": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "badges": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name",
+                          "description",
+                          "image_url",
+                          "category",
+                          "rarity",
+                          "metadata",
+                          "created_at",
+                          "earned",
+                          "awarded_at"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "image_url": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "rarity": {
+                            "anyOf": [
+                              {
+                                "const": "common",
+                                "type": "string"
+                              },
+                              {
+                                "const": "rare",
+                                "type": "string"
+                              },
+                              {
+                                "const": "legendary",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "metadata": {},
+                          "created_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "earned": {
+                            "type": "boolean"
+                          },
+                          "awarded_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/users/{username}/reviews": {
       "get": {
         "operationId": "getV1UsersBy_usernameReviews",

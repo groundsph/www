@@ -35,74 +35,42 @@ import FollowButton from "@/components/social/FollowButton"
 import FollowCounts from "@/components/social/FollowCounts"
 import FollowListModal from "@/components/social/FollowListModal"
 import CollectionCard from "@/components/collections/CollectionCard"
+import { getProgressToNextRank, SCOUT_RANKS } from "@/utils/profile/rank"
 
 type BadgeDefinition = Tables<"badge_definitions">
 
 // Scout rank display config with thresholds
 const rankConfig = {
     novice: {
-        label: "Novice",
+        ...SCOUT_RANKS.novice,
         icon: User,
         color: "text-text/60",
-        minPoints: 0,
-        nextRank: "scout" as const,
     },
     scout: {
-        label: "Scout",
+        ...SCOUT_RANKS.scout,
         icon: Compass,
         color: "text-secondary",
-        minPoints: 10,
-        nextRank: "explorer" as const,
     },
     explorer: {
-        label: "Explorer",
+        ...SCOUT_RANKS.explorer,
         icon: MapPin,
         color: "text-blue-500",
-        minPoints: 30,
-        nextRank: "expert" as const,
     },
     expert: {
-        label: "Expert",
+        ...SCOUT_RANKS.expert,
         icon: Medal,
         color: "text-primary",
-        minPoints: 75,
-        nextRank: "vanguard" as const,
     },
     vanguard: {
-        label: "Vanguard",
+        ...SCOUT_RANKS.vanguard,
         icon: Shield,
         color: "text-amber-600",
-        minPoints: 150,
-        nextRank: "legend" as const,
     },
     legend: {
-        label: "Legend",
+        ...SCOUT_RANKS.legend,
         icon: Trophy,
         color: "text-purple-500",
-        minPoints: 300,
-        nextRank: null,
     },
-}
-
-// Calculate progress to next rank
-function getProgressToNextRank(
-    currentPoints: number,
-    currentRank: keyof typeof rankConfig
-) {
-    const config = rankConfig[currentRank]
-    if (!config.nextRank)
-        return { progress: 100, pointsNeeded: 0, nextRankLabel: null }
-
-    const nextConfig = rankConfig[config.nextRank]
-    const pointsInCurrentTier = currentPoints - config.minPoints
-    const tierRange = nextConfig.minPoints - config.minPoints
-    const progress = Math.min(
-        100,
-        Math.round((pointsInCurrentTier / tierRange) * 100)
-    )
-    const pointsNeeded = nextConfig.minPoints - currentPoints
-
-    return { progress, pointsNeeded, nextRankLabel: nextConfig.label }
 }
 
 const staggerContainer = {

@@ -11,6 +11,31 @@ clients must tolerate. Removing or retyping a field requires a new major version
 Compatibility aliases (for example a `data` key alongside a named array key, and snake_case +
 camelCase pagination fields such as `page_size`/`pageSize`) are retained for pre-1.0 compatibility.
 
+## 2026-12-28 — Profile data hides hidden cafes and unknown ranks
+
+- `GET /v1/users/{username}/profile-data` omits unpublished and deactivated cafes from `visits`,
+  `favorite_spots`, `favorites` and `wishlist`, matching every other public cafe read.
+- A stored `scout_rank` outside the known ranks is reported as `novice`, keeping the person's
+  `activity_points`, instead of failing the request.
+
+## 2026-12-27 — Badge definitions in profile data
+
+- `GET /v1/users/{username}/profile-data` adds `badges`: every badge definition (`id`, `name`,
+  `description`, `image_url`, `category`, `rarity`, `metadata`, `created_at`) with this person's
+  `earned` and `awarded_at`. Earned first, then legendary, rare, common, then name. Privacy is that
+  of the rest of the route; evidence links are not included.
+
+## 2026-12-27 — Profile data for the app
+
+- New `GET /v1/users/{username}/profile-data` returns what the website's profile pages show:
+  `rank` (`scout_rank`, `activity_points`, `next_rank`, `points_to_next_rank`, `progress`),
+  `totals` (`total_reviews`, `total_photos`, `total_scouted`, `contributions`), `visits` (every
+  visited cafe with `thumbnail`, `badge_stamp_url`, `visit_count`, `first_visit`, `last_visit`,
+  oldest first), `favorite_spots` (up to 5 cafes visited more than once), `favorites` and
+  `wishlist`. Privacy follows the other `/v1/users/{username}` routes: a private profile answers
+  `404 not_found` unless the caller is the owner or an approved follower. No proof files are
+  returned.
+
 ## 2026-12-27 — Website sign-in served by the API
 
 - The website's `/api/auth/*` now forwards to `/v1/auth/*`. Paths, bodies and cookies are unchanged.

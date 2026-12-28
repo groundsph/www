@@ -6,6 +6,7 @@ export { resolveVisibleProfile, type VisibleProfile } from "./visibility"
 export {
     readFollowCounts,
     readFollowList,
+    readProfileData,
     readPublicProfile,
     readUserBadges,
     readUserCollections,

@@ -40,6 +40,9 @@ deliberately not in that set.
   guard that refuses to remove the last way to sign in. Better Auth's own removal routes need it, and
   so do the API's `/v1/me` removal routes. It counts and deletes under one lock on the user row, so
   there is one copy, not two that could drift.
+- Amendment (2026-12-27): read rules the API must report exactly as the website shows them live in
+  `utils/` modules that both import, as `utils/filters.ts` and `utils/leaderboard.ts` already do; the
+  profile page data is in `utils/profile/`. `api/Dockerfile` copies each one.
 - Divergence is detected by a differential harness that drives the same operation through both
   implementations and compares the results. It is run at parity acceptance and on demand, not as a
   gate on every change, because it needs the System to stay runnable.

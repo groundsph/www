@@ -37,6 +37,7 @@ COPY utils/storage/providers/cloudflare-r2.ts ./utils/storage/providers/cloudfla
 COPY utils/email.ts ./utils/email.ts
 COPY emails ./emails
 COPY utils/leaderboard.ts ./utils/leaderboard.ts
+COPY utils/profile ./utils/profile
 COPY utils/filters.ts ./utils/filters.ts
 COPY utils/ph-regions.ts ./utils/ph-regions.ts
 COPY utils/date/leaderboard-months.ts ./utils/date/leaderboard-months.ts

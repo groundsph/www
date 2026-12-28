@@ -20,6 +20,7 @@ describe("public profile OpenAPI contract", () => {
             "/v1/users/{username}/followers",
             "/v1/users/{username}/following",
             "/v1/users/{username}/follow-counts",
+            "/v1/users/{username}/profile-data",
         ]
         for (const pathKey of paths) {
             const operation = document.paths[pathKey]?.get as

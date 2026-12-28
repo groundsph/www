@@ -25,6 +25,16 @@ import {
     userFollows,
 } from "@/db/schema"
 import { omitTestCafes, publicCafeConditions } from "@/utils/filters"
+import { selectFavoriteSpots } from "@/utils/profile/favorite-spots"
+import {
+    readBadgeDefinitions,
+    readPassportCafes,
+    readRecentContributions,
+    readUserBadgeAwards,
+    readVisitedCafes,
+} from "@/utils/profile/queries"
+import { readRank } from "@/utils/profile/rank"
+import { isTimelineContribution } from "@/utils/profile/timeline"
 import {
     buildPage,
     type DecodedCursor,
@@ -625,5 +635,100 @@ export async function readFollowCounts(userId: string): Promise<{
     return {
         followers: Number(followersResult?.count ?? 0),
         following: Number(followingResult?.count ?? 0),
+    }
+}
+
+function toProfileCafe(cafe: { id: string; name: string; slug: string; thumbnail: string | null }) {
+    return { cafe_id: cafe.id, name: cafe.name, slug: cafe.slug, thumbnail: cafe.thumbnail }
+}
+
+const rarityRank = { legendary: 0, rare: 1, common: 2 }
+
+/** Every badge definition with this person's earned state, earned first, then by rarity and name. */
+async function readBadgeCollection(userId: string) {
+    const [definitions, awards] = await Promise.all([
+        readBadgeDefinitions(),
+        readUserBadgeAwards(userId),
+    ])
+    const awardedAt = new Map(awards.map((row) => [row.badgeId, row.awardedAt]))
+    return definitions
+        .map((badge) => ({
+            id: badge.id,
+            name: badge.name,
+            description: badge.description,
+            image_url: badge.imageUrl,
+            category: badge.category,
+            rarity: badge.rarity,
+            metadata: badge.metadata,
+            created_at: iso(badge.createdAt),
+            earned: awardedAt.has(badge.id),
+            awarded_at: iso(awardedAt.get(badge.id)),
+        }))
+        .sort(
+            (a, b) =>
+                Number(b.earned) - Number(a.earned) ||
+                rarityRank[a.rarity] - rarityRank[b.rarity] ||
+                (a.name < b.name ? -1 : a.name > b.name ? 1 : 0),
+        )
+}
+
+/** What the website's profile pages read directly from the database. */
+export async function readProfileData(userId: string) {
+    const [profile] = await db
+        .select({ stats: user.stats, passport: user.passport })
+        .from(user)
+        .where(eq(user.id, userId))
+        .limit(1)
+    if (!profile) return null
+
+    const stats = profile.stats as
+        | (Parameters<typeof readRank>[0] & {
+              total_reviews?: number
+              total_photos?: number
+              total_scouted?: number
+          })
+        | null
+    const [visited, saved, contributions, badges] = await Promise.all([
+        readVisitedCafes(userId),
+        readPassportCafes(profile.passport as Parameters<typeof readPassportCafes>[0]),
+        readRecentContributions(userId),
+        readBadgeCollection(userId),
+    ])
+    const visits = visited.map((row) => ({
+        cafe_id: row.cafeId,
+        name: row.name,
+        slug: row.slug,
+        thumbnail: row.thumbnail,
+        badge_stamp_url: row.badgeStampUrl,
+        visit_count: row.visitCount,
+        first_visit: iso(row.firstVisit),
+        last_visit: iso(row.lastVisit),
+    }))
+    const rank = readRank(stats)
+
+    return {
+        rank: {
+            scout_rank: rank.rank,
+            activity_points: rank.points,
+            next_rank: rank.nextRank,
+            points_to_next_rank: rank.pointsNeeded,
+            progress: rank.progress,
+        },
+        totals: {
+            total_reviews: stats?.total_reviews ?? 0,
+            total_photos: stats?.total_photos ?? 0,
+            total_scouted: stats?.total_scouted ?? 0,
+            contributions: contributions.filter((row) =>
+                isTimelineContribution({ action_type: row.actionType }),
+            ).length,
+        },
+        visits,
+        favorite_spots: selectFavoriteSpots(visited).map((row) => ({
+            ...toProfileCafe({ ...row, id: row.cafeId }),
+            visit_count: row.visitCount,
+        })),
+        favorites: saved.favorites.map(toProfileCafe),
+        wishlist: saved.wishlist.map(toProfileCafe),
+        badges,
     }
 }

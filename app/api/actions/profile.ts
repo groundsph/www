@@ -12,6 +12,7 @@ import { applyTieRanking } from "@/utils/leaderboard"
 import { currentMonthKey, formatYearMonthKey, getManilaDayWindow, getMonthWindow, resolveLeaderboardMonth } from "@/utils/date/leaderboard-months"
 import { omitTestCafes, publicCafeConditions } from "@/utils/filters"
 import { userColumns, badgeDefinitionsColumns } from "./columns"
+import { readBadgeDefinitions, readPassportCafes, readUserBadgeAwards, readVisitedCafes } from "@/utils/profile/queries"
 
 // Types for consolidated profile data
 export interface FullProfileData {
@@ -80,20 +81,10 @@ export async function getFullProfileData(
         ownedCafesResult,
     ] = await Promise.all([
         // User badges
-        db.select({
-            id: userBadges.id,
-            userId: userBadges.userId,
-            badgeId: userBadges.badgeId,
-            awardedAt: userBadges.awardedAt,
-            evidenceUrl: userBadges.evidenceUrl,
-            badge: badgeDefinitions,
-        })
-            .from(userBadges)
-            .leftJoin(badgeDefinitions, eq(userBadges.badgeId, badgeDefinitions.id))
-            .where(eq(userBadges.userId, userId)),
+        readUserBadgeAwards(userId),
 
         // All badge definitions
-        db.select(badgeDefinitionsColumns).from(badgeDefinitions).orderBy(badgeDefinitions.rarity, badgeDefinitions.name),
+        readBadgeDefinitions(),
 
         // User reviews with cafe info
         db.select({
@@ -145,70 +136,16 @@ export async function getFullProfileData(
     }
 
     // 4. Get passport cafes
-    let visitedCafes: { name: string; slug: string; thumbnail: string | null; badge_stamp_url: string | null; visited_at: string | null; visitCount?: number }[] = []
-    let favoriteCafes: { name: string; slug: string }[] = []
-    let wishlistCafes: { name: string; slug: string }[] = []
-
     const passport = profile.passport as ProfilePassport | null
-
-    // Fetch visited cafes from cafe_visits table (source of truth)
-    const visitedCafesResult = await db
-        .select({
-            cafeId: cafeVisits.cafeId,
-            cafeName: cafes.name,
-            cafeSlug: cafes.slug,
-            cafeThumbnail: cafes.thumbnail,
-            cafeBadgeStampUrl: cafes.badgeStampUrl,
-            visitCount: count(),
-            firstVisit: sql<string>`MIN(${cafeVisits.visitedAt})`,
-        })
-        .from(cafeVisits)
-        .innerJoin(cafes, eq(cafeVisits.cafeId, cafes.id))
-        .where(eq(cafeVisits.userId, userId))
-        .groupBy(cafeVisits.cafeId, cafes.id, cafes.name, cafes.slug, cafes.thumbnail, cafes.badgeStampUrl)
-
-    visitedCafes = visitedCafesResult.map((r) => ({
-        name: r.cafeName,
-        slug: r.cafeSlug,
-        thumbnail: r.cafeThumbnail,
-        badge_stamp_url: r.cafeBadgeStampUrl,
+    const [visited, saved] = await Promise.all([readVisitedCafes(userId), readPassportCafes(passport)])
+    const visitedCafes = visited.map((r) => ({
+        name: r.name,
+        slug: r.slug,
+        thumbnail: r.thumbnail,
+        badge_stamp_url: r.badgeStampUrl,
         visited_at: r.firstVisit,
         visitCount: r.visitCount,
     }))
-
-    // Sort: entries with dates first (oldest to newest), then entries without dates
-    visitedCafes.sort((a, b) => {
-        if (!a.visited_at && !b.visited_at) return 0
-        if (!a.visited_at) return 1 // No date goes to end
-        if (!b.visited_at) return -1
-        return new Date(a.visited_at).getTime() - new Date(b.visited_at).getTime()
-    })
-
-    // Fetch favorite and wishlist cafes from passport (these don't exist in cafe_visits)
-    if (passport) {
-        const allCafeIds = [
-            ...(passport.favorite_ids || []),
-            ...(passport.wishlist_ids || []),
-        ]
-
-        if (allCafeIds.length > 0) {
-            const uniqueIds = [...new Set(allCafeIds)]
-            const passportCafesResult = await db
-                .select({ id: cafes.id, name: cafes.name, slug: cafes.slug, thumbnail: cafes.thumbnail })
-                .from(cafes)
-                // A passport is public; a test cafe pinned to it must not be.
-                .where(and(inArray(cafes.id, uniqueIds), ...omitTestCafes([])))
-
-            const cafeMap = new Map(passportCafesResult.map((c) => [c.id, c]))
-
-            favoriteCafes = (passport.favorite_ids || [])
-                .map((id) => cafeMap.get(id))
-                .filter(Boolean) as { name: string; slug: string }[]
-            wishlistCafes = (passport.wishlist_ids || [])
-                .map((id) => cafeMap.get(id))
-                .filter(Boolean) as { name: string; slug: string }[]
-        }
-    }
 
     // 5. Build response
     return {
@@ -284,8 +221,8 @@ export async function getFullProfileData(
         })),
         passportCafes: {
             visited: visitedCafes,
-            favorites: favoriteCafes,
-            wishlist: wishlistCafes,
+            favorites: saved.favorites,
+            wishlist: saved.wishlist,
         },
     }
 }
@@ -336,12 +273,11 @@ export async function getPublicProfileData(profile: ProfileWithBadges, viewerId?
         allBadgesResult,
         reviewsResult,
         visitedCafes,
-        favoriteCafes,
-        wishlistCafes,
+        saved,
         collectionsResult,
     ] = await Promise.all([
         // All badge definitions
-        db.select(badgeDefinitionsColumns).from(badgeDefinitions),
+        readBadgeDefinitions(),
 
         // User reviews with cafe info and like status
         (async () => {
@@ -379,49 +315,18 @@ export async function getPublicProfileData(profile: ProfileWithBadges, viewerId?
         })(),
 
         // Passport - visited cafes (from cafe_visits table - source of truth)
-        (async () => {
-            // Fetch visited cafes from cafe_visits table directly
-            const visitedCafesResult = await db
-                .select({
-                    cafeId: cafeVisits.cafeId,
-                    cafeName: cafes.name,
-                    cafeSlug: cafes.slug,
-                    cafeThumbnail: cafes.thumbnail,
-                    cafeBadgeStampUrl: cafes.badgeStampUrl,
-                    firstVisit: sql<string>`MIN(${cafeVisits.visitedAt})`,
-                })
-                .from(cafeVisits)
-                .innerJoin(cafes, eq(cafeVisits.cafeId, cafes.id))
-                .where(eq(cafeVisits.userId, profile.id))
-                .groupBy(cafeVisits.cafeId, cafes.id, cafes.name, cafes.slug, cafes.thumbnail, cafes.badgeStampUrl)
-
-            const result = visitedCafesResult.map((r) => ({
-                name: r.cafeName,
-                slug: r.cafeSlug,
-                thumbnail: r.cafeThumbnail,
-                badge_stamp_url: r.cafeBadgeStampUrl,
+        readVisitedCafes(profile.id).then((rows) =>
+            rows.map((r) => ({
+                name: r.name,
+                slug: r.slug,
+                thumbnail: r.thumbnail,
+                badge_stamp_url: r.badgeStampUrl,
                 visited_at: r.firstVisit,
-            }))
+            })),
+        ),
 
-            // Sort: entries with dates first (oldest to newest), then entries without dates
-            result.sort((a, b) => {
-                if (!a.visited_at && !b.visited_at) return 0
-                if (!a.visited_at) return 1 // No date goes to end
-                if (!b.visited_at) return -1
-                return new Date(a.visited_at).getTime() - new Date(b.visited_at).getTime()
-            })
-            return result
-        })(),
-
-        // Passport - favorite cafes
-        passport?.favorite_ids?.length
-            ? db.select({ name: cafes.name, slug: cafes.slug }).from(cafes).where(and(inArray(cafes.id, passport.favorite_ids), ...omitTestCafes([])))
-            : Promise.resolve([]),
-
-        // Passport - wishlist cafes
-        passport?.wishlist_ids?.length
-            ? db.select({ name: cafes.name, slug: cafes.slug }).from(cafes).where(and(inArray(cafes.id, passport.wishlist_ids), ...omitTestCafes([])))
-            : Promise.resolve([]),
+        // Passport - favorite and wishlist cafes
+        readPassportCafes(passport),
 
         // Collections - public collections by this user
         db.select({
@@ -469,8 +374,8 @@ export async function getPublicProfileData(profile: ProfileWithBadges, viewerId?
         })),
         passportCafes: {
             visited: visitedCafes,
-            favorites: favoriteCafes,
-            wishlist: wishlistCafes,
+            favorites: saved.favorites,
+            wishlist: saved.wishlist,
         },
         collections: collectionsResult.map((c) => ({
             id: c.id,
@@ -528,19 +433,7 @@ export async function getProfileWithBadges(userId: string): Promise<ProfileWithB
     const profile = profileResult[0]
     if (!profile) return null
 
-    // Fetch user's badges with badge definitions
-    const badgesResult = await db
-        .select({
-            id: userBadges.id,
-            userId: userBadges.userId,
-            badgeId: userBadges.badgeId,
-            awardedAt: userBadges.awardedAt,
-            evidenceUrl: userBadges.evidenceUrl,
-            badge: badgeDefinitions,
-        })
-        .from(userBadges)
-        .leftJoin(badgeDefinitions, eq(userBadges.badgeId, badgeDefinitions.id))
-        .where(eq(userBadges.userId, userId))
+    const badgesResult = await readUserBadgeAwards(userId)
 
     // Map to snake_case
     return {

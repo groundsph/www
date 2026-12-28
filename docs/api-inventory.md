@@ -719,6 +719,7 @@ contract. Relevant routes for the Buy Me a Coffee migration:
 | Route | Method | Purpose | Source |
 |-------|--------|---------|--------|
 | `/v1/inbound/webhooks/buymeacoffee` | POST | Buy Me a Coffee signed webhook (API only; the System hosts no webhook route). Verifies `x-signature-sha256` HMAC-SHA256 over the raw body, records supporter payments in the provider-neutral ledger, recomputes Supporter status and badge, and sends the Discord notification best-effort | `api/src/inbound/buymeacoffee.ts` |
+| `/v1/users/:username/profile-data` | GET | Rank and points, contribution totals, visit entries with cafe photo and date, favorite spots, Favorites, Wishlist and every badge definition with its earned state, as the website's profile pages show them. Shares `utils/profile/` with the System. Private profiles: owner and approved followers only | `api/src/profiles/plugin.ts` |
 | `/v1/me/auth-methods` | GET | The caller's sign-in methods and connected accounts | `api/src/me/routes.ts` |
 | `/v1/me/password/change` | POST | Change the password with the current one; `revoke_other_sessions` also signs out the other devices | `api/src/me/routes.ts` |
 | `/v1/me/passkeys` | GET, POST | List passkeys; finish adding one with the WebAuthn response and `challenge_token` | `api/src/identity/passkeys.ts` |

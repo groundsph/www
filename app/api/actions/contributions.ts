@@ -1,8 +1,9 @@
 "use server"
 
 import { db } from "@/db"
-import { contributionLogs, user, cafes } from "@/db/schema"
+import { contributionLogs, user } from "@/db/schema"
 import { eq, desc } from "drizzle-orm"
+import { readRecentContributions } from "@/utils/profile/queries"
 import { Database } from "@/utils/types/database.types"
 
 type ContributionLog = Database["public"]["Tables"]["contribution_logs"]["Row"]
@@ -77,25 +78,7 @@ export async function getUserContributions(
     userId: string,
     limit: number = 50
 ): Promise<ContributionLogWithCafe[]> {
-    const results = await db
-        .select({
-            id: contributionLogs.id,
-            logUserId: contributionLogs.userId,
-            cafeId: contributionLogs.cafeId,
-            actionType: contributionLogs.actionType,
-            details: contributionLogs.details,
-            createdAt: contributionLogs.createdAt,
-            // Cafe fields
-            cafeTableId: cafes.id,
-            cafeName: cafes.name,
-            cafeSlug: cafes.slug,
-            cafeThumbnail: cafes.thumbnail,
-        })
-        .from(contributionLogs)
-        .leftJoin(cafes, eq(contributionLogs.cafeId, cafes.id))
-        .where(eq(contributionLogs.userId, userId))
-        .orderBy(desc(contributionLogs.createdAt))
-        .limit(limit)
+    const results = await readRecentContributions(userId, limit)
 
     return results.map((r) => ({
         id: r.id,
