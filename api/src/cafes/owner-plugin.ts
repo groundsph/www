@@ -275,6 +275,7 @@ const cafeBlogPostSchema = t.Object({
             name: t.String(),
             slug: t.String(),
             thumbnail: t.String(),
+            average_rating: nullableNumber,
         }),
         t.Null(),
     ]),

@@ -12,7 +12,12 @@ import {
     type SQLWrapper,
 } from "@/db"
 import { user } from "@/db/schema/auth"
-import { blogPosts, blogReports, cafes } from "@/db/schema/tables"
+import {
+    blogPosts,
+    blogReports,
+    cafeRatingStats,
+    cafes,
+} from "@/db/schema/tables"
 import { ApiError } from "../contract/errors"
 import { failValidation, type DecodedCursor } from "../query"
 import {
@@ -163,6 +168,7 @@ interface CafeSummary {
     name: string
     slug: string
     thumbnail: string | null
+    averageRating: number | null
 }
 
 export interface BlogPostView {
@@ -200,6 +206,7 @@ export interface BlogPostView {
         name: string
         slug: string
         thumbnail: string
+        average_rating: number | null
     } | null
 }
 
@@ -246,6 +253,7 @@ function mapPost(
                   name: cafe.name,
                   slug: cafe.slug,
                   thumbnail: cafe.thumbnail ?? PLACEHOLDER_THUMBNAIL,
+                  average_rating: cafe.averageRating,
               }
             : null,
     }
@@ -280,8 +288,13 @@ async function attachRelations(rows: PostRow[]): Promise<BlogPostView[]> {
                       name: cafes.name,
                       slug: cafes.slug,
                       thumbnail: cafes.thumbnail,
+                      averageRating: cafeRatingStats.averageRating,
                   })
                   .from(cafes)
+                  .leftJoin(
+                      cafeRatingStats,
+                      eq(cafeRatingStats.cafeId, cafes.id),
+                  )
                   .where(
                       and(
                           inArray(cafes.id, cafeIds),
@@ -310,6 +323,10 @@ async function attachRelations(rows: PostRow[]): Promise<BlogPostView[]> {
                 name: row.name,
                 slug: row.slug,
                 thumbnail: row.thumbnail,
+                averageRating:
+                    row.averageRating === null || row.averageRating === undefined
+                        ? null
+                        : Number(row.averageRating),
             },
         ]),
     )

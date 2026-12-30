@@ -2677,7 +2677,8 @@
                                   "id",
                                   "name",
                                   "slug",
-                                  "thumbnail"
+                                  "thumbnail",
+                                  "average_rating"
                                 ],
                                 "properties": {
                                   "id": {
@@ -2691,6 +2692,16 @@
                                   },
                                   "thumbnail": {
                                     "type": "string"
+                                  },
+                                  "average_rating": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 }
                               },
@@ -2963,7 +2974,8 @@
                                   "id",
                                   "name",
                                   "slug",
-                                  "thumbnail"
+                                  "thumbnail",
+                                  "average_rating"
                                 ],
                                 "properties": {
                                   "id": {
@@ -2977,6 +2989,16 @@
                                   },
                                   "thumbnail": {
                                     "type": "string"
+                                  },
+                                  "average_rating": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 }
                               },
@@ -3456,7 +3478,8 @@
                                 "id",
                                 "name",
                                 "slug",
-                                "thumbnail"
+                                "thumbnail",
+                                "average_rating"
                               ],
                               "properties": {
                                 "id": {
@@ -3470,6 +3493,16 @@
                                 },
                                 "thumbnail": {
                                   "type": "string"
+                                },
+                                "average_rating": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 }
                               }
                             },
@@ -3872,7 +3905,8 @@
                                   "id",
                                   "name",
                                   "slug",
-                                  "thumbnail"
+                                  "thumbnail",
+                                  "average_rating"
                                 ],
                                 "properties": {
                                   "id": {
@@ -3886,6 +3920,16 @@
                                   },
                                   "thumbnail": {
                                     "type": "string"
+                                  },
+                                  "average_rating": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 }
                               },
@@ -4158,7 +4202,8 @@
                                   "id",
                                   "name",
                                   "slug",
-                                  "thumbnail"
+                                  "thumbnail",
+                                  "average_rating"
                                 ],
                                 "properties": {
                                   "id": {
@@ -4172,6 +4217,16 @@
                                   },
                                   "thumbnail": {
                                     "type": "string"
+                                  },
+                                  "average_rating": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 }
                               },
@@ -4832,7 +4887,8 @@
                             "id",
                             "name",
                             "slug",
-                            "thumbnail"
+                            "thumbnail",
+                            "average_rating"
                           ],
                           "properties": {
                             "id": {
@@ -4846,6 +4902,16 @@
                             },
                             "thumbnail": {
                               "type": "string"
+                            },
+                            "average_rating": {
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           }
                         },
@@ -11587,7 +11653,8 @@
                                   "id",
                                   "name",
                                   "slug",
-                                  "thumbnail"
+                                  "thumbnail",
+                                  "average_rating"
                                 ],
                                 "properties": {
                                   "id": {
@@ -11601,6 +11668,16 @@
                                   },
                                   "thumbnail": {
                                     "type": "string"
+                                  },
+                                  "average_rating": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 }
                               },

@@ -126,6 +126,7 @@ const reportBody = t.Object({
 })
 
 const nullableString = t.Union([t.String(), t.Null()])
+const nullableNumber = t.Union([t.Number(), t.Null()])
 const nullableStringArray = t.Union([t.Array(t.String()), t.Null()])
 
 const blogAuthorSchema = t.Object({
@@ -140,6 +141,7 @@ const blogCafeSchema = t.Object({
     name: t.String(),
     slug: t.String(),
     thumbnail: t.String(),
+    average_rating: nullableNumber,
 })
 
 const blogPostSchema = t.Object({

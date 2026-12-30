@@ -396,6 +396,57 @@ describeDb("blog surface", () => {
         expect(normalSingle.json.slug).toBe(normalPost.slug)
     })
 
+    test("cafe summaries include the cafe average rating", async () => {
+        const author = await createUser("writer", "cafeauthor")
+        const token = `token${randomUUID().replace(/-/g, "").slice(0, 10)}`
+        const ratedCafe = await createCafe({ isTest: false })
+        const unratedCafe = await createCafe({ isTest: false })
+        await withClient(async (client) => {
+            await client.query(
+                `INSERT INTO cafe_rating_stats (cafe_id, average_rating, total_reviews)
+                 VALUES ($1, $2, $3)`,
+                [ratedCafe, 4.5, 2],
+            )
+        })
+        const ratedPost = await createPost({
+            authorId: author,
+            title: `Rated cafe post ${token}`,
+            cafeId: ratedCafe,
+            status: "published",
+            publishedAt: new Date(Date.now() - 60_000),
+        })
+        const unratedPost = await createPost({
+            authorId: author,
+            title: `Unrated cafe post ${token}`,
+            cafeId: unratedCafe,
+            status: "published",
+            publishedAt: new Date(Date.now() - 30_000),
+        })
+
+        const app = buildApp()
+
+        const list = await request(
+            app,
+            "GET",
+            `/v1/blog/posts?limit=50&search=${encodeURIComponent(token)}`,
+        )
+        expect(list.response.status).toBe(200)
+        const posts = list.json.posts as Array<{
+            slug: string
+            cafe: { id: string; average_rating: number | null } | null
+        }>
+        const rated = posts.find((post) => post.slug === ratedPost.slug)
+        const unrated = posts.find((post) => post.slug === unratedPost.slug)
+        expect(rated?.cafe?.id).toBe(ratedCafe)
+        expect(rated?.cafe?.average_rating).toBe(4.5)
+        expect(unrated?.cafe?.id).toBe(unratedCafe)
+        expect(unrated?.cafe?.average_rating).toBeNull()
+
+        const single = await request(app, "GET", `/v1/blog/posts/${ratedPost.slug}`)
+        expect(single.response.status).toBe(200)
+        expect(single.json.cafe.average_rating).toBe(4.5)
+    })
+
     test("view count increment is rate limited so an anonymous caller cannot inflate it without limit", async () => {
         const author = await createUser("user", "author")
         const post = await createPost({
