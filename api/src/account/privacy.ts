@@ -46,7 +46,7 @@ export interface PrivacyInventory {
 export function buildPrivacyInventory(): PrivacyInventory {
     return {
         version: "1",
-        updated_at: "2026-12-11",
+        updated_at: "2026-12-30",
         data_collected: [
             {
                 category: "contact_info",
@@ -100,9 +100,18 @@ export function buildPrivacyInventory(): PrivacyInventory {
             },
             {
                 category: "payment_records",
-                fields: ["supporter_subscription", "amount", "currency", "transaction_id"],
-                purpose: "Recognising Supporter status and meeting tax obligations.",
-                shared_with: ["payment processor"],
+                fields: [
+                    "supporter_subscription",
+                    "provider",
+                    "environment",
+                    "amount",
+                    "currency",
+                    "transaction_id",
+                    "signed_at",
+                ],
+                purpose:
+                    "Recognising Supporter status, including App Store purchases linked to the account, and meeting tax obligations.",
+                shared_with: ["payment processor", "Apple App Store"],
             },
             {
                 category: "moderation_records",

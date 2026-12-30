@@ -8,6 +8,7 @@ import {
     user as userTable,
 } from "@/db/schema"
 import { ApiError } from "../../contract/errors"
+import { isActiveSupporterRow } from "../../supporters"
 import type { Viewer } from "../../identity/types"
 import { applyTieRanking } from "@/utils/leaderboard"
 import {
@@ -222,6 +223,7 @@ interface UserLeaderboardEntry {
     username: string
     displayName: string
     avatarUrl: string | null
+    isSupporter: boolean
     visitCount: number
     cafesVisited: number
     score: number
@@ -296,6 +298,8 @@ export async function computeUserLeaderboardLive(
             username: userTable.username,
             displayName: userTable.name,
             avatarUrl: userTable.image,
+            isSupporter: userTable.isSupporter,
+            supporterExpiresAt: userTable.supporterExpiresAt,
             cafesVisited: userVisits.cafesVisited,
             visitDays: userVisits.visitDays,
             regionDiversity: userVisits.regionDiversity,
@@ -309,6 +313,7 @@ export async function computeUserLeaderboardLive(
         .leftJoin(userReviews, eq(userReviews.userId, userVisits.userId))
         .where(or(isNull(userTable.isPrivate), eq(userTable.isPrivate, false)))
 
+    const now = new Date()
     const scoredResults = results.map((row) => {
         const cafesVisited = Number(row.cafesVisited) || 0
         const visitDays = Number(row.visitDays) || 0
@@ -331,6 +336,7 @@ export async function computeUserLeaderboardLive(
             username: row.username ?? "",
             displayName: row.displayName,
             avatarUrl: row.avatarUrl,
+            isSupporter: isActiveSupporterRow(row, now),
             visitCount: visitDays,
             cafesVisited,
             score: Math.round(score),
@@ -351,6 +357,7 @@ export async function computeUserLeaderboardLive(
         username: entry.username as string,
         displayName: entry.displayName as string,
         avatarUrl: entry.avatarUrl as string | null,
+        isSupporter: entry.isSupporter as boolean,
         visitCount: entry.visitCount as number,
         cafesVisited: entry.cafesVisited as number,
         score: entry.score as number,

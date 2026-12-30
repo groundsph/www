@@ -133,6 +133,7 @@ const blogAuthorSchema = t.Object({
     id: t.String(),
     display_name: t.String(),
     avatar_url: nullableString,
+    is_supporter: t.Optional(t.Boolean()),
     username: t.String(),
 })
 

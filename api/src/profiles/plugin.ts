@@ -166,6 +166,7 @@ const crawlSchema = t.Object({
         username: t.String(),
         displayName: t.String(),
         avatarUrl: nullableString,
+        is_supporter: t.Optional(t.Boolean()),
     }),
 })
 
@@ -218,6 +219,7 @@ const followUserSchema = t.Object({
     username: t.String(),
     displayName: t.String(),
     avatarUrl: nullableString,
+    is_supporter: t.Optional(t.Boolean()),
 })
 
 const followListResponseSchema = t.Object({

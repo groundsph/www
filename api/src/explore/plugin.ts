@@ -242,6 +242,7 @@ const userLeaderboardEntrySchema = t.Object({
     username: t.String(),
     displayName: t.String(),
     avatarUrl: nullableString,
+    is_supporter: t.Optional(t.Boolean()),
     rank: t.Number(),
     score: t.Number(),
     visitCount: t.Number(),
@@ -464,12 +465,26 @@ export function registerExploreRoutes(
                 q.yearMonth ??
                 q.month ??
                 null) as string | null
-            return getUserMonthlyLeaderboard(
+            const result = await getUserMonthlyLeaderboard(
                 (query.region as string | null | undefined) ?? null,
                 limit,
                 yearMonth,
                 { now: now() },
             )
+            return {
+                ...result,
+                leaderboard: result.leaderboard.map((entry) => ({
+                    userId: entry.userId,
+                    username: entry.username,
+                    displayName: entry.displayName,
+                    avatarUrl: entry.avatarUrl,
+                    is_supporter: entry.isSupporter,
+                    rank: entry.rank,
+                    score: entry.score,
+                    visitCount: entry.visitCount,
+                    cafesVisited: entry.cafesVisited,
+                })),
+            }
         },
         {
             query: leaderboardQuery,

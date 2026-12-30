@@ -1,6 +1,7 @@
 import { and, eq, sql } from "@/db"
 import { cafes } from "@/db/schema"
 import { failValidation } from "../../query"
+import { isActiveSupporterRow } from "../../supporters"
 
 export const UUID_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -91,6 +92,8 @@ export function authorFromUserRow(
               username: string | null
               name: string | null
               image: string | null
+              isSupporter?: boolean | null
+              supporterExpiresAt?: Date | string | null
           }
         | null
         | undefined,
@@ -104,6 +107,7 @@ export function authorFromUserRow(
             avatar_url: null,
             displayName: "Unknown User",
             avatarUrl: null,
+            is_supporter: false,
         }
     }
     return {
@@ -113,6 +117,13 @@ export function authorFromUserRow(
         avatar_url: row.image,
         displayName: row.name ?? "",
         avatarUrl: row.image,
+        is_supporter: isActiveSupporterRow(
+            {
+                isSupporter: row.isSupporter ?? null,
+                supporterExpiresAt: row.supporterExpiresAt,
+            },
+            new Date(),
+        ),
     }
 }
 

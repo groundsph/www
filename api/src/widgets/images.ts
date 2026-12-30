@@ -50,5 +50,11 @@ export function sizedCoverUrl(source: string | null | undefined): string | null 
 }
 
 export function sizedAvatarUrl(source: string | null | undefined): string | null {
-    return cdnSizedImageUrl(source, WIDGET_IMAGE_WIDTHS.avatar)
+    const sized = sizedImageUrl(source, WIDGET_IMAGE_WIDTHS.avatar)
+    if (sized === null) return null
+    try {
+        return new URL(sized).protocol === "https:" ? sized : null
+    } catch {
+        return null
+    }
 }

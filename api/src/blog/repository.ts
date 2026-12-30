@@ -19,6 +19,7 @@ import {
     cafes,
 } from "@/db/schema/tables"
 import { ApiError } from "../contract/errors"
+import { isActiveSupporterRow } from "../supporters"
 import { failValidation, type DecodedCursor } from "../query"
 import {
     buildPage,
@@ -161,6 +162,7 @@ interface AuthorSummary {
     username: string
     displayName: string
     avatarUrl: string | null
+    isSupporter: boolean
 }
 
 interface CafeSummary {
@@ -199,6 +201,7 @@ export interface BlogPostView {
         id: string
         display_name: string
         avatar_url: string | null
+        is_supporter: boolean
         username: string
     } | null
     cafe: {
@@ -244,6 +247,7 @@ function mapPost(
                   id: author.id,
                   display_name: author.displayName,
                   avatar_url: author.avatarUrl,
+                  is_supporter: author.isSupporter,
                   username: author.username,
               }
             : null,
@@ -277,6 +281,8 @@ async function attachRelations(rows: PostRow[]): Promise<BlogPostView[]> {
                       username: user.username,
                       displayName: user.name,
                       avatarUrl: user.image,
+                      isSupporter: user.isSupporter,
+                      supporterExpiresAt: user.supporterExpiresAt,
                   })
                   .from(user)
                   .where(inArray(user.id, authorIds))
@@ -304,6 +310,7 @@ async function attachRelations(rows: PostRow[]): Promise<BlogPostView[]> {
             : Promise.resolve([]),
     ])
 
+    const now = new Date()
     const authorMap = new Map<string, AuthorSummary>(
         authorRows.map((row) => [
             row.id,
@@ -312,6 +319,7 @@ async function attachRelations(rows: PostRow[]): Promise<BlogPostView[]> {
                 username: row.username ?? "",
                 displayName: row.displayName,
                 avatarUrl: row.avatarUrl,
+                isSupporter: isActiveSupporterRow(row, now),
             },
         ]),
     )

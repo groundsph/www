@@ -11,6 +11,62 @@ clients must tolerate. Removing or retyping a field requires a new major version
 Compatibility aliases (for example a `data` key alongside a named array key, and snake_case +
 camelCase pagination fields such as `page_size`/`pageSize`) are retained for pre-1.0 compatibility.
 
+## 2026-12-30 — Renewals, grace period, refunds and late notices
+
+- An accepted App Store renewal for the same `originalTransactionId` now moves that one Supporter
+  payment to the new `expiresDate` instead of keeping the first purchase's end date. The endpoint and
+  the notification continue to share the same payment row per subscription.
+- A `DID_FAIL_TO_RENEW` notice with Apple's grace period (`GRACE_PERIOD`) extends the payment to the
+  transaction's `gracePeriodExpiresDate`, or to 16 days after `expiresDate` when Apple does not send
+  that field. `GET /v1/me/entitlements`, `POST /v1/me/entitlements/app-store` and the App Store notice
+  responses report `supporter.is_supporter` from the active Supporter rule, so status ends when the
+  grace period or paid period passes even before the daily cleanup runs.
+- A `DID_CHANGE_RENEWAL_STATUS` notice turning auto-renew off leaves the paid period intact. A refund
+  or revocation marks only that payment revoked, so other valid payments for the same account keep
+  their contribution; when none remain, Supporter status ends and the GroundsPH Supporter badge is
+  removed.
+- A validated notice or signed transaction whose Apple signing date is earlier than the newest one
+  already applied to that payment changes nothing, including its entitlement row. A newer purchase or
+  renewal after support ended (or was revoked) restores status on the same account, keeping one
+  payment per subscription.
+- The daily cleanup (`api/src/daily/subscriptions.ts` and the website's
+  `app/api/cron/daily/check-subscriptions/logic.ts`) continues to leave active App Store Supporters
+  with a future end date and their badge alone and clears ended ones, without consulting the payment
+  provider. `api/openapi.json` regenerated for the updated endpoint descriptions; request and
+  response shapes are unchanged.
+
+## 2026-12-30 — Verified App Store purchases grant Supporter status
+
+- New signed-in endpoint `POST /v1/me/entitlements/app-store` accepts
+  `{ "signed_transaction": "<Apple StoreKit signed transaction JWS>" }` for purchases and Restore and
+  returns the same `{ entitlements, supporter }` shape as `GET /v1/me/entitlements`. A caller with no
+  session answers `401 unauthenticated`. The transaction must be validly signed by Apple, for
+  `com.groundsph.app`, one of `com.groundsph.app.supporter.monthly` or
+  `com.groundsph.app.supporter.onemonth`, and in `Production` or `Sandbox`; anything else answers
+  `403 forbidden` with `details.reason` and changes nothing.
+- A purchase belongs to the account whose token it carries. A transaction with no usable
+  `appAccountToken` answers `422 validation_failed`, and one whose account token belongs to another
+  account answers the new published error code `403 purchase_belongs_to_another_account`; both change
+  neither account. The account token issued by `POST /v1/me/entitlements/account-token` is bound to
+  the caller, and attaching an anonymous token through `POST /v1/me/entitlements/attach` also links a
+  pre-sign-in App Store purchase and recomputes Supporter status.
+- Each accepted App Store transaction becomes one Supporter payment in `supporter_subscriptions` with
+  provider `app_store`, its Apple environment (`Production` or `Sandbox`) and Apple's signing date,
+  keyed by Apple's `originalTransactionId` so the endpoint and an App Store server notification in
+  either order, repeated, leave one payment and one result. Monthly counts until Apple's `expiresDate`;
+  One month counts for 30 days from the later of Apple's purchase time and the person's current end
+  date, fixed when first recorded. Status, end date and the GroundsPH Supporter badge are recomputed
+  from all valid payments by the shared supporter ledger rules. The existing
+  `POST /v1/inbound/webhooks/app-store` notification now feeds the same recording logic for accepted
+  notices; rejected notices and Apple's `TEST` notice still write nothing.
+- Migration `0051_app_store_supporter_payment.sql` only adds nullable `environment` and `signed_at`
+  columns to `supporter_subscriptions`; existing Buy Me a Coffee, Ko-fi and lifetime Supporters keep
+  their status and end date. `GET /v1/me/export` now carries `environment` and `signed_at` for Supporter
+  payments, and `GET /v1/platform/meta/privacy` lists provider, environment and signing date under
+  `payment_records` and names the App Store as a payment source (`updated_at` is now `2026-12-30`).
+- `api/openapi.json`, its published error-code list and the `POST /v1/me/entitlements/app-store`
+  contract are regenerated.
+
 ## 2026-12-30 — Menu OCR jobs without an existing cafe
 
 - `POST /v1/ai/ocr/jobs` no longer requires `cafe_id` or `cafe_slug`: a Menu scan started during

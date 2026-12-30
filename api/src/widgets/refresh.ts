@@ -82,7 +82,7 @@ export async function refreshUserWidgetSnapshots(
             }
 
             if (kinds.includes("activity") || kinds.includes("home")) {
-                const activity = await loadRecentActivity(client, options.userId)
+                const activity = await loadRecentActivity(client, options.userId, now)
                 const guard = activityGuard(activity)
                 if (kinds.includes("activity")) {
                     await saveSnapshot(client, {

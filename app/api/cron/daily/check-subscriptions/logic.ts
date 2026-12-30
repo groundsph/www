@@ -16,8 +16,10 @@ export interface CheckSubscriptionsResult {
  * Check for expired subscriptions (cafe and supporter)
  * Returns a result object with counts and any errors
  */
-export async function checkSubscriptions(): Promise<CheckSubscriptionsResult> {
-    const now = new Date()
+export async function checkSubscriptions(
+    options: { now?: Date } = {}
+): Promise<CheckSubscriptionsResult> {
+    const now = options.now ?? new Date()
     const errors: string[] = []
 
     // ============================================

@@ -157,6 +157,46 @@ async function createUser(label = "ai"): Promise<string> {
     return id
 }
 
+async function setSupporterStatus(
+    userId: string,
+    isSupporter: boolean,
+    supporterExpiresAt: Date | null,
+): Promise<void> {
+    await retryOnDeadlock(() => withClient(async (client) => {
+        await client.query(
+            `UPDATE "user"
+                SET is_supporter = $2, supporter_expires_at = $3
+              WHERE id = $1`,
+            [userId, isSupporter, supporterExpiresAt],
+        )
+    }))
+}
+
+async function seedUsageCounter(
+    userId: string,
+    input: {
+        used: number
+        limit: number
+        windowStartedAt: Date
+        windowEndsAt: Date
+    },
+): Promise<void> {
+    await retryOnDeadlock(() => withClient(async (client) => {
+        await client.query(
+            `INSERT INTO chat_usage_counters
+                (subject_type, subject_id, feature, window_started_at, window_ends_at, used, "limit", updated_at)
+             VALUES ('user', $1, 'chat', $2, $3, $4, $5, $2)`,
+            [
+                userId,
+                input.windowStartedAt,
+                input.windowEndsAt,
+                input.used,
+                input.limit,
+            ],
+        )
+    }))
+}
+
 async function createCafe(
     options: { isPublished?: boolean; isActive?: boolean } = {},
 ): Promise<{ id: string; slug: string }> {
@@ -1014,6 +1054,222 @@ describeDb("AI durable chat, usage and OCR", () => {
             scope: "server",
         })
         expect(usage.json.on_device).toEqual({ unlimited: true, consults_quota: false })
+    })
+
+    test("an active Supporter gets 200 Server chat messages and everyone else 30, including signed-out callers", async () => {
+        const now = new Date("2026-12-20T00:00:00.000Z")
+        const app = buildApp({ ai: { now: () => now } })
+        const free = await createUser("limit-free")
+        const active = await createUser("limit-active")
+        const lapsed = await createUser("limit-lapsed")
+        const lifetime = await createUser("limit-lifetime")
+        await setSupporterStatus(
+            active,
+            true,
+            new Date(now.getTime() + 24 * 60 * 60 * 1000),
+        )
+        await setSupporterStatus(lapsed, true, new Date(now.getTime() - 1000))
+        await setSupporterStatus(lifetime, true, null)
+
+        const activeUsage = await request(app, "GET", "/v1/ai/chat/usage", { user: active })
+        expect(activeUsage.response.status).toBe(200)
+        expect(activeUsage.json).toMatchObject({ limit: 200, used: 0, remaining: 200 })
+
+        const lifetimeUsage = await request(app, "GET", "/v1/ai/chat/usage", {
+            user: lifetime,
+        })
+        expect(lifetimeUsage.response.status).toBe(200)
+        expect(lifetimeUsage.json).toMatchObject({ limit: 200, used: 0, remaining: 200 })
+
+        const freeUsage = await request(app, "GET", "/v1/ai/chat/usage", { user: free })
+        expect(freeUsage.response.status).toBe(200)
+        expect(freeUsage.json).toMatchObject({ limit: 30, used: 0, remaining: 30 })
+
+        const lapsedUsage = await request(app, "GET", "/v1/ai/chat/usage", { user: lapsed })
+        expect(lapsedUsage.response.status).toBe(200)
+        expect(lapsedUsage.json).toMatchObject({ limit: 30, used: 0, remaining: 30 })
+
+        const deviceId = `device-${randomUUID()}`
+        createdDeviceIds.push(deviceId)
+        const deviceUsage = await request(app, "GET", "/v1/ai/chat/usage", {
+            device: deviceId,
+        })
+        expect(deviceUsage.response.status).toBe(200)
+        expect(deviceUsage.json).toMatchObject({ limit: 30, used: 0, remaining: 30 })
+    })
+
+    test("becoming a Supporter at 30 of 30 gives 170 left at once with the same reset time", async () => {
+        const now = new Date("2026-12-20T00:00:00.000Z")
+        const windowStartedAt = new Date("2026-12-19T00:00:00.000Z")
+        const windowEndsAt = new Date("2026-12-26T00:00:00.000Z")
+        const user = await createUser("upgrade")
+        await seedUsageCounter(user, {
+            used: 30,
+            limit: 30,
+            windowStartedAt,
+            windowEndsAt,
+        })
+        const app = buildApp({
+            ai: {
+                now: () => now,
+                chatGenerator: controlledGenerator({ chunks: ["ok"] }).generator,
+            },
+        })
+
+        const before = await request(app, "GET", "/v1/ai/chat/usage", { user })
+        expect(before.json).toMatchObject({
+            limit: 30,
+            used: 30,
+            remaining: 0,
+            resets_at: windowEndsAt.toISOString(),
+        })
+
+        await setSupporterStatus(
+            user,
+            true,
+            new Date(now.getTime() + 5 * 24 * 60 * 60 * 1000),
+        )
+        const after = await request(app, "GET", "/v1/ai/chat/usage", { user })
+        expect(after.json).toMatchObject({
+            limit: 200,
+            used: 30,
+            remaining: 170,
+            resets_at: windowEndsAt.toISOString(),
+            reset_at: windowEndsAt.toISOString(),
+        })
+
+        const started = await request(app, "POST", "/v1/ai/chat/messages", {
+            user,
+            body: { message: "supporter message" },
+        })
+        expect(started.response.status).toBe(202)
+        await pollMessages(app, started.json.conversation_id, user)
+        const spent = await request(app, "GET", "/v1/ai/chat/usage", { user })
+        expect(spent.json).toMatchObject({
+            limit: 200,
+            used: 31,
+            remaining: 169,
+            resets_at: windowEndsAt.toISOString(),
+        })
+    })
+
+    test("a person who has used 100 when support ends has 0 left, never negative, until the window resets", async () => {
+        const now = new Date("2026-12-20T00:00:00.000Z")
+        let currentNow = now
+        const windowStartedAt = new Date("2026-12-19T00:00:00.000Z")
+        const windowEndsAt = new Date("2026-12-26T00:00:00.000Z")
+        const user = await createUser("downgrade")
+        await setSupporterStatus(
+            user,
+            true,
+            new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000),
+        )
+        await seedUsageCounter(user, {
+            used: 100,
+            limit: 200,
+            windowStartedAt,
+            windowEndsAt,
+        })
+        const app = buildApp({
+            ai: {
+                now: () => currentNow,
+                chatGenerator: controlledGenerator({ chunks: ["ok"] }).generator,
+            },
+        })
+
+        const before = await request(app, "GET", "/v1/ai/chat/usage", { user })
+        expect(before.json).toMatchObject({ limit: 200, used: 100, remaining: 100 })
+
+        await setSupporterStatus(user, false, null)
+        const after = await request(app, "GET", "/v1/ai/chat/usage", { user })
+        expect(after.json).toMatchObject({
+            limit: 30,
+            used: 100,
+            remaining: 0,
+            resets_at: windowEndsAt.toISOString(),
+        })
+
+        const blocked = await request(app, "POST", "/v1/ai/chat/messages", {
+            user,
+            body: { message: "one too many" },
+        })
+        expect(blocked.response.status).toBe(429)
+        expect(blocked.json.error.code).toBe("quota_exhausted")
+
+        currentNow = new Date(windowEndsAt.getTime() + 1000)
+        const reset = await request(app, "GET", "/v1/ai/chat/usage", { user })
+        expect(reset.json).toMatchObject({
+            limit: 30,
+            used: 0,
+            remaining: 30,
+            resets_at: new Date(
+                currentNow.getTime() + 7 * 24 * 60 * 60 * 1000,
+            ).toISOString(),
+        })
+    })
+
+    test("a limit saved on an existing counter row does not override the current one", async () => {
+        const now = new Date("2026-12-20T00:00:00.000Z")
+        const windowStartedAt = new Date("2026-12-19T00:00:00.000Z")
+        const windowEndsAt = new Date("2026-12-26T00:00:00.000Z")
+        const app = buildApp({ ai: { now: () => now } })
+
+        const free = await createUser("saved-limit-free")
+        await seedUsageCounter(free, {
+            used: 1,
+            limit: 500,
+            windowStartedAt,
+            windowEndsAt,
+        })
+        const freeUsage = await request(app, "GET", "/v1/ai/chat/usage", { user: free })
+        expect(freeUsage.json).toMatchObject({ limit: 30, used: 1, remaining: 29 })
+
+        const supporter = await createUser("saved-limit-supporter")
+        await setSupporterStatus(
+            supporter,
+            true,
+            new Date(now.getTime() + 24 * 60 * 60 * 1000),
+        )
+        await seedUsageCounter(supporter, {
+            used: 1,
+            limit: 30,
+            windowStartedAt,
+            windowEndsAt,
+        })
+        const supporterUsage = await request(app, "GET", "/v1/ai/chat/usage", {
+            user: supporter,
+        })
+        expect(supporterUsage.json).toMatchObject({ limit: 200, used: 1, remaining: 199 })
+    })
+
+    test("on-device chat still uses no messages for a Supporter", async () => {
+        const now = new Date("2026-12-20T00:00:00.000Z")
+        const user = await createUser("supporter-on-device")
+        await setSupporterStatus(
+            user,
+            true,
+            new Date(now.getTime() + 24 * 60 * 60 * 1000),
+        )
+        const app = buildApp({
+            ai: {
+                now: () => now,
+                chatGenerator: controlledGenerator({ chunks: ["local"] }).generator,
+            },
+        })
+
+        const started = await request(app, "POST", "/v1/ai/chat/messages", {
+            user,
+            body: { message: "on device", scope: "on_device" },
+        })
+        expect(started.response.status).toBe(202)
+        await pollMessages(app, started.json.conversation_id, user)
+        const usage = await request(app, "GET", "/v1/ai/chat/usage", { user })
+        expect(usage.json).toMatchObject({
+            limit: 200,
+            used: 0,
+            remaining: 200,
+            scope: "server",
+        })
     })
 
     test("the scope names the server and an on-device request never decrements the counter", async () => {

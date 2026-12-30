@@ -253,7 +253,18 @@ function compareSchemas(
             } else {
                 const afterKeys = new Set(afterVariants.map(stableStringify))
                 for (const variant of beforeVariants) {
-                    if (!afterKeys.has(stableStringify(variant))) {
+                    if (afterKeys.has(stableStringify(variant))) continue
+                    const hasCompatibleExtension = afterVariants.some((afterVariant) => {
+                        const variantChanges: SpecDiffChange[] = []
+                        compareSchemas(
+                            variant,
+                            afterVariant,
+                            `${path}.${combiner}`,
+                            variantChanges,
+                        )
+                        return variantChanges.length === 0
+                    })
+                    if (!hasCompatibleExtension) {
                         add(
                             changes,
                             `${path}.${combiner}`,

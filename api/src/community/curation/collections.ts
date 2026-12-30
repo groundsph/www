@@ -69,6 +69,8 @@ const PUBLIC_COLLECTION_COLUMNS = {
     authorUsername: user.username,
     authorName: user.name,
     authorImage: user.image,
+    authorIsSupporter: user.isSupporter,
+    authorSupporterExpiresAt: user.supporterExpiresAt,
 } as const
 
 type CollectionListRow = {
@@ -89,6 +91,8 @@ type CollectionListRow = {
     authorUsername: string | null
     authorName: string | null
     authorImage: string | null
+    authorIsSupporter: boolean | null
+    authorSupporterExpiresAt: Date | null
 }
 
 export interface CollectionItem {
@@ -104,6 +108,8 @@ export function mapCollectionListItem(row: CollectionListRow) {
                   username: row.authorUsername,
                   name: row.authorName,
                   image: row.authorImage,
+                  isSupporter: row.authorIsSupporter,
+                  supporterExpiresAt: row.authorSupporterExpiresAt,
               }
             : null,
         row.userId,
@@ -322,6 +328,8 @@ export interface CollectionDetailRow {
     authorUsername: string | null
     authorName: string | null
     authorImage: string | null
+    authorIsSupporter: boolean | null
+    authorSupporterExpiresAt: Date | null
 }
 
 async function selectCollectionDetail(id: string) {
@@ -344,6 +352,8 @@ async function selectCollectionDetail(id: string) {
             authorUsername: user.username,
             authorName: user.name,
             authorImage: user.image,
+            authorIsSupporter: user.isSupporter,
+            authorSupporterExpiresAt: user.supporterExpiresAt,
         })
         .from(collections)
         .leftJoin(user, eq(collections.userId, user.id))
@@ -372,6 +382,8 @@ async function selectCollectionDetailBySlug(slug: string) {
             authorUsername: user.username,
             authorName: user.name,
             authorImage: user.image,
+            authorIsSupporter: user.isSupporter,
+            authorSupporterExpiresAt: user.supporterExpiresAt,
         })
         .from(collections)
         .leftJoin(user, eq(collections.userId, user.id))
@@ -482,6 +494,8 @@ export async function getCollectionBySlug(
             username: row.authorUsername,
             name: row.authorName,
             image: row.authorImage,
+            isSupporter: row.authorIsSupporter,
+            supporterExpiresAt: row.authorSupporterExpiresAt,
         },
         row.userId,
     )

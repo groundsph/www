@@ -628,6 +628,7 @@ describe.skipIf(databaseUrl === null)("app reads", () => {
                 display_name: "Account Test",
                 username: reviewer.username,
                 avatar_url: null,
+                is_supporter: false,
             }
             expect(mine.author).toEqual(author)
             expect(mine.review.author).toEqual(author)

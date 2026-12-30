@@ -25,6 +25,7 @@ import {
     userFollows,
 } from "@/db/schema"
 import { omitTestCafes, publicCafeConditions } from "@/utils/filters"
+import { isActiveSupporterRow } from "../supporters"
 import { selectFavoriteSpots } from "@/utils/profile/favorite-spots"
 import {
     readBadgeDefinitions,
@@ -150,6 +151,7 @@ export async function readPublicProfile(userId: string) {
         .limit(1)
 
     if (!profile) return null
+    const now = new Date()
 
     const badges = await db
         .select(badgeAssignmentColumns)
@@ -164,7 +166,7 @@ export async function readPublicProfile(userId: string) {
         avatar_url: profile.image,
         bio: profile.bio,
         role: profile.role,
-        is_supporter: profile.isSupporter,
+        is_supporter: isActiveSupporterRow(profile, now),
         support_since: iso(profile.supportSince),
         supporter_expires_at: iso(profile.supporterExpiresAt),
         total_contribution: profile.totalContribution,
@@ -344,6 +346,8 @@ export async function readUserCrawls(
             authorUsername: user.username,
             authorDisplayName: user.name,
             authorAvatarUrl: user.image,
+            authorIsSupporter: user.isSupporter,
+            authorSupporterExpiresAt: user.supporterExpiresAt,
         })
         .from(cafeCrawls)
         .innerJoin(user, eq(cafeCrawls.userId, user.id))
@@ -371,6 +375,7 @@ export async function readUserCrawls(
         id: row.id,
     })
     const page = buildPage(rows, parsed.limit, cursorFor)
+    const now = new Date()
     return {
         data: page.data.map((row) => ({
             id: row.id,
@@ -391,6 +396,7 @@ export async function readUserCrawls(
                 username: row.authorUsername ?? "",
                 displayName: row.authorDisplayName,
                 avatarUrl: row.authorAvatarUrl,
+                is_supporter: isActiveSupporterRow(row, now, "author"),
             },
         })),
         page: page.page,
@@ -583,6 +589,8 @@ export async function readFollowList(
             username: user.username,
             displayName: user.name,
             avatarUrl: user.image,
+            isSupporter: user.isSupporter,
+            supporterExpiresAt: user.supporterExpiresAt,
             followId: userFollows.id,
             followCreatedAt: userFollows.createdAt,
         })
@@ -607,12 +615,14 @@ export async function readFollowList(
         id: row.followId,
     })
     const page = buildPage(rows, parsed.limit, cursorFor)
+    const now = new Date()
     return {
         data: page.data.map((row) => ({
             id: row.id,
             username: row.username ?? "",
             displayName: row.displayName,
             avatarUrl: row.avatarUrl,
+            is_supporter: isActiveSupporterRow(row, now),
         })),
         page: page.page,
     }

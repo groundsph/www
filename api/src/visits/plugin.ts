@@ -1,5 +1,10 @@
 import { Elysia, t } from "elysia"
 import { evaluatePresence, type PresenceSample } from "./presence"
+import {
+    readRecapMonth,
+    readRecapMonths,
+    readVisitStats,
+} from "./recap"
 import { ApiError } from "../contract/errors"
 import type { Viewer } from "../identity"
 import { failValidation } from "../query"
@@ -17,19 +22,6 @@ import {
 export interface VisitsOptions {
     /** Injectable clock for deterministic Manila day-boundary tests. */
     now?: () => Date
-}
-
-interface RouteHeaders {
-    [key: string]: string | number | undefined
-}
-
-interface VisitsRouteContext {
-    params: Record<string, string>
-    query: Record<string, unknown>
-    body: unknown
-    request: Request
-    viewer: Viewer | null
-    set: { headers: RouteHeaders; status?: number | string }
 }
 
 function recordOf(value: unknown): Record<string, unknown> {
@@ -50,7 +42,8 @@ function stringField(
     return null
 }
 
-function requireViewer(viewer: Viewer | null | undefined): Viewer {
+function requireViewer(context: unknown): Viewer {
+    const viewer = (context as { viewer?: Viewer | null }).viewer
     if (!viewer) throw new ApiError("unauthenticated")
     return viewer
 }
@@ -343,6 +336,7 @@ const todayCompanionSchema = t.Object({
     username: t.String(),
     display_name: t.String(),
     avatar_url: nullableString,
+    is_supporter: t.Optional(t.Boolean()),
 })
 
 const todayVisitSchema = t.Object({
@@ -358,6 +352,70 @@ const todayResponseSchema = t.Object({
     visit: t.Union([todayVisitSchema, t.Null()]),
 })
 
+const recapCafeSchema = t.Object({
+    id: t.String(),
+    name: t.String(),
+    slug: t.String(),
+    thumbnail: nullableString,
+    visit_count: t.Number(),
+})
+
+const recapSummarySchema = t.Object({
+    month: t.String(),
+    visits: t.Number(),
+    cafes: t.Number(),
+    cities: t.Number(),
+    new_cafes: t.Number(),
+    most_visited_cafe: recapCafeSchema,
+})
+
+const recapMonthSchema = t.Object({
+    ...recapSummarySchema.properties,
+    passport_cafes: t.Array(recapCafeSchema),
+})
+
+const recapMonthsResponseSchema = t.Object({
+    months: t.Array(recapSummarySchema),
+})
+
+const weekdayVisitsSchema = t.Object({
+    mon: t.Number(),
+    tue: t.Number(),
+    wed: t.Number(),
+    thu: t.Number(),
+    fri: t.Number(),
+    sat: t.Number(),
+    sun: t.Number(),
+})
+
+const visitStatsResponseSchema = t.Object({
+    visit_count: t.Number(),
+    visits_needed: t.Number(),
+    weekday_visits: t.Optional(weekdayVisitsSchema),
+    top_weekday: t.Optional(
+        t.Union([
+            t.Literal("mon"),
+            t.Literal("tue"),
+            t.Literal("wed"),
+            t.Literal("thu"),
+            t.Literal("fri"),
+            t.Literal("sat"),
+            t.Literal("sun"),
+        ]),
+    ),
+    busiest_window: t.Optional(
+        t.Object({
+            start_hour: t.Number(),
+            end_hour: t.Number(),
+            visit_count: t.Number(),
+        }),
+    ),
+    first_visit_share: t.Optional(t.Number()),
+    cities: t.Optional(t.Number()),
+    longest_week_streak: t.Optional(t.Number()),
+    regulars: t.Optional(t.Array(recapCafeSchema)),
+})
+
 export function visitsPlugin(options: VisitsOptions = {}) {
     const clock = options.now ?? (() => new Date())
 
@@ -365,7 +423,7 @@ export function visitsPlugin(options: VisitsOptions = {}) {
         .post(
             "/v1/visits/presence/sessions",
             async (context: any) => {
-                const viewer = requireViewer(context.viewer)
+                const viewer = requireViewer(context)
                 const body = recordOf(context.body)
                 const cafeIdentifier = requireCafeIdentifier(body)
                 const verdict = parseVerdict(body)
@@ -400,7 +458,7 @@ export function visitsPlugin(options: VisitsOptions = {}) {
         .post(
             "/v1/visits/presence/samples",
             async (context: any) => {
-                const viewer = requireViewer(context.viewer)
+                const viewer = requireViewer(context)
                 const body = recordOf(context.body)
                 const cafeIdentifier = requireCafeIdentifier(body)
                 const rawSamples = Array.isArray(body.samples)
@@ -501,7 +559,7 @@ export function visitsPlugin(options: VisitsOptions = {}) {
         .post(
             "/v1/visits",
             async (context: any) => {
-                const viewer = requireViewer(context.viewer)
+                const viewer = requireViewer(context)
                 const body = recordOf(context.body)
                 const visitToken =
                     stringField(body, "visit_token", "visitToken", "token") ??
@@ -538,7 +596,7 @@ export function visitsPlugin(options: VisitsOptions = {}) {
         .patch(
             "/v1/visits/:id",
             async (context: any) => {
-                const viewer = requireViewer(context.viewer)
+                const viewer = requireViewer(context)
                 const body = recordOf(context.body)
                 const companionIds = parseOptionalCompanionIds(body)
                 return (await updateVisitCompanions({
@@ -563,7 +621,7 @@ export function visitsPlugin(options: VisitsOptions = {}) {
         .get(
             "/v1/visits/today/:slug",
             async (context: any) => {
-                const viewer = requireViewer(context.viewer)
+                const viewer = requireViewer(context)
                 return (await getTodayVisit(
                     viewer.id,
                     String(context.params?.slug ?? ""),
@@ -578,6 +636,57 @@ export function visitsPlugin(options: VisitsOptions = {}) {
                     tags: ["visits"],
                     summary:
                         "The caller's Visit at a cafe today, in Philippine time",
+                },
+            },
+        )
+        .get(
+            "/v1/me/recap",
+            async (context) => {
+                const viewer = requireViewer(context)
+                return readRecapMonths(viewer.id, clock())
+            },
+            {
+                response: { 200: recapMonthsResponseSchema },
+                auth: "session",
+                detail: {
+                    tags: ["me"],
+                    summary:
+                        "Finished Manila months with a Visit, newest first",
+                },
+            },
+        )
+        .get(
+            "/v1/me/recap/:month",
+            async (context) => {
+                const viewer = requireViewer(context)
+                return readRecapMonth(
+                    viewer.id,
+                    String(context.params?.month ?? ""),
+                    clock(),
+                )
+            },
+            {
+                params: t.Object({ month: t.String({ maxLength: 16 }) }),
+                response: { 200: recapMonthSchema },
+                auth: "session",
+                detail: {
+                    tags: ["me"],
+                    summary: "One finished Manila month of the caller's Visits",
+                },
+            },
+        )
+        .get(
+            "/v1/me/visit-stats",
+            async (context) => {
+                const viewer = requireViewer(context)
+                return readVisitStats(viewer.id, clock())
+            },
+            {
+                response: { 200: visitStatsResponseSchema },
+                auth: "session",
+                detail: {
+                    tags: ["me"],
+                    summary: "The caller's all-time Visit stats, for Supporters",
                 },
             },
         )

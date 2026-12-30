@@ -16,6 +16,7 @@ import {
     type DecodedCursor,
     type PageInfo,
 } from "../query"
+import { isActiveSupporterRow } from "../supporters"
 import { queryRows } from "./database"
 import {
     cafeFilterBindingKey,
@@ -487,6 +488,8 @@ interface ContributorRow {
     username: string | null
     name: string
     image: string | null
+    is_supporter: boolean | null
+    supporter_expires_at: Date | null
 }
 
 async function loadContributor(
@@ -496,10 +499,11 @@ async function loadContributor(
     username: string
     display_name: string
     avatar_url: string | null
+    is_supporter: boolean
 } | null> {
     if (!userId) return null
     const rows = await queryRows<ContributorRow>(
-        `SELECT id, username, name, image
+        `SELECT id, username, name, image, is_supporter, supporter_expires_at
          FROM "user"
          WHERE id = $1
          LIMIT 1`,
@@ -512,6 +516,7 @@ async function loadContributor(
         username: row.username ?? "",
         display_name: row.name,
         avatar_url: row.image,
+        is_supporter: isActiveSupporterRow(row),
     }
 }
 
@@ -522,6 +527,7 @@ export interface CafeDetail extends ReturnType<typeof mapCafeRow> {
         username: string
         display_name: string
         avatar_url: string | null
+        is_supporter: boolean
     } | null
 }
 
@@ -636,6 +642,8 @@ interface ReviewRow {
     author_display_name: string | null
     author_username: string | null
     author_avatar_url: string | null
+    author_is_supporter: boolean | null
+    author_supporter_expires_at: Date | null
 }
 
 interface InteractionRow {
@@ -652,6 +660,8 @@ interface OwnerResponseRow {
     updated_at: Date | string | null
     owner_display_name: string | null
     owner_avatar_url: string | null
+    owner_is_supporter: boolean | null
+    owner_supporter_expires_at: Date | null
 }
 
 export async function getCafeReviewsForDetail(
@@ -673,7 +683,9 @@ export async function getCafeReviewsForDetail(
                     r.pinned_at,
                     u.name AS author_display_name,
                     u.username AS author_username,
-                    u.image AS author_avatar_url
+                    u.image AS author_avatar_url,
+                    u.is_supporter AS author_is_supporter,
+                    u.supporter_expires_at AS author_supporter_expires_at
              FROM reviews r
              LEFT JOIN "user" u ON u.id = r.user_id
              WHERE r.cafe_id = $1 AND r.status = 'published'
@@ -696,9 +708,14 @@ export async function getCafeReviewsForDetail(
             response_text: string
             created_at: string | null
             updated_at: string | null
-            owner: { display_name: string; avatar_url: string | null }
+            owner: {
+                display_name: string
+                avatar_url: string | null
+                is_supporter: boolean
+            }
         }
     >()
+    const now = new Date()
 
     if (reviewIds.length > 0) {
         const [interactionRows, responseRows] = await Promise.all([
@@ -711,7 +728,9 @@ export async function getCafeReviewsForDetail(
             queryRows<OwnerResponseRow>(
                 `SELECT r.review_id, r.id, r.response, r.created_at, r.updated_at,
                         u.name AS owner_display_name,
-                        u.image AS owner_avatar_url
+                        u.image AS owner_avatar_url,
+                        u.is_supporter AS owner_is_supporter,
+                        u.supporter_expires_at AS owner_supporter_expires_at
                  FROM owner_review_responses r
                  LEFT JOIN "user" u ON u.id = r.owner_id
                  WHERE r.review_id = ANY($1::uuid[])`,
@@ -735,6 +754,7 @@ export async function getCafeReviewsForDetail(
                 owner: {
                     display_name: row.owner_display_name ?? "",
                     avatar_url: row.owner_avatar_url,
+                    is_supporter: isActiveSupporterRow(row, now, "owner"),
                 },
             })
         }
@@ -756,6 +776,7 @@ export async function getCafeReviewsForDetail(
             display_name: row.author_display_name ?? "",
             username: row.author_username ?? "",
             avatar_url: row.author_avatar_url,
+            is_supporter: isActiveSupporterRow(row, now, "author"),
         },
         owner_response: responses.get(row.id) ?? null,
     }))
@@ -780,6 +801,8 @@ interface ContributionRow {
     author_username: string | null
     author_display_name: string | null
     author_avatar_url: string | null
+    author_is_supporter: boolean | null
+    author_supporter_expires_at: Date | null
 }
 
 export async function getCafeContributionsForDetail(
@@ -792,7 +815,9 @@ export async function getCafeContributionsForDetail(
                 u.id AS author_id,
                 u.username AS author_username,
                 u.name AS author_display_name,
-                u.image AS author_avatar_url
+                u.image AS author_avatar_url,
+                u.is_supporter AS author_is_supporter,
+                u.supporter_expires_at AS author_supporter_expires_at
          FROM contribution_logs c
          LEFT JOIN "user" u ON u.id = c.user_id
          WHERE c.cafe_id = $1
@@ -801,6 +826,7 @@ export async function getCafeContributionsForDetail(
         [cafeId, limit],
     )
 
+    const now = new Date()
     return rows.map((row) => ({
         id: row.id,
         user_id: row.user_id,
@@ -813,6 +839,7 @@ export async function getCafeContributionsForDetail(
             username: row.author_username ?? "",
             display_name: row.author_display_name ?? "",
             avatar_url: row.author_avatar_url,
+            is_supporter: isActiveSupporterRow(row, now, "author"),
         },
     }))
 }
@@ -822,6 +849,8 @@ interface VisitorRow {
     username: string | null
     display_name: string
     avatar_url: string | null
+    is_supporter: boolean | null
+    supporter_expires_at: Date | null
     visited_at: Date | string
 }
 
@@ -840,7 +869,8 @@ export async function getCafeVisitsForDetail(cafeId: string) {
         ),
         queryRows<VisitorRow>(
             `SELECT v.user_id, u.username, u.name AS display_name,
-                    u.image AS avatar_url, v.visited_at
+                    u.image AS avatar_url, u.is_supporter,
+                    u.supporter_expires_at, v.visited_at
              FROM cafe_visits v
              INNER JOIN "user" u ON u.id = v.user_id
              WHERE v.cafe_id = $1
@@ -854,6 +884,7 @@ export async function getCafeVisitsForDetail(cafeId: string) {
 
     const totalVisits = Number(statsRows[0]?.total_visits ?? 0)
     const uniqueVisitors = Number(statsRows[0]?.unique_visitors ?? 0)
+    const now = new Date()
     const visitors = visitorRows.map((row) => ({
         userId: row.user_id,
         username: row.username ?? "",
@@ -864,6 +895,7 @@ export async function getCafeVisitsForDetail(cafeId: string) {
         display_name: row.display_name,
         avatar_url: row.avatar_url,
         visited_at: toIso(row.visited_at),
+        is_supporter: isActiveSupporterRow(row, now),
     }))
 
     return {

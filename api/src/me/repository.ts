@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import type { Pool } from "pg"
 import { getPgPool as getPool } from "../pg"
 import { normalizeAllergens } from "@/utils/allergens"
+import { isActiveSupporterRow } from "../supporters"
 import { toPublicProfile } from "./profile-projection"
 import type {
     MeApiKey,
@@ -49,7 +50,7 @@ function mapProfile(row: Record<string, unknown>): MeProfile {
         avatar_url: nullableString(row.image),
         bio: nullableString(row.bio),
         role: String(row.role),
-        is_supporter: Boolean(row.is_supporter),
+        is_supporter: isActiveSupporterRow(row),
         support_since: iso(row.support_since),
         supporter_expires_at: iso(row.supporter_expires_at),
         total_contribution: Number(row.total_contribution ?? 0),

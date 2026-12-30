@@ -9,6 +9,7 @@ import {
     getMonthWindow,
     parseYearMonth,
 } from "../manila"
+import { isActiveSupporterRow } from "../supporters"
 import { isCafeOpenNow } from "../tools/time"
 import {
     WIDGET_ACTIVITY_LIMIT,
@@ -379,7 +380,12 @@ export interface ActivityItem {
     id?: string
     type: "visit" | "review"
     action: "visit" | "review"
-    user: { username: string; display_name: string; avatar_url?: string | null }
+    user: {
+        username: string
+        display_name: string
+        avatar_url?: string | null
+        is_supporter: boolean
+    }
     cafe: { slug: string; name: string; thumbnail_url?: string | null }
     at: string
     rating?: number | null
@@ -395,6 +401,8 @@ interface ActivityRow {
     username: string | null
     display_name: string | null
     avatar_url: string | null
+    is_supporter: boolean | null
+    supporter_expires_at: Date | string | null
     cafe_slug: string
     cafe_name: string
     cafe_thumbnail: string | null
@@ -404,7 +412,7 @@ function cleanRating(value: number | null): number | null {
     return value === null ? null : Number(value)
 }
 
-function mapActivityRow(row: ActivityRow): ActivityItem {
+function mapActivityRow(row: ActivityRow, now: Date): ActivityItem {
     const item: ActivityItem = {
         id: String(row.id),
         type: row.action,
@@ -413,6 +421,7 @@ function mapActivityRow(row: ActivityRow): ActivityItem {
             username: cleanText(row.username, 50),
             display_name: cleanText(row.display_name, 60),
             avatar_url: sizedAvatarUrl(row.avatar_url),
+            is_supporter: isActiveSupporterRow(row, now),
         },
         cafe: {
             slug: cleanText(row.cafe_slug, 80),
@@ -440,6 +449,7 @@ export function copyActivityItem(item: ActivityItem): ActivityItem {
             username: item.user.username,
             display_name: item.user.display_name,
             avatar_url: item.user.avatar_url ?? null,
+            is_supporter: item.user.is_supporter,
         },
         cafe: {
             slug: item.cafe.slug,
@@ -458,10 +468,12 @@ export function copyActivityItem(item: ActivityItem): ActivityItem {
 export async function loadRecentActivity(
     client: Client,
     viewerId: string,
+    now: Date,
     limit: number = WIDGET_ACTIVITY_LIMIT,
 ): Promise<ActivityItem[]> {
     const result = await client.query<ActivityRow>(
-        `SELECT action, id, at, rating, comment, username, display_name, avatar_url, cafe_slug, cafe_name, cafe_thumbnail
+        `SELECT action, id, at, rating, comment, username, display_name, avatar_url,
+                is_supporter, supporter_expires_at, cafe_slug, cafe_name, cafe_thumbnail
          FROM (
             SELECT
                 'visit'::text AS action,
@@ -472,6 +484,8 @@ export async function loadRecentActivity(
                 u.username AS username,
                 u.name AS display_name,
                 u.image AS avatar_url,
+                u.is_supporter AS is_supporter,
+                u.supporter_expires_at AS supporter_expires_at,
                 c.slug AS cafe_slug,
                 c.name AS cafe_name,
                 c.thumbnail AS cafe_thumbnail
@@ -499,6 +513,8 @@ export async function loadRecentActivity(
                 u.username AS username,
                 u.name AS display_name,
                 u.image AS avatar_url,
+                u.is_supporter AS is_supporter,
+                u.supporter_expires_at AS supporter_expires_at,
                 c.slug AS cafe_slug,
                 c.name AS cafe_name,
                 c.thumbnail AS cafe_thumbnail
@@ -523,7 +539,7 @@ export async function loadRecentActivity(
         [viewerId, limit],
     )
 
-    return result.rows.map(mapActivityRow)
+    return result.rows.map((row) => mapActivityRow(row, now))
 }
 
 export interface BlogWidgetItem {
@@ -816,10 +832,12 @@ interface ActivityPoolRow extends ActivityRow {
 
 export async function loadRecentActivityPool(
     client: Client,
+    now: Date,
     limit: number = 1000,
 ): Promise<ActivityPoolItem[]> {
     const result = await client.query<ActivityPoolRow>(
-        `SELECT action, id, at, rating, comment, actor_id, is_private, username, display_name, avatar_url, cafe_slug, cafe_name, cafe_thumbnail
+        `SELECT action, id, at, rating, comment, actor_id, is_private, username, display_name, avatar_url,
+                is_supporter, supporter_expires_at, cafe_slug, cafe_name, cafe_thumbnail
          FROM (
             SELECT
                 'visit'::text AS action,
@@ -832,6 +850,8 @@ export async function loadRecentActivityPool(
                 u.username AS username,
                 u.name AS display_name,
                 u.image AS avatar_url,
+                u.is_supporter AS is_supporter,
+                u.supporter_expires_at AS supporter_expires_at,
                 c.slug AS cafe_slug,
                 c.name AS cafe_name,
                 c.thumbnail AS cafe_thumbnail
@@ -852,6 +872,8 @@ export async function loadRecentActivityPool(
                 u.username AS username,
                 u.name AS display_name,
                 u.image AS avatar_url,
+                u.is_supporter AS is_supporter,
+                u.supporter_expires_at AS supporter_expires_at,
                 c.slug AS cafe_slug,
                 c.name AS cafe_name,
                 c.thumbnail AS cafe_thumbnail
@@ -867,7 +889,7 @@ export async function loadRecentActivityPool(
         [limit],
     )
     return result.rows.map((row) => ({
-        ...mapActivityRow(row),
+        ...mapActivityRow(row, now),
         actorId: row.actor_id,
         isPrivate: Boolean(row.is_private),
     }))

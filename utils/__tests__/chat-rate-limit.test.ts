@@ -67,9 +67,20 @@ const resetStore = () => {
 }
 
 // Import functions after mocking
-const { incrementChatUsage, getChatRemaining } = await import(
+const { incrementChatUsage, getChatRemaining, checkChatLimit, isActiveSupporter } = await import(
     "@/utils/chat-rate-limit"
 )
+
+const activeSupporter = {
+    isSupporter: true,
+    supporterExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+}
+const lifetimeSupporter = { isSupporter: true, supporterExpiresAt: null }
+const lapsedSupporter = {
+    isSupporter: true,
+    supporterExpiresAt: new Date(Date.now() - 1000),
+}
+const nonSupporter = { isSupporter: false, supporterExpiresAt: null }
 
 describe("chat-rate-limit", () => {
     beforeEach(() => {
@@ -141,5 +152,78 @@ describe("chat-rate-limit", () => {
 
         expect(await getChatRemaining(sessionA)).toBe(28)
         expect(await getChatRemaining(sessionB)).toBe(29)
+    })
+
+    it("gives 200 per window to an active Supporter", async () => {
+        const sessionId = "supporter-session"
+        expect(await getChatRemaining(sessionId, activeSupporter)).toBe(200)
+        for (let i = 0; i < 200; i++) {
+            await incrementChatUsage(sessionId, activeSupporter)
+        }
+        expect(await getChatRemaining(sessionId, activeSupporter)).toBe(0)
+        await expect(incrementChatUsage(sessionId, activeSupporter)).rejects.toThrow()
+    })
+
+    it("gives 30 to a Supporter whose end date has passed even while the flag is true", async () => {
+        const sessionId = "lapsed-supporter-session"
+        expect(await getChatRemaining(sessionId, lapsedSupporter)).toBe(30)
+        expect(isActiveSupporter(lapsedSupporter)).toBe(false)
+    })
+
+    it("gives a lifetime Supporter 200", async () => {
+        const sessionId = "lifetime-supporter-session"
+        expect(await getChatRemaining(sessionId, lifetimeSupporter)).toBe(200)
+        expect(isActiveSupporter(lifetimeSupporter)).toBe(true)
+    })
+
+    it("gives 30 to everyone else, including signed-out sessions", async () => {
+        const sessionId = "non-supporter-session"
+        expect(await getChatRemaining(sessionId, nonSupporter)).toBe(30)
+        expect(await getChatRemaining(sessionId)).toBe(30)
+    })
+
+    it("becoming a Supporter at 30 of 30 gives 170 left at once with the same window", async () => {
+        const sessionId = "upgrade-session"
+        const windowStartedAt = new Date(Date.now() - 60_000)
+        mockRateLimitStore.set(sessionId, {
+            sessionId,
+            usedCount: 30,
+            windowStartedAt,
+            updatedAt: windowStartedAt,
+        })
+
+        expect(await getChatRemaining(sessionId, nonSupporter)).toBe(0)
+        expect(await getChatRemaining(sessionId, activeSupporter)).toBe(170)
+
+        await incrementChatUsage(sessionId, activeSupporter)
+        expect(await getChatRemaining(sessionId, activeSupporter)).toBe(169)
+        expect(mockRateLimitStore.get(sessionId)?.windowStartedAt).toEqual(windowStartedAt)
+    })
+
+    it("a person who has used 100 when support ends has 0 left, never negative, until the window resets", async () => {
+        const sessionId = "downgrade-session"
+        mockRateLimitStore.set(sessionId, {
+            sessionId,
+            usedCount: 100,
+            windowStartedAt: new Date(Date.now() - 60_000),
+            updatedAt: new Date(),
+        })
+
+        expect(await getChatRemaining(sessionId, nonSupporter)).toBe(0)
+        expect(await checkChatLimit(sessionId, nonSupporter)).toEqual({
+            canSend: false,
+            remaining: 0,
+        })
+        expect(await getChatRemaining(sessionId, activeSupporter)).toBe(100)
+
+        const eightDaysAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000)
+        mockRateLimitStore.set(sessionId, {
+            sessionId,
+            usedCount: 100,
+            windowStartedAt: eightDaysAgo,
+            updatedAt: eightDaysAgo,
+        })
+        expect(await getChatRemaining(sessionId, nonSupporter)).toBe(30)
+        expect(await getChatRemaining(sessionId, activeSupporter)).toBe(200)
     })
 })

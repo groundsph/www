@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto"
 import type { PoolClient } from "pg"
 import { getPgPool as getPool } from "../pg"
 import { ApiError } from "../contract/errors"
+import { isActiveSupporterRow } from "../supporters"
 import { publicCafeWhere } from "../explore/filters"
 import { getManilaDayWindow } from "../manila"
 import { refreshUserWidgetSnapshots } from "../widgets/refresh"
@@ -834,6 +835,7 @@ export async function getTodayVisit(
             username: string
             display_name: string
             avatar_url: string | null
+            is_supporter: boolean
         }> = []
         if (companionIds.length > 0) {
             const users = await client.query<{
@@ -841,8 +843,10 @@ export async function getTodayVisit(
                 username: string | null
                 name: string
                 image: string | null
+                is_supporter: boolean | null
+                supporter_expires_at: Date | null
             }>(
-                `SELECT id, username, name, image
+                `SELECT id, username, name, image, is_supporter, supporter_expires_at
                    FROM "user"
                   WHERE id = ANY($1::uuid[])`,
                 [companionIds],
@@ -855,6 +859,7 @@ export async function getTodayVisit(
                         username: row.username ?? "",
                         display_name: row.name,
                         avatar_url: row.image,
+                        is_supporter: isActiveSupporterRow(row, now),
                     },
                 ]),
             )

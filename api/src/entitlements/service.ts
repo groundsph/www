@@ -1,12 +1,28 @@
-import { and, desc, eq, isNull } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull } from "drizzle-orm"
 import {
     appStoreNotifications,
     entitlementAccountTokens,
     entitlements,
+    supporterSubscriptions,
     user,
 } from "../../../db/schema"
 import { ApiError } from "../contract/errors"
-import { isUuid, type AppStoreNotification } from "./app-store"
+import { isActiveSupporter, recomputeSupporterForUser } from "../supporters"
+import { refreshUserWidgetSnapshots } from "../widgets/refresh"
+import {
+    appStoreNotificationRejectionReason,
+    appStoreTransactionRejectionReason,
+    isUuid,
+    type AppStoreNotification,
+    type AppStoreTransaction,
+} from "./app-store"
+import {
+    APP_STORE_PROVIDER,
+    appStoreGracePeriodEnd,
+    appStoreProductKind,
+    oneMonthSupporterExpiresAt,
+    recordAppStorePayment,
+} from "./app-store-ledger"
 import { withEntitlementsDatabase } from "./database"
 
 export type EntitlementStatus = "active" | "expired" | "revoked"
@@ -95,10 +111,14 @@ export async function readEntitlements(
             .where(eq(user.id, userId))
             .limit(1)
 
+        const supporterStatus = {
+            isSupporter: Boolean(supporterRow?.isSupporter),
+            supporterExpiresAt: supporterRow?.supporterExpiresAt ?? null,
+        }
         return {
             entitlements: rows.map((row) => toEntitlementView(row, now)),
             supporter: {
-                is_supporter: Boolean(supporterRow?.isSupporter),
+                is_supporter: isActiveSupporter(supporterStatus, now),
                 support_since: supporterRow?.supportSince
                     ? supporterRow.supportSince.toISOString()
                     : null,
@@ -148,7 +168,7 @@ export async function attachAccountToken(
         })
     }
     const normalized = accountToken.toLowerCase()
-    return withEntitlementsDatabase(databaseUrl, async (db) => {
+    const outcome = await withEntitlementsDatabase(databaseUrl, async (db) => {
         return db.transaction(async (tx) => {
             const [tokenRow] = await tx
                 .select({
@@ -183,14 +203,117 @@ export async function attachAccountToken(
                         isNull(entitlements.userId),
                     ),
                 )
-                .returning({ id: entitlements.id })
-            return { attached_count: attached.length }
+                .returning({
+                    id: entitlements.id,
+                    originalTransactionId: entitlements.originalTransactionId,
+                    productId: entitlements.productId,
+                })
+            let refreshUserId: string | null = null
+            const transactionIds = attached
+                .map((row) => row.originalTransactionId)
+                .filter((id): id is string => id !== null)
+            if (transactionIds.length > 0) {
+                const productByTransactionId = new Map<string, string>()
+                for (const row of attached) {
+                    if (row.originalTransactionId) {
+                        productByTransactionId.set(
+                            row.originalTransactionId,
+                            row.productId,
+                        )
+                    }
+                }
+                const linked = await tx
+                    .update(supporterSubscriptions)
+                    .set({ userId })
+                    .where(
+                        and(
+                            eq(supporterSubscriptions.provider, APP_STORE_PROVIDER),
+                            isNull(supporterSubscriptions.userId),
+                            inArray(
+                                supporterSubscriptions.externalTransactionId,
+                                transactionIds,
+                            ),
+                        ),
+                    )
+                    .returning({
+                        id: supporterSubscriptions.id,
+                        externalTransactionId:
+                            supporterSubscriptions.externalTransactionId,
+                        supporterExpiresAt:
+                            supporterSubscriptions.supporterExpiresAt,
+                        createdAt: supporterSubscriptions.createdAt,
+                    })
+                if (linked.length > 0) {
+                    const oneMonthRows = linked
+                        .filter((row) => {
+                            const productId = row.externalTransactionId
+                                ? productByTransactionId.get(
+                                      row.externalTransactionId,
+                                  )
+                                : undefined
+                            return (
+                                productId !== undefined &&
+                                appStoreProductKind(productId) === "one_month"
+                            )
+                        })
+                        .sort(
+                            (a, b) =>
+                                (a.createdAt?.getTime() ?? 0) -
+                                (b.createdAt?.getTime() ?? 0),
+                        )
+                    if (oneMonthRows.length > 0) {
+                        const [account] = await tx
+                            .select({
+                                supporterExpiresAt: user.supporterExpiresAt,
+                            })
+                            .from(user)
+                            .where(eq(user.id, userId))
+                            .for("update")
+                            .limit(1)
+                        let currentEnd = account?.supporterExpiresAt ?? null
+                        for (const row of oneMonthRows) {
+                            const nextExpires = oneMonthSupporterExpiresAt(
+                                row.createdAt ?? now,
+                                currentEnd,
+                            )
+                            if (
+                                row.supporterExpiresAt?.getTime() !==
+                                nextExpires.getTime()
+                            ) {
+                                await tx
+                                    .update(supporterSubscriptions)
+                                    .set({ supporterExpiresAt: nextExpires })
+                                    .where(
+                                        eq(supporterSubscriptions.id, row.id),
+                                    )
+                            }
+                            if (
+                                currentEnd === null ||
+                                nextExpires.getTime() > currentEnd.getTime()
+                            ) {
+                                currentEnd = nextExpires
+                            }
+                        }
+                    }
+                    const recomputed = await recomputeSupporterForUser(tx, userId, {
+                        now,
+                    })
+                    if (recomputed?.badgeAwarded || recomputed?.badgeRemoved) {
+                        refreshUserId = userId
+                    }
+                }
+            }
+            return { attached_count: attached.length, refreshUserId }
         })
     })
+    if (outcome.refreshUserId) {
+        await refreshJourneySnapshot(databaseUrl, outcome.refreshUserId)
+    }
+    return { attached_count: outcome.attached_count }
 }
 
 export interface ApplyNotificationResult {
-    accepted: true
+    accepted: boolean
     duplicate: boolean
     notification_type: string
     notification_uuid: string
@@ -199,13 +322,118 @@ export interface ApplyNotificationResult {
 
 const REVOKING_NOTIFICATION_TYPES = new Set(["REFUND", "REVOKE"])
 
+async function refreshJourneySnapshot(
+    databaseUrl: string | undefined,
+    userId: string,
+): Promise<void> {
+    try {
+        await refreshUserWidgetSnapshots({
+            userId,
+            kinds: ["journey"],
+            databaseUrl,
+        })
+    } catch (error) {
+        console.error("[api] widget snapshot refresh failed", error)
+    }
+}
+
+interface EntitlementMergeExisting {
+    expiresAt: Date | null
+    revokedAt: Date | null
+    revocationReason: string | null
+}
+
+interface EntitlementMergeInput {
+    existing: EntitlementMergeExisting | null
+    incomingExpiresAt: Date | null
+    isExpiration: boolean
+    isRevoked: boolean
+    revokedAt: Date | null
+    revocationReason: string | null
+    clearsRevocation: boolean
+    now: Date
+}
+
+interface EntitlementMerge {
+    expiresAt: Date | null
+    revokedAt: Date | null
+    revocationReason: string | null
+}
+
+function mergeEntitlement(input: EntitlementMergeInput): EntitlementMerge {
+    const { existing, incomingExpiresAt } = input
+    let expiresAt = incomingExpiresAt
+    if (existing) {
+        if (input.isExpiration) {
+            expiresAt = incomingExpiresAt
+        } else if (incomingExpiresAt) {
+            expiresAt =
+                existing.expiresAt &&
+                existing.expiresAt.getTime() > incomingExpiresAt.getTime()
+                    ? existing.expiresAt
+                    : incomingExpiresAt
+        } else {
+            expiresAt = existing.expiresAt
+        }
+    }
+    const revokedAt = input.isRevoked
+        ? (input.revokedAt ?? existing?.revokedAt ?? input.now)
+        : input.clearsRevocation
+          ? null
+          : (existing?.revokedAt ?? null)
+    const revocationReason = input.isRevoked
+        ? (input.revocationReason ?? existing?.revocationReason ?? null)
+        : input.clearsRevocation
+          ? null
+          : (existing?.revocationReason ?? null)
+    return { expiresAt, revokedAt, revocationReason }
+}
+
+function incomingEntitlementExpiresAt(
+    transaction: AppStoreTransaction,
+    options: { isExpiration: boolean; inGracePeriod: boolean; now: Date },
+): Date | null {
+    if (options.inGracePeriod) {
+        return appStoreGracePeriodEnd(transaction)
+    }
+    if (transaction.expiresDate) return transaction.expiresDate
+    return options.isExpiration ? options.now : null
+}
+
+interface NotificationOutcome {
+    result: ApplyNotificationResult
+    refreshUserId: string | null
+}
+
 export async function applyAppStoreNotification(
     databaseUrl: string | undefined,
     notification: AppStoreNotification,
     now: Date = new Date(),
 ): Promise<ApplyNotificationResult> {
-    return withEntitlementsDatabase(databaseUrl, async (db) => {
-        return db.transaction(async (tx) => {
+    const rejection = appStoreNotificationRejectionReason(notification)
+    if (rejection !== null) {
+        console.warn(
+            `[api] App Store notification rejected: ${JSON.stringify({
+                notification_type: notification.notificationType,
+                notification_uuid: notification.notificationUuid,
+                reason: rejection,
+                bundle_id: notification.bundleId,
+                environment: notification.environment,
+                transaction_bundle_id: notification.transaction?.bundleId ?? null,
+                transaction_product_id: notification.transaction?.productId ?? null,
+                transaction_environment: notification.transaction?.environment ?? null,
+            })}`,
+        )
+        return {
+            accepted: false,
+            duplicate: false,
+            notification_type: notification.notificationType,
+            notification_uuid: notification.notificationUuid,
+            entitlement_id: null,
+        }
+    }
+    const outcome = await withEntitlementsDatabase(databaseUrl, async (db) => {
+        return db.transaction(async (tx): Promise<NotificationOutcome> => {
             const inserted = await tx
                 .insert(appStoreNotifications)
                 .values({
@@ -239,22 +467,28 @@ export async function applyAppStoreNotification(
                           .limit(1)
                     : []
                 return {
-                    accepted: true as const,
-                    duplicate: true,
-                    notification_type: notification.notificationType,
-                    notification_uuid: notification.notificationUuid,
-                    entitlement_id: existing[0]?.id ?? null,
+                    result: {
+                        accepted: true as const,
+                        duplicate: true,
+                        notification_type: notification.notificationType,
+                        notification_uuid: notification.notificationUuid,
+                        entitlement_id: existing[0]?.id ?? null,
+                    },
+                    refreshUserId: null,
                 }
             }
 
             const transaction = notification.transaction
             if (!transaction) {
                 return {
-                    accepted: true as const,
-                    duplicate: false,
-                    notification_type: notification.notificationType,
-                    notification_uuid: notification.notificationUuid,
-                    entitlement_id: null,
+                    result: {
+                        accepted: true as const,
+                        duplicate: false,
+                        notification_type: notification.notificationType,
+                        notification_uuid: notification.notificationUuid,
+                        entitlement_id: null,
+                    },
+                    refreshUserId: null,
                 }
             }
 
@@ -282,9 +516,14 @@ export async function applyAppStoreNotification(
             const revocationReason = isRevoked
                 ? (transaction.revocationReason ?? notification.notificationType)
                 : null
-            const incomingExpires =
-                transaction.expiresDate ??
-                (notification.notificationType === "EXPIRED" ? now : null)
+            const isExpiration = notification.notificationType === "EXPIRED"
+            const inGracePeriod =
+                notification.notificationType === "DID_FAIL_TO_RENEW" &&
+                notification.subtype !== "DO_NOT_GRACE_PERIOD"
+            const clearsRevocation =
+                !isRevoked &&
+                (notification.notificationType === "SUBSCRIBED" ||
+                    notification.notificationType === "DID_RENEW")
 
             const [existing] = await tx
                 .select({
@@ -303,25 +542,48 @@ export async function applyAppStoreNotification(
                     ),
                 )
                 .limit(1)
+            const nextUserId = existing?.userId ?? tokenUserId ?? null
 
-            if (existing) {
-                let nextExpires = existing.expiresAt
-                if (notification.notificationType === "EXPIRED") {
-                    nextExpires = incomingExpires
-                } else if (incomingExpires) {
-                    nextExpires =
-                        existing.expiresAt &&
-                        existing.expiresAt.getTime() > incomingExpires.getTime()
-                            ? existing.expiresAt
-                            : incomingExpires
+            const recorded = await recordAppStorePayment(tx, {
+                transaction,
+                userId: nextUserId,
+                signedAt: notification.signedDate ?? transaction.signedDate ?? now,
+                revokedAt,
+                now,
+                inGracePeriod,
+                clearsRevocation,
+            })
+
+            if (!recorded.applied) {
+                return {
+                    result: {
+                        accepted: true as const,
+                        duplicate: false,
+                        notification_type: notification.notificationType,
+                        notification_uuid: notification.notificationUuid,
+                        entitlement_id: existing?.id ?? null,
+                    },
+                    refreshUserId: null,
                 }
-                const nextRevokedAt = isRevoked
-                    ? (revokedAt ?? existing.revokedAt ?? now)
-                    : existing.revokedAt
-                const nextReason = isRevoked
-                    ? (revocationReason ?? existing.revocationReason)
-                    : existing.revocationReason
-                const nextUserId = existing.userId ?? tokenUserId ?? null
+            }
+
+            const incomingExpires = incomingEntitlementExpiresAt(transaction, {
+                isExpiration,
+                inGracePeriod,
+                now,
+            })
+            const merged = mergeEntitlement({
+                existing: existing ?? null,
+                incomingExpiresAt: incomingExpires,
+                isExpiration,
+                isRevoked,
+                revokedAt,
+                revocationReason,
+                clearsRevocation,
+                now,
+            })
+            let entitlementId: string
+            if (existing) {
                 const nextToken =
                     existing.appAccountToken ?? transaction.appAccountToken ?? null
 
@@ -331,45 +593,218 @@ export async function applyAppStoreNotification(
                         userId: nextUserId,
                         appAccountToken: nextToken,
                         productId: transaction.productId,
-                        expiresAt: nextExpires,
-                        revokedAt: nextRevokedAt,
-                        revocationReason: nextReason,
+                        expiresAt: merged.expiresAt,
+                        revokedAt: merged.revokedAt,
+                        revocationReason: merged.revocationReason,
                         updatedAt: now,
                     })
                     .where(eq(entitlements.id, existing.id))
+                entitlementId = existing.id
+            } else {
+                const [created] = await tx
+                    .insert(entitlements)
+                    .values({
+                        userId: tokenUserId,
+                        productId: transaction.productId,
+                        source: "iap",
+                        appAccountToken: transaction.appAccountToken,
+                        originalTransactionId: transaction.originalTransactionId,
+                        expiresAt: merged.expiresAt,
+                        revokedAt: merged.revokedAt,
+                        revocationReason: merged.revocationReason,
+                        createdAt: now,
+                        updatedAt: now,
+                    })
+                    .returning({ id: entitlements.id })
+                entitlementId = created.id
+            }
 
-                return {
+            return {
+                result: {
                     accepted: true as const,
                     duplicate: false,
                     notification_type: notification.notificationType,
                     notification_uuid: notification.notificationUuid,
-                    entitlement_id: existing.id,
-                }
-            }
-
-            const [created] = await tx
-                .insert(entitlements)
-                .values({
-                    userId: tokenUserId,
-                    productId: transaction.productId,
-                    source: "iap",
-                    appAccountToken: transaction.appAccountToken,
-                    originalTransactionId: transaction.originalTransactionId,
-                    expiresAt: incomingExpires,
-                    revokedAt,
-                    revocationReason,
-                    createdAt: now,
-                    updatedAt: now,
-                })
-                .returning({ id: entitlements.id })
-
-            return {
-                accepted: true as const,
-                duplicate: false,
-                notification_type: notification.notificationType,
-                notification_uuid: notification.notificationUuid,
-                entitlement_id: created.id,
+                    entitlement_id: entitlementId,
+                },
+                refreshUserId:
+                    recorded.badgeAwarded || recorded.badgeRemoved
+                        ? recorded.userId
+                        : null,
             }
         })
     })
+    if (outcome.refreshUserId) {
+        await refreshJourneySnapshot(databaseUrl, outcome.refreshUserId)
+    }
+    return outcome.result
+}
+
+export async function submitAppStoreTransaction(
+    databaseUrl: string | undefined,
+    userId: string,
+    transaction: AppStoreTransaction,
+    now: Date = new Date(),
+): Promise<EntitlementsRead> {
+    const rejection = appStoreTransactionRejectionReason(transaction)
+    if (rejection !== null) {
+        throw new ApiError("forbidden", {
+            message: "The App Store transaction is not accepted for GroundsPH.",
+            details: { reason: rejection },
+        })
+    }
+    const outcome = await withEntitlementsDatabase(databaseUrl, async (db) => {
+        return db.transaction(async (tx) => {
+            const token = transaction.appAccountToken
+            if (!token) {
+                throw new ApiError("validation_failed", {
+                    details: {
+                        issues: [
+                            {
+                                path: "app_account_token",
+                                message:
+                                    "The transaction must carry the signed-in account's token.",
+                            },
+                        ],
+                    },
+                })
+            }
+            const [tokenRow] = await tx
+                .select({
+                    id: entitlementAccountTokens.id,
+                    userId: entitlementAccountTokens.userId,
+                })
+                .from(entitlementAccountTokens)
+                .where(eq(entitlementAccountTokens.id, token))
+                .limit(1)
+            if (!tokenRow || !tokenRow.userId) {
+                throw new ApiError("validation_failed", {
+                    details: {
+                        issues: [
+                            {
+                                path: "app_account_token",
+                                message:
+                                    "The account token is not usable for this purchase.",
+                            },
+                        ],
+                    },
+                })
+            }
+            if (tokenRow.userId !== userId) {
+                throw new ApiError("purchase_belongs_to_another_account", {
+                    message: "This purchase belongs to another account.",
+                })
+            }
+
+            const [existingEntitlement] = await tx
+                .select({
+                    id: entitlements.id,
+                    userId: entitlements.userId,
+                    expiresAt: entitlements.expiresAt,
+                    revokedAt: entitlements.revokedAt,
+                    revocationReason: entitlements.revocationReason,
+                })
+                .from(entitlements)
+                .where(
+                    eq(
+                        entitlements.originalTransactionId,
+                        transaction.originalTransactionId,
+                    ),
+                )
+                .limit(1)
+            if (existingEntitlement?.userId && existingEntitlement.userId !== userId) {
+                throw new ApiError("purchase_belongs_to_another_account", {
+                    message: "This purchase belongs to another account.",
+                })
+            }
+            const [existingPayment] = await tx
+                .select({
+                    id: supporterSubscriptions.id,
+                    userId: supporterSubscriptions.userId,
+                })
+                .from(supporterSubscriptions)
+                .where(
+                    eq(
+                        supporterSubscriptions.externalTransactionId,
+                        transaction.originalTransactionId,
+                    ),
+                )
+                .limit(1)
+            if (existingPayment?.userId && existingPayment.userId !== userId) {
+                throw new ApiError("purchase_belongs_to_another_account", {
+                    message: "This purchase belongs to another account.",
+                })
+            }
+
+            const isRevoked = transaction.revocationDate !== null
+            const revokedAt = isRevoked ? transaction.revocationDate : null
+            const revocationReason = isRevoked ? transaction.revocationReason : null
+            const inGracePeriod = transaction.gracePeriodExpiresDate !== null
+
+            const recorded = await recordAppStorePayment(tx, {
+                transaction,
+                userId,
+                signedAt: transaction.signedDate ?? now,
+                revokedAt,
+                now,
+                inGracePeriod,
+                clearsRevocation: !isRevoked,
+            })
+
+            if (recorded.applied) {
+                const merged = mergeEntitlement({
+                    existing: existingEntitlement ?? null,
+                    incomingExpiresAt: incomingEntitlementExpiresAt(transaction, {
+                        isExpiration: false,
+                        inGracePeriod,
+                        now,
+                    }),
+                    isExpiration: false,
+                    isRevoked,
+                    revokedAt,
+                    revocationReason,
+                    clearsRevocation: !isRevoked,
+                    now,
+                })
+                if (existingEntitlement) {
+                    await tx
+                        .update(entitlements)
+                        .set({
+                            userId,
+                            appAccountToken: token,
+                            productId: transaction.productId,
+                            expiresAt: merged.expiresAt,
+                            revokedAt: merged.revokedAt,
+                            revocationReason: merged.revocationReason,
+                            updatedAt: now,
+                        })
+                        .where(eq(entitlements.id, existingEntitlement.id))
+                } else {
+                    await tx.insert(entitlements).values({
+                        userId,
+                        productId: transaction.productId,
+                        source: "iap",
+                        appAccountToken: token,
+                        originalTransactionId: transaction.originalTransactionId,
+                        expiresAt: merged.expiresAt,
+                        revokedAt: merged.revokedAt,
+                        revocationReason: merged.revocationReason,
+                        createdAt: now,
+                        updatedAt: now,
+                    })
+                }
+            }
+            return {
+                refreshUserId:
+                    recorded.applied &&
+                    (recorded.badgeAwarded || recorded.badgeRemoved)
+                        ? recorded.userId
+                        : null,
+            }
+        })
+    })
+    if (outcome.refreshUserId) {
+        await refreshJourneySnapshot(databaseUrl, outcome.refreshUserId)
+    }
+    return readEntitlements(databaseUrl, userId, now)
 }

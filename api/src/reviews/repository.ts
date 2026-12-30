@@ -15,6 +15,7 @@ import { ApiError } from "../contract/errors"
 import { getDatabase } from "../db"
 import { failValidation } from "../query"
 import { publicCafeConditions } from "../tools/filters"
+import { isActiveSupporterRow } from "../supporters"
 import { earnedBadgeNames } from "../manage/badge-rules"
 import {
     expireUserWidgetSnapshots,
@@ -164,6 +165,7 @@ export interface RecentReviewItem {
         display_name: string
         username: string
         avatar_url: string | null
+        is_supporter: boolean
     }
     cafe: {
         name: string
@@ -696,6 +698,8 @@ export async function getUserReviewForCafe(
             authorDisplayName: user.name,
             authorUsername: user.username,
             authorAvatarUrl: user.image,
+            authorIsSupporter: user.isSupporter,
+            authorSupporterExpiresAt: user.supporterExpiresAt,
         })
         .from(reviews)
         .innerJoin(user, eq(reviews.userId, user.id))
@@ -713,6 +717,11 @@ export async function getUserReviewForCafe(
             display_name: row.authorDisplayName ?? "",
             username: row.authorUsername ?? "",
             avatar_url: row.authorAvatarUrl ?? null,
+            is_supporter: isActiveSupporterRow(
+                row,
+                new Date(),
+                "author",
+            ),
         },
     }
     return { success: true, ...view, review: view, data: view }
@@ -1101,6 +1110,7 @@ export async function getRecentReviews(
 ): Promise<RecentReviewItem[]> {
     const limit = input.limit ?? 6
     const db = getDatabase()
+    const now = new Date()
     const rows = await db
         .select({
             id: reviews.id,
@@ -1110,6 +1120,8 @@ export async function getRecentReviews(
             authorDisplayName: user.name,
             authorUsername: user.username,
             authorAvatarUrl: user.image,
+            authorIsSupporter: user.isSupporter,
+            authorSupporterExpiresAt: user.supporterExpiresAt,
             cafeName: cafes.name,
             cafeSlug: cafes.slug,
             cafeThumbnail: cafes.thumbnail,
@@ -1135,6 +1147,7 @@ export async function getRecentReviews(
             display_name: row.authorDisplayName ?? "",
             username: row.authorUsername ?? "",
             avatar_url: row.authorAvatarUrl ?? null,
+            is_supporter: isActiveSupporterRow(row, now, "author"),
         },
         cafe: {
             name: row.cafeName,

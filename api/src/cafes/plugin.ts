@@ -106,6 +106,7 @@ const contributorSchema = t.Union([
         username: t.String(),
         display_name: t.String(),
         avatar_url: nullableString,
+        is_supporter: t.Optional(t.Boolean()),
     }),
     t.Null(),
 ])
@@ -296,6 +297,7 @@ const authorSchema = t.Object({
     display_name: t.String(),
     username: t.String(),
     avatar_url: nullableString,
+    is_supporter: t.Optional(t.Boolean()),
 })
 
 const ownerResponseSchema = t.Object({
@@ -306,6 +308,7 @@ const ownerResponseSchema = t.Object({
     owner: t.Object({
         display_name: t.String(),
         avatar_url: nullableString,
+        is_supporter: t.Optional(t.Boolean()),
     }),
 })
 
@@ -363,6 +366,7 @@ const contributionSchema = t.Object({
         username: t.String(),
         display_name: t.String(),
         avatar_url: nullableString,
+        is_supporter: t.Optional(t.Boolean()),
     }),
 })
 
@@ -381,6 +385,7 @@ const visitorSchema = t.Object({
     display_name: t.String(),
     avatar_url: nullableString,
     visited_at: nullableString,
+    is_supporter: t.Optional(t.Boolean()),
 })
 
 const cafeVisitsResponseSchema = t.Object({

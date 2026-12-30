@@ -11,6 +11,7 @@ import {
 } from "../query"
 import { queryRows, withTransaction } from "./database"
 import { publicCafeWhere } from "../explore/filters"
+import { isActiveSupporterRow } from "../supporters"
 import {
     getCafeContributionsForDetail,
     getCafeMenuItemsForDetail,
@@ -98,6 +99,8 @@ interface ReviewRow {
     author_display_name: string | null
     author_username: string | null
     author_avatar_url: string | null
+    author_is_supporter: boolean | null
+    author_supporter_expires_at: Date | null
     cursor_created_at: string | null
 }
 
@@ -115,6 +118,8 @@ interface OwnerResponseRow {
     updated_at: Date | string | null
     owner_display_name: string | null
     owner_avatar_url: string | null
+    owner_is_supporter: boolean | null
+    owner_supporter_expires_at: Date | null
 }
 
 function toIso(value: unknown): string | null {
@@ -159,7 +164,11 @@ async function loadReviewRelations(reviewIds: string[]): Promise<{
             response_text: string
             created_at: string | null
             updated_at: string | null
-            owner: { display_name: string; avatar_url: string | null }
+            owner: {
+                display_name: string
+                avatar_url: string | null
+                is_supporter: boolean
+            }
         }
     >
 }> {
@@ -174,9 +183,14 @@ async function loadReviewRelations(reviewIds: string[]): Promise<{
             response_text: string
             created_at: string | null
             updated_at: string | null
-            owner: { display_name: string; avatar_url: string | null }
+            owner: {
+                display_name: string
+                avatar_url: string | null
+                is_supporter: boolean
+            }
         }
     >()
+    const now = new Date()
     if (reviewIds.length === 0) return { interactions, responses }
 
     const [interactionRows, responseRows] = await Promise.all([
@@ -189,7 +203,9 @@ async function loadReviewRelations(reviewIds: string[]): Promise<{
         queryRows<OwnerResponseRow>(
             `SELECT r.review_id, r.id, r.response, r.created_at, r.updated_at,
                     u.name AS owner_display_name,
-                    u.image AS owner_avatar_url
+                    u.image AS owner_avatar_url,
+                    u.is_supporter AS owner_is_supporter,
+                    u.supporter_expires_at AS owner_supporter_expires_at
                FROM owner_review_responses r
                LEFT JOIN "user" u ON u.id = r.owner_id
               WHERE r.review_id = ANY($1::uuid[])`,
@@ -214,6 +230,7 @@ async function loadReviewRelations(reviewIds: string[]): Promise<{
             owner: {
                 display_name: row.owner_display_name ?? "",
                 avatar_url: row.owner_avatar_url,
+                is_supporter: isActiveSupporterRow(row, now, "owner"),
             },
         })
     }
@@ -224,6 +241,7 @@ async function mapReviewRows(rows: ReviewRow[]) {
     const { interactions, responses } = await loadReviewRelations(
         rows.map((row) => row.id),
     )
+    const now = new Date()
     return rows.map((row) => ({
         id: row.id,
         rating: row.rating,
@@ -240,6 +258,7 @@ async function mapReviewRows(rows: ReviewRow[]) {
             display_name: row.author_display_name ?? "",
             username: row.author_username ?? "",
             avatar_url: row.author_avatar_url,
+            is_supporter: isActiveSupporterRow(row, now, "author"),
         },
         owner_response: responses.get(row.id) ?? null,
     }))
@@ -295,6 +314,8 @@ export async function listCafeReviewsBySlug(
                     u.name AS author_display_name,
                     u.username AS author_username,
                     u.image AS author_avatar_url,
+                    u.is_supporter AS author_is_supporter,
+                    u.supporter_expires_at AS author_supporter_expires_at,
                     to_char(
                         r.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'

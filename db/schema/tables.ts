@@ -516,6 +516,8 @@ export const supporterSubscriptions = pgTable("supporter_subscriptions", {
     supporterExpiresAt: timestamp("supporter_expires_at", { withTimezone: true }),
     isLifetime: boolean("is_lifetime").notNull().default(false),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    environment: text("environment"),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 })
 

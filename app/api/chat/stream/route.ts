@@ -1,8 +1,15 @@
 import { NextRequest } from "next/server"
+import { eq } from "drizzle-orm"
 import { runChatStream } from "@/utils/ai/chat-stream"
 import { getCurrentUser } from "@/lib/auth"
+import { db } from "@/db"
+import { user as userTable } from "@/db/schema/auth"
 import { getOrCreateChatSessionId } from "@/utils/chat-session"
-import { checkChatLimit, incrementChatUsage } from "@/utils/chat-rate-limit"
+import {
+    checkChatLimit,
+    incrementChatUsage,
+    type ChatSupporterStatus,
+} from "@/utils/chat-rate-limit"
 import { getChatEnabled } from "@/utils/feature-flags"
 import { chatContextSchema } from "@/utils/types/chat"
 import { moderateMessage } from "@/utils/chat-moderation"
@@ -51,9 +58,21 @@ export async function POST(request: NextRequest) {
         // Get user and session
         const user = await getCurrentUser()
         const sessionId = user?.id ?? (await getOrCreateChatSessionId(null))
+        let supporterStatus: ChatSupporterStatus | null = null
+        if (user) {
+            const [row] = await db
+                .select({
+                    isSupporter: userTable.isSupporter,
+                    supporterExpiresAt: userTable.supporterExpiresAt,
+                })
+                .from(userTable)
+                .where(eq(userTable.id, user.id))
+                .limit(1)
+            supporterStatus = row ?? null
+        }
 
         // Check rate limit
-        const { canSend, remaining } = await checkChatLimit(sessionId)
+        const { canSend, remaining } = await checkChatLimit(sessionId, supporterStatus)
         if (!canSend) {
             return new Response(
                 JSON.stringify({ type: "error", error: "Rate limit exceeded" }),
@@ -86,7 +105,7 @@ export async function POST(request: NextRequest) {
                     })
 
                     // Increment usage after successful completion
-                    await incrementChatUsage(sessionId)
+                    await incrementChatUsage(sessionId, supporterStatus)
 
                     // Mark conversation as ended
                     await endConversation(conversationId)

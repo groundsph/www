@@ -199,7 +199,7 @@ export async function materialiseWidgetSnapshots(
         const leaderboard = await loadLeaderboard(client, now)
         const activities =
             kinds.includes("activity") || kinds.includes("home")
-                ? await loadRecentActivityPool(client)
+                ? await loadRecentActivityPool(client, now)
                 : []
 
         const follows = await client.query<{

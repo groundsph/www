@@ -94,6 +94,7 @@ const activityItemSchema = t.Object({
         username: t.String(),
         display_name: t.String(),
         avatar_url: t.Optional(nullableString),
+        is_supporter: t.Optional(t.Boolean()),
     }),
     cafe: t.Object({
         slug: t.String(),
@@ -383,7 +384,9 @@ function hasCurrentSnapshotFields(
                 isRecord(item) &&
                 "excerpt" in item &&
                 isRecord(item.cafe) &&
-                "thumbnail_url" in item.cafe,
+                "thumbnail_url" in item.cafe &&
+                isRecord(item.user) &&
+                "is_supporter" in item.user,
         )
     }
     if (!Array.isArray(payload.activity) || !Array.isArray(payload.leaderboard)) {
@@ -393,7 +396,11 @@ function hasCurrentSnapshotFields(
         return false
     }
     const activityOk = payload.activity.every(
-        (item) => isRecord(item) && "excerpt" in item,
+        (item) =>
+            isRecord(item) &&
+            "excerpt" in item &&
+            isRecord(item.user) &&
+            "is_supporter" in item.user,
     )
     const leaderboardOk = payload.leaderboard.every(
         (entry) =>
@@ -433,6 +440,7 @@ async function computeWithSnapshot(
                     kind: input.kind,
                     payload: cached.payload,
                     guard: cached.guard,
+                    now: input.now,
                 })
             } catch (error) {
                 console.error("[api] widget snapshot validation failed", error)
@@ -535,7 +543,7 @@ export function widgetsPlugin(options: WidgetOptions = {}) {
         userId: string,
         at: Date,
     ): Promise<SnapshotComputation> => {
-        const activity = await loadRecentActivity(client, userId)
+        const activity = await loadRecentActivity(client, userId, at)
         return {
             payload: await computeHomeWidgetPayload(client, { now: at, activity }),
             guard: activityGuard(activity),
@@ -547,7 +555,7 @@ export function widgetsPlugin(options: WidgetOptions = {}) {
         userId: string,
         at: Date,
     ): Promise<SnapshotComputation> => {
-        const activity = await loadRecentActivity(client, userId)
+        const activity = await loadRecentActivity(client, userId, at)
         return {
             payload: buildActivityPayload({ now: at, activity }),
             guard: activityGuard(activity),

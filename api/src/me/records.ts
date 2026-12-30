@@ -18,6 +18,7 @@ import {
 import { getDatabase } from "../db"
 import { refreshUserWidgetSnapshots } from "../widgets/refresh"
 import { ApiError } from "../contract/errors"
+import { isActiveSupporterRow } from "../supporters"
 import { isStaffRole, type Viewer } from "../identity"
 import { apiPath } from "../platform"
 import {
@@ -227,6 +228,7 @@ const mallVerificationFields = {
             username: nullableString,
             display_name: t.String(),
             avatar_url: nullableString,
+            is_supporter: t.Optional(t.Boolean()),
         }),
         t.Null(),
     ]),
@@ -756,6 +758,8 @@ async function mallVerificationForCafe(viewer: Viewer, slug: string) {
             submitterUsername: user.username,
             submitterName: user.name,
             submitterAvatar: user.image,
+            submitterIsSupporter: user.isSupporter,
+            submitterSupporterExpiresAt: user.supporterExpiresAt,
         })
         .from(mallCafeVerifications)
         .leftJoin(user, eq(mallCafeVerifications.submittedBy, user.id))
@@ -806,6 +810,11 @@ async function mallVerificationForCafe(viewer: Viewer, slug: string) {
                   username: row.submitterUsername ?? null,
                   display_name: row.submitterName ?? "",
                   avatar_url: row.submitterAvatar ?? null,
+                  is_supporter: isActiveSupporterRow(
+                      row,
+                      new Date(),
+                      "submitter",
+                  ),
               }
             : null,
         linked_branch: linkedBranch,

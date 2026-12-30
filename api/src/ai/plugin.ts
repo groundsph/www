@@ -140,7 +140,9 @@ const usageQuerySchema = t.Object({
 })
 
 const usageResponseSchema = t.Object({
-    limit: t.Number(),
+    limit: t.Number({
+        description: "200 for an active Supporter, otherwise 30.",
+    }),
     used: t.Number(),
     remaining: t.Number(),
     window: t.String(),
@@ -483,6 +485,8 @@ export function aiPlugin(options: AiOptions = {}) {
                 detail: {
                     tags: ["ai"],
                     summary: "Read the server chat allowance (on-device chat is unlimited)",
+                    description:
+                        "Reports 200 Server chat messages per rolling 7 days for an active Supporter (the stored Supporter flag is true and the end date is empty or still ahead) and 30 for everyone else, including signed-out callers. The limit is judged at each message and a saved counter limit never overrides it.",
                 },
             } as any,
         )

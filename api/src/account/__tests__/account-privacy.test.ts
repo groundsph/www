@@ -705,6 +705,81 @@ describe("account deletion", () => {
             })
         }
     )
+
+    test.skipIf(databaseUrl === null)(
+        "deleting an account detaches App Store supporter payments like other supporter payments",
+        async () => {
+            const fixture = await seedFixture()
+            const app = appFor(fixture)
+            const paymentId = randomUUID()
+            const externalTransactionId = `otx-${paymentId}`
+            const signedAt = new Date("2027-01-10T00:00:00.000Z")
+            const expiresAt = new Date("2027-02-10T00:00:00.000Z")
+            await withClient(databaseUrl!, async (client) => {
+                await client.query(
+                    `INSERT INTO supporter_subscriptions
+                        (id, user_id, provider, external_transaction_id, email, from_name,
+                         amount, currency, is_subscription, is_lifetime, supporter_expires_at,
+                         environment, signed_at, created_at)
+                     VALUES ($1, $2, 'app_store', $3, $4, 'App Store', 149, 'PHP', true, false,
+                             $5, 'Sandbox', $6, $6)`,
+                    [
+                        paymentId,
+                        fixture.userId,
+                        externalTransactionId,
+                        `person-${fixture.userId}@example.test`,
+                        expiresAt,
+                        signedAt,
+                    ],
+                )
+            })
+            fixture.supporterPaymentIds.push(paymentId)
+
+            const response = await app.handle(
+                deleteRequest({ confirm: "DELETE", password: fixture.password }),
+            )
+            expect(response.status).toBe(200)
+
+            await withClient(databaseUrl!, async (client) => {
+                const userRow = await client.query<{
+                    is_supporter: boolean
+                    support_since: Date | null
+                    supporter_expires_at: Date | null
+                }>(
+                    `SELECT is_supporter, support_since, supporter_expires_at
+                       FROM "user"
+                      WHERE id = $1`,
+                    [fixture.userId],
+                )
+                expect(userRow.rows[0]?.is_supporter).toBe(false)
+                expect(userRow.rows[0]?.support_since).toBeNull()
+                expect(userRow.rows[0]?.supporter_expires_at).toBeNull()
+
+                const payment = await client.query<{
+                    user_id: string | null
+                    provider: string
+                    external_transaction_id: string | null
+                    environment: string | null
+                    signed_at: Date | null
+                }>(
+                    `SELECT user_id, provider, external_transaction_id, environment, signed_at
+                       FROM supporter_subscriptions
+                      WHERE id = $1`,
+                    [paymentId],
+                )
+                expect(payment.rowCount).toBe(1)
+                expect(payment.rows[0]?.user_id).toBeNull()
+                expect(payment.rows[0]?.provider).toBe("app_store")
+                expect(payment.rows[0]?.external_transaction_id).toBe(
+                    externalTransactionId,
+                )
+                expect(payment.rows[0]?.environment).toBe("Sandbox")
+                expect(new Date(payment.rows[0]!.signed_at!).toISOString()).toBe(
+                    signedAt.toISOString(),
+                )
+            })
+        },
+    )
 })
 
 describe("account export", () => {
@@ -855,6 +930,55 @@ describe("account export", () => {
     )
 
     test.skipIf(databaseUrl === null)(
+        "the export includes App Store supporter payments with their provider, environment and signing date",
+        async () => {
+            const fixture = await seedFixture()
+            const app = appFor(fixture)
+            const paymentId = randomUUID()
+            const externalTransactionId = `otx-${paymentId}`
+            const signedAt = new Date("2027-01-10T00:00:00.000Z")
+            const expiresAt = new Date("2027-02-10T00:00:00.000Z")
+            await withClient(databaseUrl!, async (client) => {
+                await client.query(
+                    `INSERT INTO supporter_subscriptions
+                        (id, user_id, provider, external_transaction_id, email, from_name,
+                         amount, currency, is_subscription, is_lifetime, supporter_expires_at,
+                         environment, signed_at, created_at)
+                     VALUES ($1, $2, 'app_store', $3, $4, 'App Store', 149, 'PHP', true, false,
+                             $5, 'Sandbox', $6, $6)`,
+                    [
+                        paymentId,
+                        fixture.userId,
+                        externalTransactionId,
+                        `person-${fixture.userId}@example.test`,
+                        expiresAt,
+                        signedAt,
+                    ],
+                )
+            })
+            fixture.supporterPaymentIds.push(paymentId)
+
+            const response = await app.handle(
+                new Request("http://localhost/v1/me/export"),
+            )
+            expect(response.status).toBe(200)
+            const zip = new Uint8Array(await response.arrayBuffer())
+            const json = JSON.parse(readStoredZipFile(zip, "groundsph-data.json")) as {
+                supporter_payments: Array<Record<string, unknown>>
+            }
+            const payment = json.supporter_payments.find(
+                (entry) => entry.external_transaction_id === externalTransactionId,
+            )
+            expect(payment).toBeDefined()
+            expect(payment?.provider).toBe("app_store")
+            expect(payment?.environment).toBe("Sandbox")
+            expect(payment?.signed_at).toBe(signedAt.toISOString())
+            expect(payment?.amount).toBe(149)
+            expect(payment?.currency).toBe("PHP")
+        },
+    )
+
+    test.skipIf(databaseUrl === null)(
         "the export requires a session",
         async () => {
             const fixture = await seedFixture()
@@ -942,7 +1066,7 @@ describe("privacy inventory", () => {
         }
     })
 
-    test("the privacy inventory names no payment provider specifically", async () => {
+    test("the privacy inventory covers App Store purchases and names no retired payment provider", async () => {
         const app = createApp({
             databaseUrl: "postgres://nobody:nobody@127.0.0.1:1/unreachable",
         })
@@ -951,17 +1075,29 @@ describe("privacy inventory", () => {
         )
         expect(response.status).toBe(200)
         const body = (await response.json()) as {
-            data_collected: Array<{ category: string; fields: string[] }>
+            data_collected: Array<{
+                category: string
+                fields: string[]
+                purpose: string
+                shared_with: string[]
+            }>
         }
         const paymentRecords = body.data_collected.find(
             (entry) => entry.category === "payment_records",
         )
         expect(paymentRecords?.fields).toEqual([
             "supporter_subscription",
+            "provider",
+            "environment",
             "amount",
             "currency",
             "transaction_id",
+            "signed_at",
         ])
+        expect(paymentRecords?.purpose.toLowerCase()).toContain("app store")
+        expect(paymentRecords?.shared_with.join(" ").toLowerCase()).toContain(
+            "app store",
+        )
         const serialized = JSON.stringify(body).toLowerCase()
         for (const provider of ["kofi", "ko-fi", "buymeacoffee", "buy me a coffee"]) {
             expect(serialized).not.toContain(provider)

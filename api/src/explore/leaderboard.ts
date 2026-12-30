@@ -1,4 +1,5 @@
 import { toStoredThumbnail } from "./cafe-mapper"
+import { isActiveSupporterRow } from "../supporters"
 import { queryRows } from "./database"
 import { omitTestCafes, publicCafeWhere } from "./filters"
 import { computeUserLeaderboardLive } from "../manage/system/leaderboards"
@@ -307,6 +308,7 @@ export interface UserLeaderboardEntry {
     username: string
     displayName: string
     avatarUrl: string | null
+    isSupporter: boolean
     rank: number
     score: number
     visitCount: number
@@ -319,6 +321,8 @@ interface UserSnapshotRow {
     username: string | null
     display_name: string
     avatar_url: string | null
+    is_supporter: boolean | null
+    supporter_expires_at: Date | null
     score: number | string
     visit_count: number | null
     cafes_visited: number | null
@@ -330,6 +334,7 @@ function toPublicUserEntry(entry: UserLeaderboardEntry): UserLeaderboardEntry {
         username: entry.username,
         displayName: entry.displayName,
         avatarUrl: entry.avatarUrl,
+        isSupporter: entry.isSupporter,
         rank: entry.rank,
         score: Math.round(Number(entry.score)),
         visitCount: entry.visitCount,
@@ -372,6 +377,8 @@ async function computeUserLeaderboardCore(
             "user".username,
             "user".name AS display_name,
             "user".image AS avatar_url,
+            "user".is_supporter AS is_supporter,
+            "user".supporter_expires_at AS supporter_expires_at,
             monthly_leaderboard_snapshots.score,
             monthly_leaderboard_snapshots.visit_count,
             monthly_leaderboard_snapshots.cafes_visited
@@ -402,6 +409,7 @@ async function computeUserLeaderboardCore(
             username: row.username ?? "",
             displayName: row.display_name,
             avatarUrl: row.avatar_url,
+            isSupporter: isActiveSupporterRow(row, now),
             rank: row.rank,
             score: Math.round(Number(row.score)),
             visitCount: row.visit_count ?? 0,

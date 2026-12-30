@@ -1402,6 +1402,7 @@
           "ai"
         ],
         "summary": "Read the server chat allowance (on-device chat is unlimited)",
+        "description": "Reports 200 Server chat messages per rolling 7 days for an active Supporter (the stored Supporter flag is true and the end date is empty or still ahead) and 30 for everyone else, including signed-out callers. The limit is judged at each message and a saved counter limit never overrides it.",
         "x-auth-requirement": "session_or_device",
         "security": [
           {
@@ -1442,6 +1443,7 @@
                   ],
                   "properties": {
                     "limit": {
+                      "description": "200 for an active Supporter, otherwise 30.",
                       "type": "number"
                     },
                     "used": {
@@ -2659,6 +2661,9 @@
                                       }
                                     ]
                                   },
+                                  "is_supporter": {
+                                    "type": "boolean"
+                                  },
                                   "username": {
                                     "type": "string"
                                   }
@@ -2955,6 +2960,9 @@
                                         "type": "null"
                                       }
                                     ]
+                                  },
+                                  "is_supporter": {
+                                    "type": "boolean"
                                   },
                                   "username": {
                                     "type": "string"
@@ -3460,6 +3468,9 @@
                                     }
                                   ]
                                 },
+                                "is_supporter": {
+                                  "type": "boolean"
+                                },
                                 "username": {
                                   "type": "string"
                                 }
@@ -3887,6 +3898,9 @@
                                       }
                                     ]
                                   },
+                                  "is_supporter": {
+                                    "type": "boolean"
+                                  },
                                   "username": {
                                     "type": "string"
                                   }
@@ -4183,6 +4197,9 @@
                                         "type": "null"
                                       }
                                     ]
+                                  },
+                                  "is_supporter": {
+                                    "type": "boolean"
                                   },
                                   "username": {
                                     "type": "string"
@@ -4868,6 +4885,9 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "is_supporter": {
+                              "type": "boolean"
                             },
                             "username": {
                               "type": "string"
@@ -8591,6 +8611,9 @@
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "is_supporter": {
+                                  "type": "boolean"
                                 }
                               }
                             },
@@ -11635,6 +11658,9 @@
                                       }
                                     ]
                                   },
+                                  "is_supporter": {
+                                    "type": "boolean"
+                                  },
                                   "username": {
                                     "type": "string"
                                   }
@@ -13991,6 +14017,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           }
@@ -14061,6 +14090,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           }
@@ -19199,6 +19231,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -19259,6 +19294,9 @@
                                             "type": "null"
                                           }
                                         ]
+                                      },
+                                      "is_supporter": {
+                                        "type": "boolean"
                                       }
                                     }
                                   }
@@ -19387,6 +19425,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -19447,6 +19488,9 @@
                                             "type": "null"
                                           }
                                         ]
+                                      },
+                                      "is_supporter": {
+                                        "type": "boolean"
                                       }
                                     }
                                   }
@@ -20150,6 +20194,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -20286,6 +20333,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -20594,6 +20644,9 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "is_supporter": {
+                          "type": "boolean"
                         }
                       }
                     },
@@ -20712,6 +20765,9 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "is_supporter": {
+                              "type": "boolean"
                             }
                           }
                         }
@@ -20832,6 +20888,9 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "is_supporter": {
+                              "type": "boolean"
                             }
                           }
                         }
@@ -21732,6 +21791,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           }
@@ -21801,6 +21863,9 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "is_supporter": {
+                            "type": "boolean"
                           }
                         }
                       }
@@ -22106,6 +22171,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -22380,6 +22448,9 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "is_supporter": {
+                          "type": "boolean"
                         }
                       }
                     },
@@ -22800,6 +22871,9 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "is_supporter": {
+                          "type": "boolean"
                         }
                       }
                     },
@@ -24348,6 +24422,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -24626,6 +24703,9 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "is_supporter": {
+                          "type": "boolean"
                         }
                       }
                     },
@@ -24915,6 +24995,9 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "is_supporter": {
+                          "type": "boolean"
                         }
                       }
                     },
@@ -25465,6 +25548,9 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "is_supporter": {
+                          "type": "boolean"
                         }
                       }
                     },
@@ -26869,6 +26955,9 @@
                                         "type": "null"
                                       }
                                     ]
+                                  },
+                                  "is_supporter": {
+                                    "type": "boolean"
                                   }
                                 }
                               },
@@ -27314,6 +27403,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -27725,6 +27817,9 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "is_supporter": {
+                              "type": "boolean"
                             }
                           }
                         },
@@ -28085,6 +28180,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -28404,6 +28502,9 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "is_supporter": {
+                              "type": "boolean"
                             }
                           }
                         },
@@ -37634,6 +37735,9 @@
                               }
                             ]
                           },
+                          "is_supporter": {
+                            "type": "boolean"
+                          },
                           "rank": {
                             "type": "number"
                           },
@@ -39605,6 +39709,7 @@
           "inbound"
         ],
         "summary": "App Store Server Notifications V2 webhook",
+        "description": "Accepts notifications only when Apple's signature is valid, the app is com.groundsph.app, the product is com.groundsph.app.supporter.monthly or com.groundsph.app.supporter.onemonth, and the environment is Production or Sandbox; when a notice names the app or environment twice, both must pass. A validly signed notice for anything else is acknowledged with 200, accepted false, changes nothing and is logged without the signed payload. Renewals extend the same payment, a failing payment keeps status through Apple's grace period, a refund revokes only that payment, and a notice signed earlier than the newest one applied changes nothing.",
         "x-auth-requirement": "public",
         "security": [],
         "responses": {
@@ -75445,6 +75550,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -75800,6 +75908,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -76689,6 +76800,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -77048,6 +77162,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -78628,6 +78745,249 @@
         }
       }
     },
+    "/v1/me/entitlements/app-store": {
+      "post": {
+        "operationId": "postV1MeEntitlementsApp_store",
+        "tags": [
+          "me"
+        ],
+        "summary": "Record a verified App Store transaction and return the caller's Supporter status",
+        "description": "Accepts Apple's signed transaction for a purchase or Restore. Only a transaction for com.groundsph.app, one of its two Supporter products and the Production or Sandbox environment is accepted, and it must carry an account token bound to the caller; another account's token answers 403 purchase_belongs_to_another_account and changes neither account. Repeats and notices for the same transaction leave one Supporter payment; a renewal moves that payment to its new expiry, a failing payment follows Apple's grace period, and a transaction older than one already applied changes nothing.",
+        "x-auth-requirement": "session",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "signed_transaction"
+                ],
+                "properties": {
+                  "signed_transaction": {
+                    "minLength": 1,
+                    "maxLength": 16384,
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "entitlements",
+                    "supporter"
+                  ],
+                  "properties": {
+                    "entitlements": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "product_id",
+                          "source",
+                          "status",
+                          "expires_at",
+                          "revoked_at",
+                          "original_transaction_id",
+                          "created_at"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "product_id": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "expires_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "revoked_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "original_transaction_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "supporter": {
+                      "type": "object",
+                      "required": [
+                        "is_supporter",
+                        "support_since",
+                        "supporter_expires_at"
+                      ],
+                      "properties": {
+                        "is_supporter": {
+                          "type": "boolean"
+                        },
+                        "support_since": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "supporter_expires_at": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "malformed_request — The request could not be parsed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "payload_too_large — The request payload is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/me/entitlements/attach": {
       "post": {
         "operationId": "postV1MeEntitlementsAttach",
@@ -79504,6 +79864,9 @@
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "is_supporter": {
+                                  "type": "boolean"
                                 }
                               }
                             }
@@ -79710,6 +80073,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -80684,6 +81050,9 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "is_supporter": {
+                              "type": "boolean"
                             }
                           }
                         },
@@ -80973,6 +81342,9 @@
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "is_supporter": {
+                                  "type": "boolean"
                                 }
                               }
                             },
@@ -83731,6 +84103,384 @@
         }
       }
     },
+    "/v1/me/recap": {
+      "get": {
+        "operationId": "getV1MeRecap",
+        "tags": [
+          "me"
+        ],
+        "summary": "Finished Manila months with a Visit, newest first",
+        "x-auth-requirement": "session",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "months"
+                  ],
+                  "properties": {
+                    "months": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "month",
+                          "visits",
+                          "cafes",
+                          "cities",
+                          "new_cafes",
+                          "most_visited_cafe"
+                        ],
+                        "properties": {
+                          "month": {
+                            "type": "string"
+                          },
+                          "visits": {
+                            "type": "number"
+                          },
+                          "cafes": {
+                            "type": "number"
+                          },
+                          "cities": {
+                            "type": "number"
+                          },
+                          "new_cafes": {
+                            "type": "number"
+                          },
+                          "most_visited_cafe": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "name",
+                              "slug",
+                              "thumbnail",
+                              "visit_count"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "slug": {
+                                "type": "string"
+                              },
+                              "thumbnail": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "visit_count": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/recap/{month}": {
+      "get": {
+        "operationId": "getV1MeRecapBy_month",
+        "tags": [
+          "me"
+        ],
+        "summary": "One finished Manila month of the caller's Visits",
+        "x-auth-requirement": "session",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "maxLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "month",
+                    "visits",
+                    "cafes",
+                    "cities",
+                    "new_cafes",
+                    "most_visited_cafe",
+                    "passport_cafes"
+                  ],
+                  "properties": {
+                    "month": {
+                      "type": "string"
+                    },
+                    "visits": {
+                      "type": "number"
+                    },
+                    "cafes": {
+                      "type": "number"
+                    },
+                    "cities": {
+                      "type": "number"
+                    },
+                    "new_cafes": {
+                      "type": "number"
+                    },
+                    "most_visited_cafe": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "name",
+                        "slug",
+                        "thumbnail",
+                        "visit_count"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "thumbnail": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "visit_count": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "passport_cafes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name",
+                          "slug",
+                          "thumbnail",
+                          "visit_count"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "thumbnail": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "visit_count": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/me/region": {
       "get": {
         "operationId": "getV1MeRegion",
@@ -85485,6 +86235,240 @@
           },
           "422": {
             "description": "validation_failed — Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "app_version_unsupported — This app version is no longer supported. Please update to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited — Too many requests. Try again later. / quota_exhausted — You have used your allowance for this window.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error — An unexpected error occurred. / response_schema_violation — The server produced an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Uniform error envelope for framework-generated or unexpected errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/visit-stats": {
+      "get": {
+        "operationId": "getV1MeVisit_stats",
+        "tags": [
+          "me"
+        ],
+        "summary": "The caller's all-time Visit stats, for Supporters",
+        "x-auth-requirement": "session",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "visit_count",
+                    "visits_needed"
+                  ],
+                  "properties": {
+                    "visit_count": {
+                      "type": "number"
+                    },
+                    "visits_needed": {
+                      "type": "number"
+                    },
+                    "weekday_visits": {
+                      "type": "object",
+                      "required": [
+                        "mon",
+                        "tue",
+                        "wed",
+                        "thu",
+                        "fri",
+                        "sat",
+                        "sun"
+                      ],
+                      "properties": {
+                        "mon": {
+                          "type": "number"
+                        },
+                        "tue": {
+                          "type": "number"
+                        },
+                        "wed": {
+                          "type": "number"
+                        },
+                        "thu": {
+                          "type": "number"
+                        },
+                        "fri": {
+                          "type": "number"
+                        },
+                        "sat": {
+                          "type": "number"
+                        },
+                        "sun": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "top_weekday": {
+                      "anyOf": [
+                        {
+                          "const": "mon",
+                          "type": "string"
+                        },
+                        {
+                          "const": "tue",
+                          "type": "string"
+                        },
+                        {
+                          "const": "wed",
+                          "type": "string"
+                        },
+                        {
+                          "const": "thu",
+                          "type": "string"
+                        },
+                        {
+                          "const": "fri",
+                          "type": "string"
+                        },
+                        {
+                          "const": "sat",
+                          "type": "string"
+                        },
+                        {
+                          "const": "sun",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "busiest_window": {
+                      "type": "object",
+                      "required": [
+                        "start_hour",
+                        "end_hour",
+                        "visit_count"
+                      ],
+                      "properties": {
+                        "start_hour": {
+                          "type": "number"
+                        },
+                        "end_hour": {
+                          "type": "number"
+                        },
+                        "visit_count": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "first_visit_share": {
+                      "type": "number"
+                    },
+                    "cities": {
+                      "type": "number"
+                    },
+                    "longest_week_streak": {
+                      "type": "number"
+                    },
+                    "regulars": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name",
+                          "slug",
+                          "thumbnail",
+                          "visit_count"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "thumbnail": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "visit_count": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden — You do not have permission to perform this action.",
             "content": {
               "application/json": {
                 "schema": {
@@ -91726,6 +92710,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -91813,6 +92800,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -98935,6 +99925,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           }
@@ -99658,6 +100651,9 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "is_supporter": {
+                            "type": "boolean"
                           }
                         }
                       }
@@ -99865,6 +100861,9 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "is_supporter": {
+                            "type": "boolean"
                           }
                         }
                       }
@@ -101938,6 +102937,9 @@
                                         "type": "null"
                                       }
                                     ]
+                                  },
+                                  "is_supporter": {
+                                    "type": "boolean"
                                   }
                                 }
                               }
@@ -102403,6 +103405,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -102516,6 +103521,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -102629,6 +103637,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -103553,6 +104564,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "is_supporter": {
+                                "type": "boolean"
                               }
                             }
                           },
@@ -105373,6 +106387,7 @@
                   "token_expired",
                   "session_ended",
                   "forbidden",
+                  "purchase_belongs_to_another_account",
                   "reauthentication_required",
                   "not_found",
                   "conflict",

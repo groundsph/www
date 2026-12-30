@@ -10,6 +10,7 @@ const authorSchema = t.Object({
     avatar_url: nullableString,
     displayName: t.String(),
     avatarUrl: nullableString,
+    is_supporter: t.Optional(t.Boolean()),
 })
 
 const pageSchema = t.Object({

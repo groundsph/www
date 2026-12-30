@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { access, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
@@ -71,12 +71,17 @@ describe("graceful shutdown", () => {
         const dir = await mkdtemp(join(tmpdir(), "grounds-api-shutdown-"))
         dirs.push(dir)
         const fixture = join(dir, "slow-service.ts")
+        const markerPath = join(dir, "slow-started")
         await writeFile(
             fixture,
-            `import { createApp } from ${JSON.stringify(resolve(apiRoot, "src/app.ts"))}
+            `import { writeFileSync } from "node:fs"
+import { createApp } from ${JSON.stringify(resolve(apiRoot, "src/app.ts"))}
 import { startServer } from ${JSON.stringify(resolve(apiRoot, "src/server.ts"))}
 const app = createApp()
 app.get("/slow", async () => {
+    const markerPath = process.env.SLOW_MARKER_PATH
+    if (!markerPath) throw new Error("SLOW_MARKER_PATH is required")
+    writeFileSync(markerPath, "started")
     await Bun.sleep(400)
     return { drained: true }
 }, { auth: "public" })
@@ -87,7 +92,7 @@ console.log("LISTENING " + started.port)
 
         const child = Bun.spawn(["bun", fixture], {
             cwd: apiRoot,
-            env: { ...process.env, PORT: String(port) },
+            env: { ...process.env, PORT: String(port), SLOW_MARKER_PATH: markerPath },
             stdout: "pipe",
             stderr: "pipe",
         })
@@ -96,7 +101,20 @@ console.log("LISTENING " + started.port)
         await waitForLine(child.stdout as ReadableStream<Uint8Array>, "LISTENING", child)
 
         const slowRequest = fetch(`http://127.0.0.1:${port}/slow`)
-        await Bun.sleep(100)
+        const markerDeadline = Date.now() + 5000
+        let handlerStarted = false
+        while (Date.now() < markerDeadline) {
+            try {
+                await access(markerPath)
+                handlerStarted = true
+                break
+            } catch {
+                await Bun.sleep(10)
+            }
+        }
+        if (!handlerStarted) {
+            throw new Error("slow handler did not start before the wait deadline")
+        }
         child.kill("SIGTERM")
 
         const response = await Promise.race([

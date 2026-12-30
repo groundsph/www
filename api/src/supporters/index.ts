@@ -15,3 +15,10 @@ export {
     type RecomputeResult,
     type SupporterTransaction,
 } from "./recompute"
+export {
+    activeSupporterCondition,
+    isActiveSupporter,
+    isActiveSupporterRow,
+    toDateOrNull,
+    type SupporterStatus,
+} from "./status"

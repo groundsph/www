@@ -35,6 +35,11 @@ export const ERROR_CODE_DEFINITIONS = {
         retryable: false,
         message: "You do not have permission to perform this action.",
     },
+    purchase_belongs_to_another_account: {
+        status: 403,
+        retryable: false,
+        message: "This purchase belongs to another account.",
+    },
     reauthentication_required: {
         status: 403,
         retryable: false,

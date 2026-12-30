@@ -1,4 +1,5 @@
 import type { Client } from "pg"
+import { isActiveSupporterRow } from "../supporters"
 import type { WidgetSnapshotGuard } from "./guard"
 import { WIDGET_REVIEW_EXCERPT_MAX_LENGTH, type WidgetSnapshotKind } from "./limits"
 import { nullableCleanText, publicCafeSql } from "./queries"
@@ -10,6 +11,7 @@ interface CachedActivityGuard {
     id: string
     excerpt: string | null
     rating: number | null | undefined
+    is_supporter: boolean
 }
 
 interface ActivityValidationRow {
@@ -22,6 +24,8 @@ interface ActivityValidationRow {
     review_rating: number | string | null
     user_active: boolean
     user_visible: boolean
+    user_is_supporter: boolean | null
+    user_supporter_expires_at: Date | string | null
     cafe_exists: boolean
     cafe_public: boolean | null
 }
@@ -56,7 +60,10 @@ function cachedActivityGuards(
             typeof item.rating === "number" || item.rating === null
                 ? item.rating
                 : undefined
-        guards.push({ action, id, excerpt, rating })
+        if (!isRecord(item.user)) return null
+        const isSupporter = item.user.is_supporter
+        if (typeof isSupporter !== "boolean") return null
+        guards.push({ action, id, excerpt, rating, is_supporter: isSupporter })
     }
     return guards
 }
@@ -66,6 +73,7 @@ async function cachedActivityIsValid(
     viewerId: string,
     payload: Record<string, unknown>,
     guard: WidgetSnapshotGuard | undefined,
+    now: Date,
 ): Promise<boolean> {
     const guards = cachedActivityGuards(payload, guard)
     if (guards === null) return false
@@ -86,6 +94,8 @@ async function cachedActivityIsValid(
             rv.comment AS review_comment,
             rv.rating AS review_rating,
             (u.id IS NOT NULL AND u.deleted_at IS NULL) AS user_active,
+            u.is_supporter AS user_is_supporter,
+            u.supporter_expires_at AS user_supporter_expires_at,
             (
                 u.id IS NOT NULL
                 AND (
@@ -119,6 +129,8 @@ async function cachedActivityIsValid(
         const row = result.rows[index]!
         if (row.action !== guard.action || row.id !== guard.id) return false
         if (!row.user_active || !row.user_visible) return false
+        const currentSupporter = isActiveSupporterRow(row, now, "user")
+        if (currentSupporter !== guard.is_supporter) return false
         if (!row.cafe_exists || row.cafe_public !== true) return false
         if (guard.action === "review") {
             if (!row.review_exists || row.review_status !== "published") return false
@@ -184,15 +196,18 @@ export async function cachedWidgetSnapshotIsValid(
         kind: WidgetSnapshotKind
         payload: Record<string, unknown>
         guard?: WidgetSnapshotGuard
+        now?: Date
     },
 ): Promise<boolean> {
     if (!UUID_RE.test(input.viewerId)) return false
+    const now = input.now ?? new Date()
     if (input.kind === "activity") {
         return cachedActivityIsValid(
             client,
             input.viewerId,
             input.payload,
             input.guard,
+            now,
         )
     }
     if (input.kind === "home") {
@@ -201,6 +216,7 @@ export async function cachedWidgetSnapshotIsValid(
             input.viewerId,
             input.payload,
             input.guard,
+            now,
         )
         if (!activityOk) return false
     }

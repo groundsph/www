@@ -10,6 +10,7 @@ import {
 } from "@/db/schema"
 import { excludeTestCafeReferences, publicCafeConditions } from "@/utils/filters"
 import { failValidation } from "../query"
+import { isActiveSupporterRow } from "../supporters"
 
 export type SearchPrefix = "@" | "#" | null
 
@@ -228,6 +229,7 @@ async function findUsers(term: string, limit: number): Promise<UserSearchRow[]> 
             image: user.image,
             bio: user.bio,
             isSupporter: user.isSupporter,
+            supporterExpiresAt: user.supporterExpiresAt,
         })
         .from(user)
         .where(
@@ -243,13 +245,14 @@ async function findUsers(term: string, limit: number): Promise<UserSearchRow[]> 
         .orderBy(asc(user.name), asc(user.id))
         .limit(limit)
 
+    const now = new Date()
     return rows.map((row) => ({
         id: row.id,
         username: row.username ?? "",
         display_name: row.name,
         avatar_url: row.image,
         bio: row.bio,
-        is_supporter: row.isSupporter ?? false,
+        is_supporter: isActiveSupporterRow(row, now),
     }))
 }
 

@@ -1,6 +1,7 @@
 export {
     DEFAULT_USAGE_LIMIT,
     DEFAULT_USAGE_WINDOW_DAYS,
+    SUPPORTER_USAGE_LIMIT,
     aiRuntimeOptions,
     createChatEventStream,
     deleteConversation,

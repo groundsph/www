@@ -14,6 +14,7 @@ import {
 import { db } from "@/db"
 import { cafes, events, user } from "@/db/schema"
 import { ApiError } from "../contract/errors"
+import { isActiveSupporterRow } from "../supporters"
 import {
     buildPage,
     defineList,
@@ -60,6 +61,7 @@ export interface CommunityEvent {
         id: string
         display_name: string
         avatar_url: string | null
+        is_supporter: boolean
     } | null
 }
 
@@ -169,7 +171,12 @@ function isEventStatus(value: unknown): value is EventStatus {
 function mapEventRow(
     row: EventRow,
     cafe?: { id: string; name: string; slug: string; thumbnail: string | null } | null,
-    creator?: { id: string; name: string; image: string | null } | null,
+    creator?: {
+        id: string
+        name: string
+        image: string | null
+        is_supporter: boolean
+    } | null,
 ): CommunityEvent {
     return {
         id: row.id,
@@ -203,6 +210,7 @@ function mapEventRow(
                   id: creator.id,
                   display_name: creator.name,
                   avatar_url: creator.image,
+                  is_supporter: creator.is_supporter,
               }
             : null,
     }
@@ -232,6 +240,8 @@ async function attachEventRelations(rows: EventRow[]): Promise<CommunityEvent[]>
                       id: user.id,
                       name: user.name,
                       image: user.image,
+                      isSupporter: user.isSupporter,
+                      supporterExpiresAt: user.supporterExpiresAt,
                   })
                   .from(user)
                   .where(inArray(user.id, creatorIds))
@@ -239,7 +249,18 @@ async function attachEventRelations(rows: EventRow[]): Promise<CommunityEvent[]>
     ])
 
     const cafeMap = new Map(cafeRows.map((cafe) => [cafe.id, cafe]))
-    const creatorMap = new Map(creatorRows.map((creator) => [creator.id, creator]))
+    const now = new Date()
+    const creatorMap = new Map(
+        creatorRows.map((creator) => [
+            creator.id,
+            {
+                id: creator.id,
+                name: creator.name,
+                image: creator.image,
+                is_supporter: isActiveSupporterRow(creator, now),
+            },
+        ]),
+    )
 
     return rows.map((row) =>
         mapEventRow(
@@ -655,6 +676,7 @@ export const eventResponseSchema = t.Object({
             id: t.String(),
             display_name: t.String(),
             avatar_url: t.Union([t.String(), t.Null()]),
+            is_supporter: t.Optional(t.Boolean()),
         }),
         t.Null(),
     ]),

@@ -118,6 +118,89 @@ describe("OpenAPI document diff", () => {
         expect(hasBreakingChanges(before, after)).toBe(false)
     })
 
+    test("adding an optional property inside a nullable union variant is not breaking", () => {
+        const before = documentWithSchema({
+            type: "object",
+            required: ["author"],
+            properties: {
+                author: {
+                    anyOf: [
+                        {
+                            type: "object",
+                            required: ["id", "display_name"],
+                            properties: {
+                                id: { type: "string" },
+                                display_name: { type: "string" },
+                            },
+                        },
+                        { type: "null" },
+                    ],
+                },
+            },
+        })
+        const after = documentWithSchema({
+            type: "object",
+            required: ["author"],
+            properties: {
+                author: {
+                    anyOf: [
+                        {
+                            type: "object",
+                            required: ["id", "display_name"],
+                            properties: {
+                                id: { type: "string" },
+                                display_name: { type: "string" },
+                                is_supporter: { type: "boolean" },
+                            },
+                        },
+                        { type: "null" },
+                    ],
+                },
+            },
+        })
+
+        expect(diffOpenApiDocuments(before, after)).toEqual([])
+        expect(hasBreakingChanges(before, after)).toBe(false)
+    })
+
+    test("removing or narrowing a union variant is still breaking", () => {
+        const withUnion = (variants: Array<Record<string, unknown>>) =>
+            documentWithSchema({
+                type: "object",
+                required: ["author"],
+                properties: { author: { anyOf: variants } },
+            })
+        const objectVariant = {
+            type: "object",
+            required: ["id", "display_name"],
+            properties: {
+                id: { type: "string" },
+                display_name: { type: "string" },
+            },
+        }
+        const before = withUnion([objectVariant, { type: "null" }])
+
+        const removedVariant = withUnion([{ type: "null" }])
+        const removedChanges = diffOpenApiDocuments(before, removedVariant)
+        expect(hasBreakingChanges(before, removedVariant)).toBe(true)
+        expect(
+            removedChanges.some((change) => change.kind === "union_variant_removed"),
+        ).toBe(true)
+
+        const narrowedVariant = withUnion([
+            {
+                type: "object",
+                required: ["id", "display_name"],
+                properties: {
+                    id: { type: "string", minLength: 1 },
+                    display_name: { type: "string" },
+                },
+            },
+            { type: "null" },
+        ])
+        expect(hasBreakingChanges(before, narrowedVariant)).toBe(true)
+    })
+
     test("removing an operation or response status fails the diff", () => {
         const before = documentWithSchema({
             type: "object",

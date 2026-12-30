@@ -62,6 +62,7 @@ const authoredReviewSchema = t.Object({
             display_name: t.String(),
             username: t.String(),
             avatar_url: nullableString,
+            is_supporter: t.Optional(t.Boolean()),
         }),
     ),
 })
@@ -105,6 +106,7 @@ const recentReviewSchema = t.Object({
         display_name: t.String(),
         username: t.String(),
         avatar_url: nullableString,
+        is_supporter: t.Optional(t.Boolean()),
     }),
     cafe: t.Object({
         name: t.String(),

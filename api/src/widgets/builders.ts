@@ -46,6 +46,7 @@ function toLegacyActivityItem(item: ActivityItem): ActivityItem {
         user: {
             username: item.user.username,
             display_name: item.user.display_name,
+            is_supporter: item.user.is_supporter,
         },
         cafe: {
             slug: item.cafe.slug,

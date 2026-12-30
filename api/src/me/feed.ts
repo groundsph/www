@@ -5,6 +5,7 @@ import { getDatabase } from "../db"
 import { ApiError } from "../contract/errors"
 import type { Viewer } from "../identity"
 import { apiPath } from "../platform"
+import { isActiveSupporterRow } from "../supporters"
 import type { RouteRegistrar } from "./types"
 
 const FEED_CHECK_IN_LIMIT = 50
@@ -18,6 +19,7 @@ const feedVisitorSchema = t.Object({
     username: t.String(),
     display_name: t.String(),
     avatar_url: nullableString,
+    is_supporter: t.Optional(t.Boolean()),
 })
 
 const groupedCafeFeedSchema = t.Object({
@@ -60,6 +62,7 @@ export interface FeedVisitor {
     username: string
     displayName: string
     avatarUrl: string | null
+    isSupporter: boolean
 }
 
 export interface FeedCheckIn {
@@ -68,6 +71,7 @@ export interface FeedCheckIn {
     username: string
     displayName: string
     avatarUrl: string | null
+    isSupporter: boolean
     cafeId: string
     cafeName: string
     cafeSlug: string
@@ -111,6 +115,7 @@ export function groupCheckInsByCafe(
                         username: checkIn.username,
                         displayName: checkIn.displayName,
                         avatarUrl: checkIn.avatarUrl,
+                        isSupporter: checkIn.isSupporter,
                     },
                 ],
                 visitorCount: 1,
@@ -133,6 +138,7 @@ export function groupCheckInsByCafe(
                 username: checkIn.username,
                 displayName: checkIn.displayName,
                 avatarUrl: checkIn.avatarUrl,
+                isSupporter: checkIn.isSupporter,
             })
             existing.visitorCount = existing.visitors.length
         }
@@ -157,6 +163,7 @@ function serializeGroup(group: GroupedCafeFeed) {
             username: visitor.username,
             display_name: visitor.displayName,
             avatar_url: visitor.avatarUrl,
+            is_supporter: visitor.isSupporter,
         })),
         visitor_count: group.visitorCount,
     }
@@ -164,6 +171,7 @@ function serializeGroup(group: GroupedCafeFeed) {
 
 export async function followedUsersFeed(userId: string, limit: number) {
     const db = getDatabase()
+    const now = new Date()
     const followingRows = await db
         .select({ followingId: userFollows.followingId })
         .from(userFollows)
@@ -178,6 +186,8 @@ export async function followedUsersFeed(userId: string, limit: number) {
             username: user.username,
             displayName: user.name,
             avatarUrl: user.image,
+            isSupporter: user.isSupporter,
+            supporterExpiresAt: user.supporterExpiresAt,
             cafeId: cafeVisits.cafeId,
             cafeName: cafes.name,
             cafeSlug: cafes.slug,
@@ -202,6 +212,7 @@ export async function followedUsersFeed(userId: string, limit: number) {
         username: row.username ?? "",
         displayName: row.displayName,
         avatarUrl: row.avatarUrl,
+        isSupporter: isActiveSupporterRow(row, now),
         cafeId: row.cafeId,
         cafeName: row.cafeName,
         cafeSlug: row.cafeSlug,

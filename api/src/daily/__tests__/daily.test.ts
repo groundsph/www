@@ -133,6 +133,18 @@ afterAll(async () => {
             `DELETE FROM cafes WHERE id = ANY($1::uuid[])`,
             [createdCafeIds],
         ).catch(() => {})
+        await query(
+            `DELETE FROM entitlements WHERE user_id = ANY($1::uuid[])`,
+            [createdUserIds],
+        ).catch(() => {})
+        await query(
+            `DELETE FROM supporter_subscriptions WHERE user_id = ANY($1::uuid[])`,
+            [createdUserIds],
+        ).catch(() => {})
+        await query(
+            `DELETE FROM user_badges WHERE user_id = ANY($1::uuid[])`,
+            [createdUserIds],
+        ).catch(() => {})
         await query(`DELETE FROM "user" WHERE id = ANY($1::uuid[])`, [
             createdUserIds,
         ]).catch(() => {})
@@ -241,6 +253,93 @@ describe.skipIf(databaseUrl === null)("the unified daily jobs", () => {
         expect(badges.map((row) => row.user_id).sort()).toEqual(
             [futureId, lifetimeId].sort(),
         )
+    })
+
+    test("expire-subscriptions leaves active App Store Supporters alone and clears ended ones", async () => {
+        const now = new Date("2035-08-15T04:00:00.000Z")
+        const past = new Date(now.getTime() - 86_400_000)
+        const future = new Date(now.getTime() + 86_400_000)
+
+        let badgeId =
+            (
+                await query<{ id: string }>(
+                    `SELECT id FROM badge_definitions WHERE name = $1 LIMIT 1`,
+                    [SUPPORTER_BADGE_NAME],
+                )
+            )[0]?.id ?? null
+        if (!badgeId) {
+            badgeId = randomUUID()
+            createdBadgeIds.push(badgeId)
+            await query(
+                `INSERT INTO badge_definitions (id, name, description, image_url, category, rarity)
+                 VALUES ($1, $2, 'Supporter badge', 'https://cdn.grounds.ph/badge.png',
+                         'achievement'::badge_category, 'rare'::badge_rarity)`,
+                [badgeId, SUPPORTER_BADGE_NAME],
+            )
+        }
+
+        const activeId = await createUser({
+            is_supporter: true,
+            supporter_expires_at: future,
+        })
+        const endedId = await createUser({
+            is_supporter: true,
+            supporter_expires_at: past,
+        })
+        for (const [userId, expiresAt] of [
+            [activeId, future],
+            [endedId, past],
+        ] as const) {
+            const originalTransactionId = `otx-${randomUUID()}`
+            await query(
+                `INSERT INTO supporter_subscriptions
+                    (user_id, provider, external_transaction_id, email, from_name,
+                     amount, currency, is_subscription, period_end_at,
+                     supporter_expires_at, is_lifetime, environment, signed_at,
+                     created_at)
+                 VALUES ($1, 'app_store', $2, $3, 'App Store', 149, 'PHP', true,
+                         $4, $4, false, 'Production', $4, $4)`,
+                [userId, originalTransactionId, `person-${userId}@example.test`, expiresAt],
+            )
+            await query(
+                `INSERT INTO entitlements
+                    (user_id, product_id, source, original_transaction_id,
+                     expires_at, created_at, updated_at)
+                 VALUES ($1, 'com.groundsph.app.supporter.monthly', 'iap', $2,
+                         $3, $4, $4)`,
+                [userId, originalTransactionId, expiresAt, past],
+            )
+            await query(
+                `INSERT INTO user_badges (user_id, badge_id) VALUES ($1, $2)`,
+                [userId, badgeId],
+            )
+        }
+
+        const result = await expireSubscriptions({ now })
+        expect(result.ok).toBe(true)
+        expect(result.data?.expired).toBeGreaterThanOrEqual(1)
+
+        const users = await query<{ id: string; is_supporter: boolean }>(
+            `SELECT id, is_supporter FROM "user" WHERE id = ANY($1::uuid[])`,
+            [[activeId, endedId]],
+        )
+        const supporterById = new Map(users.map((row) => [row.id, row.is_supporter]))
+        expect(supporterById.get(activeId)).toBe(true)
+        expect(supporterById.get(endedId)).toBe(false)
+
+        const badges = await query<{ user_id: string }>(
+            `SELECT user_id FROM user_badges WHERE user_id = ANY($1::uuid[]) AND badge_id = $2`,
+            [[activeId, endedId], badgeId],
+        )
+        expect(badges.map((row) => row.user_id)).toEqual([activeId])
+
+        const payments = await query<{ user_id: string; revoked_at: Date | null }>(
+            `SELECT user_id, revoked_at FROM supporter_subscriptions
+              WHERE user_id = ANY($1::uuid[]) ORDER BY user_id`,
+            [[activeId, endedId]],
+        )
+        expect(payments).toHaveLength(2)
+        expect(payments.every((row) => row.revoked_at === null)).toBe(true)
     })
 
     test("expire-vouchers expires only past-due active campaigns and claimable vouchers", async () => {

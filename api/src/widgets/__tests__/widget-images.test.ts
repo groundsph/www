@@ -44,9 +44,14 @@ describe("sizedImageUrl", () => {
         )
     })
 
-    test("omits off-CDN avatars and covers instead of passing them through unresized", () => {
-        expect(sizedAvatarUrl("https://lh3.googleusercontent.com/a/avatar=s96-c")).toBeNull()
+    test("passes external https avatars through and still omits off-CDN covers", () => {
+        expect(
+            sizedAvatarUrl("https://lh3.googleusercontent.com/a/avatar=s96-c"),
+        ).toBe("https://lh3.googleusercontent.com/a/avatar=s96-c")
         expect(sizedAvatarUrl("http://127.0.0.1:9876/avatar.webp")).toBeNull()
+        expect(sizedAvatarUrl("not a url")).toBeNull()
+        expect(sizedAvatarUrl("https://[broken")).toBeNull()
+        expect(sizedAvatarUrl("   ")).toBeNull()
         expect(sizedCoverUrl("https://example.com/images/cover.jpg")).toBeNull()
         expect(sizedCoverUrl("http://127.0.0.1:9876/cover.webp")).toBeNull()
         expect(sizedAvatarUrl("https://cdn.grounds.ph/avatars/user.jpg")).toBe(
@@ -101,7 +106,11 @@ describe("widget payload ceiling with images", () => {
         const activity: ActivityItem[] = Array.from({ length: 3 }, () => ({
             type: "review",
             action: "review",
-            user: { username: "u".repeat(40), display_name: "D".repeat(40) },
+            user: {
+                username: "u".repeat(40),
+                display_name: "D".repeat(40),
+                is_supporter: false,
+            },
             cafe: { slug: longSlug, name: longName, thumbnail_url: cdnThumb },
             at: "2099-12-11T04:00:00.000Z",
             rating: 5,
@@ -226,6 +235,7 @@ describe("widget payload ceiling with images", () => {
                 display_name: "D".repeat(40),
                 avatar_url:
                     "https://cdn.grounds.ph/cdn-cgi/image/width=128,format=auto/avatars/123e4567-e89b-12d3-a456-426614174000/avatar.webp",
+                is_supporter: true,
             },
             cafe: { slug: longSlug, name: longName, thumbnail_url: cdnThumb },
             at: "2099-12-11T04:00:00.000Z",

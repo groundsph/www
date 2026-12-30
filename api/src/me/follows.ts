@@ -5,6 +5,7 @@ import { getDatabase } from "../db"
 import { ApiError } from "../contract/errors"
 import type { Viewer } from "../identity"
 import { apiPath } from "../platform"
+import { isActiveSupporterRow } from "../supporters"
 import {
     buildPage,
     defineList,
@@ -40,6 +41,7 @@ const followRequestSchema = t.Object({
         username: t.String(),
         display_name: t.String(),
         avatar_url: nullableString,
+        is_supporter: t.Optional(t.Boolean()),
     }),
     created_at: t.String(),
 })
@@ -238,9 +240,11 @@ interface FollowRequestRow {
     requesterUsername: string | null
     requesterDisplayName: string
     requesterAvatarUrl: string | null
+    requesterIsSupporter: boolean | null
+    requesterSupporterExpiresAt: Date | null
 }
 
-function serializeFollowRequest(row: FollowRequestRow) {
+function serializeFollowRequest(row: FollowRequestRow, now: Date) {
     return {
         id: row.id,
         requester: {
@@ -248,6 +252,7 @@ function serializeFollowRequest(row: FollowRequestRow) {
             username: row.requesterUsername ?? "",
             display_name: row.requesterDisplayName,
             avatar_url: row.requesterAvatarUrl,
+            is_supporter: isActiveSupporterRow(row, now, "requester"),
         },
         created_at: (row.createdAt ?? new Date()).toISOString(),
     }
@@ -259,6 +264,7 @@ export async function listFollowRequests(
 ) {
     const db = getDatabase()
     const parsed = parseListQuery(query, FOLLOW_REQUEST_LIST)
+    const now = new Date()
     const cursorCondition = parsed.cursor
         ? keysetAfter(followRequests.createdAt, followRequests.id, parsed.cursor)
         : undefined
@@ -270,6 +276,8 @@ export async function listFollowRequests(
             requesterUsername: user.username,
             requesterDisplayName: user.name,
             requesterAvatarUrl: user.image,
+            requesterIsSupporter: user.isSupporter,
+            requesterSupporterExpiresAt: user.supporterExpiresAt,
         })
         .from(followRequests)
         .innerJoin(user, eq(followRequests.requesterId, user.id))
@@ -296,7 +304,7 @@ export async function listFollowRequests(
         id: row.id,
     }))
     return {
-        data: page.data.map(serializeFollowRequest),
+        data: page.data.map((row) => serializeFollowRequest(row, now)),
         page: page.page,
     }
 }

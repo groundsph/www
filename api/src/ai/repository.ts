@@ -1,5 +1,6 @@
 import { withAiClient } from "./database"
 import type { UsageSubjectType } from "./subjects"
+import type { SupporterStatus } from "../supporters"
 
 function toIso(value: unknown): string | null {
     if (value === null || value === undefined) return null
@@ -395,6 +396,30 @@ export async function insertChatFeedback(
             id: String(row.id),
             messageId: String(row.message_id),
             rating: Number(row.rating),
+        }
+    })
+}
+
+export async function getSupporterStatus(
+    databaseUrl: string | undefined,
+    userId: string,
+): Promise<SupporterStatus | null> {
+    return withAiClient(databaseUrl, async (client) => {
+        const result = await client.query(
+            `SELECT is_supporter, supporter_expires_at
+               FROM "user"
+              WHERE id = $1
+              LIMIT 1`,
+            [userId],
+        )
+        const row = result.rows[0]
+        if (!row) return null
+        return {
+            isSupporter:
+                row.is_supporter === null || row.is_supporter === undefined
+                    ? null
+                    : Boolean(row.is_supporter),
+            supporterExpiresAt: toDate(row.supporter_expires_at),
         }
     })
 }

@@ -29,6 +29,7 @@ import {
     findMessageCreatedAt,
     getChatMessage,
     getConversation,
+    getSupporterStatus,
     getUsageCounter,
     incrementUsageCounter,
     insertChatEvent,
@@ -46,8 +47,10 @@ import {
     type UsageCounter,
 } from "./repository"
 import { isConversationOwnedBy, type AiCaller } from "./subjects"
+import { isActiveSupporter } from "../supporters"
 
 export const DEFAULT_USAGE_LIMIT = 30
+export const SUPPORTER_USAGE_LIMIT = 200
 export const DEFAULT_USAGE_WINDOW_DAYS = 7
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -145,6 +148,25 @@ function counterToView(
     return { view, active }
 }
 
+async function callerIsActiveSupporter(
+    databaseUrl: string | undefined,
+    caller: AiCaller,
+    now: Date,
+): Promise<boolean> {
+    if (!caller.userId) return false
+    const status = await getSupporterStatus(databaseUrl, caller.userId)
+    return isActiveSupporter(status, now)
+}
+
+function usageLimitFor(
+    options: AiOptions,
+    runtimeLimit: number,
+    isSupporter: boolean,
+): number {
+    if (isSupporter) return SUPPORTER_USAGE_LIMIT
+    return options.usageLimit ?? runtimeLimit
+}
+
 export async function readUsage(
     databaseUrl: string | undefined,
     caller: AiCaller,
@@ -153,15 +175,18 @@ export async function readUsage(
 ): Promise<UsageView> {
     const runtime = aiRuntimeOptions(options)
     const now = runtime.now()
-    const counter = await getUsageCounter(
-        databaseUrl,
-        caller.subjectType,
-        caller.subjectId,
-        feature,
-    )
+    const [counter, isSupporter] = await Promise.all([
+        getUsageCounter(
+            databaseUrl,
+            caller.subjectType,
+            caller.subjectId,
+            feature,
+        ),
+        callerIsActiveSupporter(databaseUrl, caller, now),
+    ])
     return counterToView(counter, {
         feature,
-        limit: options.usageLimit ?? counter?.limit ?? runtime.limit,
+        limit: usageLimitFor(options, runtime.limit, isSupporter),
         windowDays: runtime.windowDays,
         now,
     }).view
@@ -175,13 +200,16 @@ async function incrementUsage(
 ): Promise<UsageView> {
     const runtime = aiRuntimeOptions(options)
     const now = runtime.now()
-    const existing = await getUsageCounter(
-        databaseUrl,
-        caller.subjectType,
-        caller.subjectId,
-        feature,
-    )
-    const limit = options.usageLimit ?? existing?.limit ?? runtime.limit
+    const [existing, isSupporter] = await Promise.all([
+        getUsageCounter(
+            databaseUrl,
+            caller.subjectType,
+            caller.subjectId,
+            feature,
+        ),
+        callerIsActiveSupporter(databaseUrl, caller, now),
+    ])
+    const limit = usageLimitFor(options, runtime.limit, isSupporter)
     const counter = await incrementUsageCounter(databaseUrl, {
         subjectType: caller.subjectType,
         subjectId: caller.subjectId,

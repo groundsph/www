@@ -138,14 +138,16 @@ derived from their **Supporter payments** and ends when none of them is valid.
 _Avoid_: patron, donor, subscriber, member
 
 **Supporter payment**:
-One payment recorded from a **Support platform** — a one-time donation, a membership, or a recurring
-donation — kept in the supporter ledger with its provider, its own expiry contribution, and whether
-it was refunded or cancelled.
+One payment recorded from a **Support platform** — a one-time donation, a membership, a recurring
+donation, or an App Store plan (Monthly or One month) — kept in the supporter ledger with its
+provider, its environment, Apple's signing date for App Store purchases, its own expiry contribution,
+and whether it was refunded or cancelled.
 _Avoid_: donation (for the stored record), transaction, tip, contribution
 
 **Support platform**:
-An external service through which people pay to back the project. Buy Me a Coffee is the current
-one; Ko-fi is retired. Its signed webhook is the only source of a **Supporter payment**.
+An external service through which people pay to back the project. Buy Me a Coffee and the App Store
+are the current ones; Ko-fi is retired. A **Supporter payment** comes only from a platform's signed
+webhook or, for the App Store, from Apple's verified signed transaction.
 _Avoid_: payment provider, donor site, tip jar; and no provider name used as the concept itself
 
 **GroundsPH Supporter badge**:

@@ -24,6 +24,15 @@ at+qIxUCMG1mihDK1A3UT82NQz60imOlM27jbdoXt2QfyFMm+YhidDkLF1vLUagM
 
 export const APP_STORE_ROOT_CERTIFICATES_ENV = "APP_STORE_ROOT_CA_PEM"
 
+export const APP_STORE_BUNDLE_ID = "com.groundsph.app"
+export const APP_STORE_MONTHLY_PRODUCT_ID = "com.groundsph.app.supporter.monthly"
+export const APP_STORE_ONE_MONTH_PRODUCT_ID = "com.groundsph.app.supporter.onemonth"
+const APP_STORE_SUPPORTER_PRODUCT_IDS = new Set([
+    APP_STORE_MONTHLY_PRODUCT_ID,
+    APP_STORE_ONE_MONTH_PRODUCT_ID,
+])
+const APP_STORE_ENVIRONMENTS = new Set(["Production", "Sandbox"])
+
 const APPLE_ROOT_CA_G3_FINGERPRINT =
     "63:34:3A:BF:B8:9A:6A:03:EB:B5:7E:9B:3F:5F:A7:BE:7C:4F:5C:75:6F:30:17:B3:A8:C4:88:C3:65:3E:91:79"
 
@@ -35,12 +44,19 @@ export interface AppStoreVerificationOptions {
 export interface AppStoreTransaction {
     transactionId: string | null
     originalTransactionId: string
+    bundleId: string | null
     productId: string
+    purchaseDate: Date | null
     expiresDate: Date | null
+    gracePeriodExpiresDate: Date | null
+    signedDate: Date | null
     revocationDate: Date | null
     revocationReason: string | null
     appAccountToken: string | null
     environment: string | null
+    /** Price in major currency units, converted from Apple's milliunits. */
+    price: number | null
+    currency: string | null
 }
 
 export interface AppStoreNotification {
@@ -48,8 +64,53 @@ export interface AppStoreNotification {
     notificationType: string
     subtype: string | null
     signedDate: Date | null
+    bundleId: string | null
     environment: string | null
     transaction: AppStoreTransaction | null
+}
+
+export type AppStoreRejectionReason =
+    | "bundle_id_mismatch"
+    | "product_mismatch"
+    | "environment_mismatch"
+    | "missing_transaction"
+
+export function appStoreTransactionRejectionReason(
+    transaction: AppStoreTransaction,
+): AppStoreRejectionReason | null {
+    if (transaction.bundleId !== APP_STORE_BUNDLE_ID) {
+        return "bundle_id_mismatch"
+    }
+    if (!APP_STORE_SUPPORTER_PRODUCT_IDS.has(transaction.productId)) {
+        return "product_mismatch"
+    }
+    if (
+        transaction.environment === null ||
+        !APP_STORE_ENVIRONMENTS.has(transaction.environment)
+    ) {
+        return "environment_mismatch"
+    }
+    return null
+}
+
+export function appStoreNotificationRejectionReason(
+    notification: AppStoreNotification,
+): AppStoreRejectionReason | null {
+    if (notification.notificationType === "TEST") return null
+    if (
+        notification.bundleId !== null &&
+        notification.bundleId !== APP_STORE_BUNDLE_ID
+    ) {
+        return "bundle_id_mismatch"
+    }
+    if (
+        notification.environment !== null &&
+        !APP_STORE_ENVIRONMENTS.has(notification.environment)
+    ) {
+        return "environment_mismatch"
+    }
+    if (!notification.transaction) return "missing_transaction"
+    return appStoreTransactionRejectionReason(notification.transaction)
 }
 
 function invalidSignature(): ApiError {
@@ -240,6 +301,22 @@ function optionalDate(
     return Number.isNaN(date.getTime()) ? null : date
 }
 
+function optionalNumber(
+    record: Record<string, unknown>,
+    key: string,
+): number | null {
+    const value = record[key]
+    return typeof value === "number" && Number.isFinite(value) ? value : null
+}
+
+function optionalPrice(
+    record: Record<string, unknown>,
+    key: string,
+): number | null {
+    const value = optionalNumber(record, key)
+    return value === null ? null : value / 1000
+}
+
 function optionalStringOrNumber(
     record: Record<string, unknown>,
     key: string,
@@ -271,14 +348,30 @@ function parseTransaction(
     return {
         transactionId: optionalString(transaction, "transactionId"),
         originalTransactionId,
+        bundleId: optionalString(transaction, "bundleId"),
         productId,
+        purchaseDate: optionalDate(transaction, "purchaseDate"),
         expiresDate: optionalDate(transaction, "expiresDate"),
+        gracePeriodExpiresDate: optionalDate(
+            transaction,
+            "gracePeriodExpiresDate",
+        ),
+        signedDate: optionalDate(transaction, "signedDate"),
         revocationDate: optionalDate(transaction, "revocationDate"),
         revocationReason: optionalStringOrNumber(transaction, "revocationReason"),
         appAccountToken:
             rawToken && isUuid(rawToken) ? rawToken.toLowerCase() : null,
         environment: optionalString(transaction, "environment"),
+        price: optionalPrice(transaction, "price"),
+        currency: optionalString(transaction, "currency"),
     }
+}
+
+export function parseAppStoreTransaction(
+    signedTransaction: string,
+    options: AppStoreVerificationOptions = {},
+): AppStoreTransaction {
+    return parseTransaction(signedTransaction, options)
 }
 
 export function parseAppStoreNotification(
@@ -291,6 +384,7 @@ export function parseAppStoreNotification(
     const subtype = optionalString(payload, "subtype")
     const signedDate = optionalDate(payload, "signedDate")
     const data = isRecord(payload.data) ? payload.data : null
+    const bundleId = optionalString(data ?? {}, "bundleId")
     const environment = optionalString(data ?? {}, "environment")
 
     if (notificationType === "TEST") {
@@ -299,6 +393,7 @@ export function parseAppStoreNotification(
             notificationType,
             subtype,
             signedDate,
+            bundleId,
             environment,
             transaction: null,
         }
@@ -321,6 +416,7 @@ export function parseAppStoreNotification(
         notificationType,
         subtype,
         signedDate,
+        bundleId,
         environment,
         transaction: parseTransaction(signedTransactionInfo, options),
     }

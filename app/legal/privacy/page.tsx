@@ -23,7 +23,7 @@ export default function PrivacyPage() {
                 Privacy Policy
             </h1>
             <p className='text-text/50 text-sm mb-8'>
-                Last updated: December 20, 2026
+                Last updated: December 30, 2026
             </p>
 
             <div className='prose prose-neutral max-w-none space-y-8'>
@@ -46,6 +46,13 @@ export default function PrivacyPage() {
                         <li>Profile information (avatar, bio)</li>
                         <li>Cafe submissions and reviews</li>
                         <li>Photos you upload</li>
+                        <li>
+                            Purchase history linked to your account when you
+                            buy or restore a Supporter plan through the App
+                            Store (the plan, Apple&apos;s transaction and
+                            original transaction identifiers, the store
+                            environment and the purchase date)
+                        </li>
                         <li>Communications with us</li>
                     </ul>
                     <h3 className='text-lg font-semibold mb-2'>
@@ -83,6 +90,11 @@ export default function PrivacyPage() {
                         </li>
                         <li>Send you service-related communications</li>
                         <li>Respond to your inquiries and support requests</li>
+                        <li>
+                            Verify App Store purchases, link them to your
+                            account, restore purchases and determine Supporter
+                            status
+                        </li>
                         <li>Detect and prevent fraud or abuse</li>
                         <li>
                             Analyze usage patterns to improve user experience
@@ -158,6 +170,10 @@ export default function PrivacyPage() {
                         <li>
                             <strong>Vercel:</strong> Website hosting and
                             analytics
+                        </li>
+                        <li>
+                            <strong>Apple (App Store):</strong> In-app purchase
+                            processing and purchase verification
                         </li>
                     </ul>
                     <p className='text-text/80 leading-relaxed mt-3'>

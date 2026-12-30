@@ -1,11 +1,12 @@
 import { Elysia, t } from "elysia"
 import { ApiError } from "../contract/errors"
-import { parseAppStoreNotification } from "./app-store"
+import { parseAppStoreNotification, parseAppStoreTransaction } from "./app-store"
 import {
     applyAppStoreNotification,
     attachAccountToken,
     issueAccountToken,
     readEntitlements,
+    submitAppStoreTransaction,
 } from "./service"
 
 export interface EntitlementOptions {
@@ -47,6 +48,10 @@ const accountTokenResponseSchema = t.Object({
 
 const attachBodySchema = t.Object({
     account_token: t.String({ minLength: 1, maxLength: 64 }),
+})
+
+const submitAppStoreTransactionBodySchema = t.Object({
+    signed_transaction: t.String({ minLength: 1, maxLength: 16384 }),
 })
 
 const attachResponseSchema = t.Object({
@@ -159,6 +164,36 @@ export function entitlementRoutes(options: EntitlementPluginOptions = {}) {
         },
     )
 
+    app.post(
+        "/v1/me/entitlements/app-store",
+        async (context) => {
+            const userId = requireViewer(context)
+            const body = context.body as { signed_transaction: string }
+            const transaction = parseAppStoreTransaction(
+                body.signed_transaction,
+                verificationOptions,
+            )
+            return submitAppStoreTransaction(
+                options.databaseUrl,
+                userId,
+                transaction,
+                now(),
+            )
+        },
+        {
+            auth: "session",
+            body: submitAppStoreTransactionBodySchema,
+            response: { 200: entitlementsReadSchema },
+            detail: {
+                tags: ["me"],
+                summary:
+                    "Record a verified App Store transaction and return the caller's Supporter status",
+                description:
+                    "Accepts Apple's signed transaction for a purchase or Restore. Only a transaction for com.groundsph.app, one of its two Supporter products and the Production or Sandbox environment is accepted, and it must carry an account token bound to the caller; another account's token answers 403 purchase_belongs_to_another_account and changes neither account. Repeats and notices for the same transaction leave one Supporter payment; a renewal moves that payment to its new expiry, a failing payment follows Apple's grace period, and a transaction older than one already applied changes nothing.",
+            },
+        },
+    )
+
     const handleAppStoreNotification = async (context: { body: unknown }) => {
         if (!isRecord(context.body) || typeof context.body.signedPayload !== "string") {
             throw new ApiError("malformed_request", {
@@ -178,6 +213,8 @@ export function entitlementRoutes(options: EntitlementPluginOptions = {}) {
         detail: {
             tags: ["inbound"],
             summary: "App Store Server Notifications V2 webhook",
+            description:
+                "Accepts notifications only when Apple's signature is valid, the app is com.groundsph.app, the product is com.groundsph.app.supporter.monthly or com.groundsph.app.supporter.onemonth, and the environment is Production or Sandbox; when a notice names the app or environment twice, both must pass. A validly signed notice for anything else is acknowledged with 200, accepted false, changes nothing and is logged without the signed payload. Renewals extend the same payment, a failing payment keeps status through Apple's grace period, a refund revokes only that payment, and a notice signed earlier than the newest one applied changes nothing.",
         },
     })
 

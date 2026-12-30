@@ -82,6 +82,8 @@ export const CRAWL_COLUMNS = {
     authorUsername: user.username,
     authorName: user.name,
     authorImage: user.image,
+    authorIsSupporter: user.isSupporter,
+    authorSupporterExpiresAt: user.supporterExpiresAt,
 } as const
 
 export type CrawlListRow = {
@@ -103,6 +105,8 @@ export type CrawlListRow = {
     authorUsername: string | null
     authorName: string | null
     authorImage: string | null
+    authorIsSupporter: boolean | null
+    authorSupporterExpiresAt: Date | null
 }
 
 export function mapCrawlListItem(row: CrawlListRow) {
@@ -113,6 +117,8 @@ export function mapCrawlListItem(row: CrawlListRow) {
                   username: row.authorUsername,
                   name: row.authorName,
                   image: row.authorImage,
+                  isSupporter: row.authorIsSupporter,
+                  supporterExpiresAt: row.authorSupporterExpiresAt,
               }
             : null,
         row.userId,

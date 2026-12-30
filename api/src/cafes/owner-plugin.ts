@@ -7,6 +7,7 @@ import { serializePaymentMethods } from "@/utils/payment-methods"
 import { STORAGE_BUCKETS, type StorageBucket } from "@/utils/storage/types"
 import { listPostsForCafe } from "../blog/repository"
 import { ApiError } from "../contract/errors"
+import { isActiveSupporterRow } from "../supporters"
 import {
     assertOwnership,
     canAccessRegion,
@@ -265,6 +266,7 @@ const cafeBlogPostSchema = t.Object({
             id: t.String(),
             display_name: t.String(),
             avatar_url: nullableString,
+            is_supporter: t.Optional(t.Boolean()),
             username: t.String(),
         }),
         t.Null(),
@@ -290,6 +292,7 @@ const reviewAuthorSchema = t.Object({
     username: t.String(),
     display_name: t.String(),
     avatar_url: nullableString,
+    is_supporter: t.Optional(t.Boolean()),
 })
 
 const ownerResponseSchema = t.Object({
@@ -1852,6 +1855,8 @@ interface ManagedReviewRow {
     author_username: string | null
     author_display_name: string | null
     author_avatar_url: string | null
+    author_is_supporter: boolean | null
+    author_supporter_expires_at: Date | null
 }
 
 function serializeOwnerResponse(row: OwnerResponseRow) {
@@ -2522,7 +2527,9 @@ export function cafeOwnerPlugin(options: CafeOwnerOptions = {}) {
                             u.id AS author_id,
                             u.username AS author_username,
                             u.name AS author_display_name,
-                            u.image AS author_avatar_url
+                            u.image AS author_avatar_url,
+                            u.is_supporter AS author_is_supporter,
+                            u.supporter_expires_at AS author_supporter_expires_at
                        FROM reviews r
                        LEFT JOIN "user" u ON u.id = r.user_id
                       WHERE r.cafe_id = $1 AND r.status = 'published'
@@ -2542,6 +2549,7 @@ export function cafeOwnerPlugin(options: CafeOwnerOptions = {}) {
                 const responseByReview = new Map(
                     responseRows.map((row) => [row.review_id, row]),
                 )
+                const now = new Date()
                 const reviews = rows.map((row) => {
                     const response = responseByReview.get(row.id)
                     return {
@@ -2556,6 +2564,11 @@ export function cafeOwnerPlugin(options: CafeOwnerOptions = {}) {
                             username: row.author_username ?? "",
                             display_name: row.author_display_name ?? "",
                             avatar_url: row.author_avatar_url ?? null,
+                            is_supporter: isActiveSupporterRow(
+                                row,
+                                now,
+                                "author",
+                            ),
                         },
                         owner_response: response
                             ? serializeOwnerResponse(response)
