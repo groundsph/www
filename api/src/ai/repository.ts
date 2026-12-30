@@ -354,6 +354,25 @@ export async function listChatEventsAfter(
     })
 }
 
+/** Card payloads of the conversation's recent `cafes` events, newest first. */
+export async function listRecentCafeEvents(
+    databaseUrl: string | undefined,
+    conversationId: string,
+): Promise<unknown[]> {
+    return withAiClient(databaseUrl, async (client) => {
+        const result = await client.query(
+            `SELECT events.data
+               FROM chat_message_events events
+               JOIN chat_messages messages ON messages.id = events.message_id
+              WHERE messages.conversation_id = $1 AND events.event_type = 'cafes'
+              ORDER BY events.id DESC
+              LIMIT 10`,
+            [conversationId],
+        )
+        return result.rows.map((row) => parseJson<unknown>(row.data, null))
+    })
+}
+
 export async function insertChatFeedback(
     databaseUrl: string | undefined,
     input: {
@@ -473,8 +492,8 @@ export async function incrementUsageCounter(
 export interface OcrJobRow {
     id: string
     userId: string
-    cafeId: string
-    cafeSlug: string
+    cafeId: string | null
+    cafeSlug: string | null
     mediaUploadId: string | null
     status: string
     extractedItems: unknown[]
@@ -493,8 +512,10 @@ function mapOcrJob(row: Record<string, unknown>): OcrJobRow {
     return {
         id: String(row.id),
         userId: String(row.user_id),
-        cafeId: String(row.cafe_id),
-        cafeSlug: String(row.cafe_slug),
+        cafeId:
+            row.cafe_id === null || row.cafe_id === undefined ? null : String(row.cafe_id),
+        cafeSlug:
+            row.cafe_slug === null || row.cafe_slug === undefined ? null : String(row.cafe_slug),
         mediaUploadId:
             row.media_upload_id === null || row.media_upload_id === undefined
                 ? null
@@ -517,8 +538,8 @@ export async function createOcrJob(
     databaseUrl: string | undefined,
     input: {
         userId: string
-        cafeId: string
-        cafeSlug: string
+        cafeId: string | null
+        cafeSlug: string | null
         mediaUploadId: string | null
     },
 ): Promise<OcrJobRow> {
@@ -675,7 +696,7 @@ export async function findCafeForOcr(
                 return null
             }
             const result = await client.query(
-                "SELECT id, slug FROM cafes WHERE id = $1 LIMIT 1",
+                "SELECT id, slug FROM cafes WHERE id = $1 AND is_published = true AND is_active = true LIMIT 1",
                 [id],
             )
             return result.rows[0]
@@ -684,7 +705,7 @@ export async function findCafeForOcr(
         }
         if (input.cafeSlug) {
             const result = await client.query(
-                "SELECT id, slug FROM cafes WHERE slug = $1 LIMIT 1",
+                "SELECT id, slug FROM cafes WHERE slug = $1 AND is_published = true AND is_active = true LIMIT 1",
                 [input.cafeSlug.trim()],
             )
             return result.rows[0]

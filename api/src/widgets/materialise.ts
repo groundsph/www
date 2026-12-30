@@ -1,5 +1,6 @@
 import type { Client } from "pg"
 import {
+    WIDGET_ACTIVITY_LIMIT,
     WIDGET_SNAPSHOT_KINDS,
     WIDGET_SNAPSHOT_TTL_MS,
     type WidgetSnapshotKind,
@@ -7,10 +8,18 @@ import {
 import { buildActivityPayload, buildHomePayload, buildJourneyPayload } from "./builders"
 import { withWidgetClient } from "./database"
 import {
+    activityGuard,
+    splitWidgetGuard,
+    withWidgetGuard,
+    type WidgetSnapshotGuard,
+} from "./guard"
+import {
+    copyActivityItem,
     loadDailyRecommendations,
     loadJourneySummaries,
     loadLeaderboard,
     loadRecentActivityPool,
+    loadSizedCafeImages,
     type ActivityItem,
 } from "./queries"
 import type { ActivityPoolItem } from "./queries"
@@ -20,6 +29,8 @@ export interface MaterialiseOptions {
     databaseUrl?: string
     now?: Date
     kinds?: readonly WidgetSnapshotKind[]
+    /** Restrict materialisation to specific users (defaults to every active user). */
+    userIds?: readonly string[]
 }
 
 export interface MaterialiseResult {
@@ -34,14 +45,16 @@ interface PendingSnapshot {
     userId: string
     kind: WidgetSnapshotKind
     payload: Record<string, unknown>
+    guard?: WidgetSnapshotGuard
 }
 
 function activityForUser(
     pool: readonly ActivityPoolItem[],
     userId: string,
     following: ReadonlySet<string>,
-): ActivityItem[] {
-    const result: ActivityItem[] = []
+): { activity: ActivityItem[]; guard?: WidgetSnapshotGuard } {
+    const activity: ActivityItem[] = []
+    const picked: { id?: string }[] = []
     for (const item of pool) {
         if (
             item.isPrivate &&
@@ -50,18 +63,58 @@ function activityForUser(
         ) {
             continue
         }
-        const clean: ActivityItem = {
-            type: item.type,
-            action: item.action,
-            user: item.user,
-            cafe: item.cafe,
-            at: item.at,
-        }
-        if (item.rating !== undefined) clean.rating = item.rating
-        result.push(clean)
-        if (result.length >= 3) break
+        activity.push(copyActivityItem(item))
+        picked.push({ id: item.id })
+        if (activity.length >= WIDGET_ACTIVITY_LIMIT) break
     }
-    return result
+    return { activity, guard: activityGuard(picked) }
+}
+
+interface SavedSnapshotRow {
+    user_id: string
+    kind: string
+    payload: Record<string, unknown>
+}
+
+const INSERT_SNAPSHOTS_SQL = `
+    INSERT INTO widget_snapshots
+        (user_id, kind, payload, etag, computed_at, valid_until)
+     SELECT v.user_id, v.kind, v.payload::jsonb, '', $4, $5
+     FROM unnest($1::uuid[], $2::text[], $3::text[]) AS v(user_id, kind, payload)
+     JOIN "user" u ON u.id = v.user_id AND u.deleted_at IS NULL
+     ON CONFLICT (user_id, kind) DO UPDATE
+     SET payload = EXCLUDED.payload,
+         computed_at = EXCLUDED.computed_at,
+         valid_until = EXCLUDED.valid_until
+     RETURNING user_id, kind, payload`
+
+function isForeignKeyViolation(error: unknown): boolean {
+    return (
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        (error as { code?: unknown }).code === "23503"
+    )
+}
+
+async function updateSnapshotEtags(
+    client: Client,
+    rows: readonly SavedSnapshotRow[],
+): Promise<void> {
+    if (rows.length === 0) return
+    await client.query(
+        `UPDATE widget_snapshots ws
+         SET etag = v.etag
+         FROM unnest($1::uuid[], $2::text[], $3::text[]) AS v(user_id, kind, etag)
+         WHERE ws.user_id = v.user_id AND ws.kind = v.kind`,
+        [
+            rows.map((row) => row.user_id),
+            rows.map((row) => row.kind),
+            rows.map((row) =>
+                strongEtagFor(JSON.stringify(splitWidgetGuard(row.payload).payload)),
+            ),
+        ],
+    )
 }
 
 async function saveSnapshotsBatch(
@@ -74,39 +127,44 @@ async function saveSnapshotsBatch(
     const userIds = snapshots.map((snapshot) => snapshot.userId)
     const kinds = snapshots.map((snapshot) => snapshot.kind)
     const payloads = snapshots.map((snapshot) =>
-        JSON.stringify(snapshot.payload),
+        JSON.stringify(withWidgetGuard(snapshot.payload, snapshot.guard)),
     )
-    const inserted = await client.query<{
-        user_id: string
-        kind: string
-        payload: Record<string, unknown>
-    }>(
-        `INSERT INTO widget_snapshots
-            (user_id, kind, payload, etag, computed_at, valid_until)
-         SELECT v.user_id, v.kind, v.payload::jsonb, '', $4, $5
-         FROM unnest($1::uuid[], $2::text[], $3::text[]) AS v(user_id, kind, payload)
-         JOIN "user" u ON u.id = v.user_id AND u.deleted_at IS NULL
-         ON CONFLICT (user_id, kind) DO UPDATE
-         SET payload = EXCLUDED.payload,
-             computed_at = EXCLUDED.computed_at,
-             valid_until = EXCLUDED.valid_until
-         RETURNING user_id, kind, payload`,
-        [userIds, kinds, payloads, now, validUntil],
-    )
-    if (inserted.rows.length === 0) return 0
-    const etagIds = inserted.rows.map((row) => row.user_id)
-    const etagKinds = inserted.rows.map((row) => row.kind)
-    const etags = inserted.rows.map((row) =>
-        strongEtagFor(JSON.stringify(row.payload)),
-    )
-    await client.query(
-        `UPDATE widget_snapshots ws
-         SET etag = v.etag
-         FROM unnest($1::uuid[], $2::text[], $3::text[]) AS v(user_id, kind, etag)
-         WHERE ws.user_id = v.user_id AND ws.kind = v.kind`,
-        [etagIds, etagKinds, etags],
-    )
-    return inserted.rows.length
+    let insertedRows: SavedSnapshotRow[]
+    try {
+        const inserted = await client.query<SavedSnapshotRow>(
+            INSERT_SNAPSHOTS_SQL,
+            [userIds, kinds, payloads, now, validUntil],
+        )
+        insertedRows = inserted.rows
+    } catch (error) {
+        if (!isForeignKeyViolation(error)) throw error
+        // A user deleted their account while this run was computing. Retry in
+        // smaller batches and drop only accounts that no longer exist.
+        insertedRows = []
+        for (const snapshot of snapshots) {
+            try {
+                const one = await client.query<SavedSnapshotRow>(
+                    INSERT_SNAPSHOTS_SQL,
+                    [
+                        [snapshot.userId],
+                        [snapshot.kind],
+                        [
+                            JSON.stringify(
+                                withWidgetGuard(snapshot.payload, snapshot.guard),
+                            ),
+                        ],
+                        now,
+                        validUntil,
+                    ],
+                )
+                insertedRows.push(...one.rows)
+            } catch (rowError) {
+                if (!isForeignKeyViolation(rowError)) throw rowError
+            }
+        }
+    }
+    await updateSnapshotEtags(client, insertedRows)
+    return insertedRows.length
 }
 
 /**
@@ -125,15 +183,24 @@ export async function materialiseWidgetSnapshots(
     const validUntil = new Date(now.getTime() + WIDGET_SNAPSHOT_TTL_MS)
 
     return withWidgetClient(options.databaseUrl, async (client) => {
+        const requestedIds = options.userIds ? [...new Set(options.userIds)] : null
         const users = await client.query<{ id: string }>(
-            `SELECT id FROM "user" WHERE deleted_at IS NULL ORDER BY id ASC`,
+            requestedIds !== null
+                ? `SELECT id FROM "user" WHERE deleted_at IS NULL AND id = ANY($1::uuid[]) ORDER BY id ASC`
+                : `SELECT id FROM "user" WHERE deleted_at IS NULL ORDER BY id ASC`,
+            requestedIds !== null ? [requestedIds] : [],
         )
         const userIds = users.rows.map((row) => row.id)
         const daily = (await loadDailyRecommendations(client, now, 1))[0] ?? null
+        const dailyCafeImages = await loadSizedCafeImages(
+            client,
+            daily?.cafe ? [daily.cafe.slug] : [],
+        )
         const leaderboard = await loadLeaderboard(client, now)
-        const activities = kinds.includes("activity")
-            ? await loadRecentActivityPool(client)
-            : []
+        const activities =
+            kinds.includes("activity") || kinds.includes("home")
+                ? await loadRecentActivityPool(client)
+                : []
 
         const follows = await client.query<{
             follower_id: string
@@ -156,7 +223,7 @@ export async function materialiseWidgetSnapshots(
 
         const pending: PendingSnapshot[] = []
         for (const userId of userIds) {
-            const activity = activityForUser(
+            const { activity, guard } = activityForUser(
                 activities,
                 userId,
                 followingByUser.get(userId) ?? new Set(),
@@ -171,7 +238,9 @@ export async function materialiseWidgetSnapshots(
                         daily,
                         leaderboard,
                         activity,
+                        cafeImages: dailyCafeImages,
                     }),
+                    guard,
                 })
             }
             if (kinds.includes("journey")) {
@@ -189,6 +258,7 @@ export async function materialiseWidgetSnapshots(
                     userId,
                     kind: "activity",
                     payload: buildActivityPayload({ now, activity }),
+                    guard,
                 })
             }
         }

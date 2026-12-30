@@ -16,6 +16,7 @@ import {
     userBadges,
 } from "@/db/schema"
 import { getDatabase } from "../db"
+import { refreshUserWidgetSnapshots } from "../widgets/refresh"
 import { ApiError } from "../contract/errors"
 import { isStaffRole, type Viewer } from "../identity"
 import { apiPath } from "../platform"
@@ -1022,6 +1023,16 @@ async function runBadgeSweep(userId: string): Promise<string[]> {
             })
             .returning({ id: userBadges.id })
         if (inserted.length > 0) awarded.push(name)
+    }
+    if (awarded.length > 0) {
+        try {
+            await refreshUserWidgetSnapshots({
+                userId,
+                kinds: ["journey"],
+            })
+        } catch (error) {
+            console.error("[api] widget snapshot refresh failed", error)
+        }
     }
     return awarded
 }

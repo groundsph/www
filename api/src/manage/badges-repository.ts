@@ -33,6 +33,10 @@ import {
 } from "../query"
 import { auditValues } from "./audit-log"
 import { earnedBadgeNames } from "./badge-rules"
+import {
+    expireUserWidgetSnapshots,
+    refreshUserWidgetSnapshots,
+} from "../widgets/refresh"
 
 const badgeDefinitionColumns = {
     id: badgeDefinitions.id,
@@ -422,7 +426,7 @@ export async function awardBadge(input: {
     actorId: string
     userAgent: string | null
 }): Promise<AwardBadgeResult> {
-    return db.transaction(async (tx) => {
+    const result: AwardBadgeResult = await db.transaction(async (tx) => {
         const [badge] = await tx
             .select({ id: badgeDefinitions.id, name: badgeDefinitions.name })
             .from(badgeDefinitions)
@@ -496,6 +500,17 @@ export async function awardBadge(input: {
 
         return { ok: true, inserted, award: toUserBadge(row) }
     })
+    if (result.ok && result.inserted) {
+        try {
+            await refreshUserWidgetSnapshots({
+                userId: input.userId,
+                kinds: ["journey"],
+            })
+        } catch (error) {
+            console.error("[api] widget snapshot refresh failed", error)
+        }
+    }
+    return result
 }
 
 export async function revokeBadge(input: {
@@ -507,57 +522,71 @@ export async function revokeBadge(input: {
     | { ok: true; revoked: boolean }
     | { ok: false; reason: "badge_not_found" | "user_not_found" }
 > {
-    return db.transaction(async (tx) => {
-        const [badge] = await tx
-            .select({ id: badgeDefinitions.id, name: badgeDefinitions.name })
-            .from(badgeDefinitions)
-            .where(eq(badgeDefinitions.id, input.badgeId))
-            .limit(1)
-        if (!badge) return { ok: false, reason: "badge_not_found" }
+    const result:
+        | { ok: true; revoked: boolean }
+        | { ok: false; reason: "badge_not_found" | "user_not_found" } =
+        await db.transaction(async (tx) => {
+            const [badge] = await tx
+                .select({ id: badgeDefinitions.id, name: badgeDefinitions.name })
+                .from(badgeDefinitions)
+                .where(eq(badgeDefinitions.id, input.badgeId))
+                .limit(1)
+            if (!badge) return { ok: false, reason: "badge_not_found" }
 
-        const [target] = await tx
-            .select({ id: user.id })
-            .from(user)
-            .where(eq(user.id, input.userId))
-            .limit(1)
-        if (!target) return { ok: false, reason: "user_not_found" }
+            const [target] = await tx
+                .select({ id: user.id })
+                .from(user)
+                .where(eq(user.id, input.userId))
+                .limit(1)
+            if (!target) return { ok: false, reason: "user_not_found" }
 
-        const deleted = await tx
-            .delete(userBadges)
-            .where(
-                and(
-                    eq(userBadges.userId, input.userId),
-                    eq(userBadges.badgeId, input.badgeId),
-                ),
-            )
-            .returning(userBadgeColumns)
+            const deleted = await tx
+                .delete(userBadges)
+                .where(
+                    and(
+                        eq(userBadges.userId, input.userId),
+                        eq(userBadges.badgeId, input.badgeId),
+                    ),
+                )
+                .returning(userBadgeColumns)
 
-        const revoked = deleted.length > 0
-        if (revoked) {
-            const previous = deleted[0]!
-            await writeAudit(tx, {
-                actorId: input.actorId,
-                action: "delete",
-                entityType: "badge",
-                entityId: input.badgeId,
-                beforeValue: {
-                    user_id: previous.userId,
-                    badge_id: previous.badgeId,
-                    evidence_url: previous.evidenceUrl,
-                    awarded_at: previous.awardedAt?.toISOString() ?? null,
-                },
-                afterValue: null,
-                metadata: {
-                    reason: "Badge revoked by admin",
-                    badgeName: badge.name,
-                    userId: input.userId,
-                },
-                userAgent: input.userAgent,
+            const revoked = deleted.length > 0
+            if (revoked) {
+                const previous = deleted[0]!
+                await writeAudit(tx, {
+                    actorId: input.actorId,
+                    action: "delete",
+                    entityType: "badge",
+                    entityId: input.badgeId,
+                    beforeValue: {
+                        user_id: previous.userId,
+                        badge_id: previous.badgeId,
+                        evidence_url: previous.evidenceUrl,
+                        awarded_at: previous.awardedAt?.toISOString() ?? null,
+                    },
+                    afterValue: null,
+                    metadata: {
+                        reason: "Badge revoked by admin",
+                        badgeName: badge.name,
+                        userId: input.userId,
+                    },
+                    userAgent: input.userAgent,
+                })
+            }
+
+            return { ok: true, revoked }
+        })
+    if (result.ok && result.revoked) {
+        try {
+            await refreshUserWidgetSnapshots({
+                userId: input.userId,
+                kinds: ["journey"],
             })
+        } catch (error) {
+            console.error("[api] widget snapshot refresh failed", error)
         }
-
-        return { ok: true, revoked }
-    })
+    }
+    return result
 }
 
 // ============================================
@@ -728,17 +757,23 @@ export async function awardBadgeToAllUsers(input: {
     | { ok: true; awardedCount: number; totalUsers: number }
     | { ok: false; reason: "badge_not_found" }
 > {
-    return db.transaction(async (tx) => {
+    const outcome = await db.transaction(async (tx) => {
         const [badge] = await tx
             .select({ id: badgeDefinitions.id, name: badgeDefinitions.name })
             .from(badgeDefinitions)
             .where(eq(badgeDefinitions.id, input.badgeId))
             .limit(1)
-        if (!badge) return { ok: false, reason: "badge_not_found" }
+        if (!badge) {
+            return {
+                result: { ok: false as const, reason: "badge_not_found" as const },
+                awardedUserIds: [] as string[],
+            }
+        }
 
         const allUsers = await tx.select({ id: user.id }).from(user)
         const CHUNK_SIZE = 1000
         let awardedCount = 0
+        const awardedUserIds: string[] = []
 
         for (let index = 0; index < allUsers.length; index += CHUNK_SIZE) {
             const chunk = allUsers.slice(index, index + CHUNK_SIZE)
@@ -755,8 +790,9 @@ export async function awardBadgeToAllUsers(input: {
                 .onConflictDoNothing({
                     target: [userBadges.userId, userBadges.badgeId],
                 })
-                .returning({ id: userBadges.id })
+                .returning({ id: userBadges.id, userId: userBadges.userId })
             awardedCount += inserted.length
+            for (const row of inserted) awardedUserIds.push(row.userId)
         }
 
         await writeAudit(tx, {
@@ -779,11 +815,23 @@ export async function awardBadgeToAllUsers(input: {
         })
 
         return {
-            ok: true,
-            awardedCount,
-            totalUsers: allUsers.length,
+            result: {
+                ok: true as const,
+                awardedCount,
+                totalUsers: allUsers.length,
+            },
+            awardedUserIds,
         }
     })
+    try {
+        await expireUserWidgetSnapshots({
+            userIds: outcome.awardedUserIds,
+            kinds: ["journey"],
+        })
+    } catch (error) {
+        console.error("[api] widget snapshot expiry failed", error)
+    }
+    return outcome.result
 }
 
 export interface BackfillResult {
@@ -932,6 +980,7 @@ export async function backfillBadges(input: {
     }
 
     let badgesAwarded = 0
+    const awardedUserIds = new Set<string>()
     await db.transaction(async (tx) => {
         const values = [...pairs.values()]
         const CHUNK_SIZE = 1000
@@ -950,8 +999,9 @@ export async function backfillBadges(input: {
                 .onConflictDoNothing({
                     target: [userBadges.userId, userBadges.badgeId],
                 })
-                .returning({ id: userBadges.id })
+                .returning({ id: userBadges.id, userId: userBadges.userId })
             badgesAwarded += inserted.length
+            for (const row of inserted) awardedUserIds.add(row.userId)
         }
 
         await writeAudit(tx, {
@@ -968,6 +1018,15 @@ export async function backfillBadges(input: {
             userAgent: input.userAgent,
         })
     })
+
+    try {
+        await expireUserWidgetSnapshots({
+            userIds: [...awardedUserIds],
+            kinds: ["journey"],
+        })
+    } catch (error) {
+        console.error("[api] widget snapshot expiry failed", error)
+    }
 
     return {
         success: true,

@@ -1,5 +1,6 @@
 import { and, db, eq, lt, sql } from "@/db"
 import { badgeDefinitions, user, userBadges } from "@/db/schema"
+import { expireUserWidgetSnapshots } from "../widgets/refresh"
 import type { DailyContext, DailyJobResult } from "./types"
 
 /** The badge definition awarded to supporters; removed when status expires. */
@@ -49,6 +50,7 @@ export async function expireSubscriptions(
 
     const errors: string[] = []
     let expiredCount = 0
+    const expiredUserIds: string[] = []
 
     for (const supporter of expiredSupporters) {
         try {
@@ -70,12 +72,24 @@ export async function expireSubscriptions(
                 }
             })
             expiredCount += 1
+            if (supporterBadgeId) expiredUserIds.push(supporter.id)
         } catch (error) {
             errors.push(
                 `supporter ${supporter.id}: ${
                     error instanceof Error ? error.message : String(error)
                 }`,
             )
+        }
+    }
+
+    if (expiredUserIds.length > 0) {
+        try {
+            await expireUserWidgetSnapshots({
+                userIds: expiredUserIds,
+                kinds: ["journey"],
+            })
+        } catch (error) {
+            console.error("[api] widget snapshot expiry failed", error)
         }
     }
 

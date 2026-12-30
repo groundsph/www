@@ -11,6 +11,7 @@ import { checkAndAwardBadges } from "@/utils/badges/badge-logic"
 import { publicCafeConditions } from "@/utils/filters"
 import { ProfilePassport } from "@/utils/types/extra"
 import { reviewsColumns } from "./columns"
+import { refreshWidgetSnapshotsForUser } from "@/utils/widgets/refresh"
 
 export async function createReview(
     cafeId: string,
@@ -89,6 +90,8 @@ export async function createReview(
     const { updateUserActivityStats } = await import("./admin")
     await updateUserActivityStats(user.id)
 
+    await refreshWidgetSnapshotsForUser(user.id)
+
     revalidatePath(`/cafes/[slug]`)
     return { success: true, data: inserted, awardedBadges }
 }
@@ -129,6 +132,8 @@ export async function updateReview(
         return { error: "Failed to update review" }
     }
 
+    await refreshWidgetSnapshotsForUser(user.id)
+
     revalidatePath(`/cafes/[slug]`)
     return { success: true, data: updated }
 }
@@ -152,6 +157,8 @@ export async function deleteReview(reviewId: string) {
     await deleteReviewImagesAction(reviewId)
 
     await db.delete(reviews).where(eq(reviews.id, reviewId))
+
+    await refreshWidgetSnapshotsForUser(user.id)
 
     revalidatePath(`/cafes/[slug]`)
     return { success: true }

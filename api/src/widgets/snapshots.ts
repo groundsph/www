@@ -1,10 +1,16 @@
 import type { Client } from "pg"
+import {
+    splitWidgetGuard,
+    withWidgetGuard,
+    type WidgetSnapshotGuard,
+} from "./guard"
 import { WIDGET_SNAPSHOT_TTL_MS, type WidgetSnapshotKind } from "./limits"
 import { strongEtagFor } from "./validator"
 
 export interface WidgetSnapshotRecord {
     kind: WidgetSnapshotKind
     payload: Record<string, unknown>
+    guard?: WidgetSnapshotGuard
     etag: string
     computedAt: Date
     validUntil: Date
@@ -41,9 +47,11 @@ export async function loadFreshSnapshot(
     )
     const row = result.rows[0]
     if (!row) return null
+    const { payload, guard } = splitWidgetGuard(row.payload)
     return {
         kind: input.kind,
-        payload: row.payload,
+        payload,
+        ...(guard ? { guard } : {}),
         etag: row.etag,
         computedAt: asDate(row.computed_at),
         validUntil: asDate(row.valid_until),
@@ -56,6 +64,7 @@ export async function saveSnapshot(
         userId: string
         kind: WidgetSnapshotKind
         payload: Record<string, unknown>
+        guard?: WidgetSnapshotGuard
         now: Date
         validUntil?: Date
     },
@@ -65,6 +74,7 @@ export async function saveSnapshot(
         input.validUntil ?? new Date(computedAt.getTime() + WIDGET_SNAPSHOT_TTL_MS)
     const initialBody = JSON.stringify(input.payload)
     const initialEtag = strongEtagFor(initialBody)
+    const storedPayload = withWidgetGuard(input.payload, input.guard)
     const result = await client.query<{ payload: Record<string, unknown> }>(
         `INSERT INTO widget_snapshots
             (user_id, kind, payload, etag, computed_at, valid_until)
@@ -78,14 +88,14 @@ export async function saveSnapshot(
         [
             input.userId,
             input.kind,
-            JSON.stringify(input.payload),
+            JSON.stringify(storedPayload),
             initialEtag,
             computedAt,
             validUntil,
         ],
     )
-    const storedPayload = result.rows[0]!.payload
-    const canonicalBody = JSON.stringify(storedPayload)
+    const canonicalPayload = splitWidgetGuard(result.rows[0]!.payload).payload
+    const canonicalBody = JSON.stringify(canonicalPayload)
     const canonicalEtag = strongEtagFor(canonicalBody)
     if (canonicalEtag !== initialEtag) {
         await client.query(
@@ -95,5 +105,5 @@ export async function saveSnapshot(
             [canonicalEtag, input.userId, input.kind],
         )
     }
-    return { payload: storedPayload, etag: canonicalEtag }
+    return { payload: canonicalPayload, etag: canonicalEtag }
 }

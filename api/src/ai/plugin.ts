@@ -176,16 +176,16 @@ const ocrJobStartSchema = t.Object({
     job_id: t.String(),
     id: t.String(),
     status: t.String(),
-    cafe_id: t.String(),
-    cafe_slug: t.String(),
+    cafe_id: nullableString,
+    cafe_slug: nullableString,
 })
 
 const ocrJobSchema = t.Object({
     id: t.String(),
     job_id: t.String(),
     status: t.String(),
-    cafe_id: t.String(),
-    cafe_slug: t.String(),
+    cafe_id: nullableString,
+    cafe_slug: nullableString,
     upload_id: nullableString,
     items: t.Array(t.Any()),
     deduplicated: t.Array(t.Any()),
@@ -336,6 +336,8 @@ export function aiPlugin(options: AiOptions = {}) {
                 detail: {
                     tags: ["ai"],
                     summary: "Server-sent event view over the durable chat log",
+                    description:
+                        "Durable SSE log of one assistant chat message; reconnect with Last-Event-ID. Each data frame is JSON with a `type`: `progress`, `tool` (`toolName`, `params`, optional `error`), `cafes` (`cafes`, optional `cardContext`), `menuItems` (`menuItems`), `events` (`events`), `posts` (`posts`), `crawlDraft` (`crawlDraft`), `delta` (`delta`), `complete` (`message`), `remaining` (`remaining`), `done` (`message_id`, `remaining`, `usage`; also sent as SSE `event: done`) and `error` (`error`). Clients must ignore unknown frame types. Card events are additive and emitted before `complete`: `cafes` cards carry `{ id, slug, title, coverImageUrl, city, province, region, rating, reviewCount, lat, lng, price, filters, flags, custom? }` (`id` is the cafe UUID); `menuItems` cards carry `{ id, name, category, price, description, imageUrl, isSignature, cafe: { id, slug, name, city }, url }`; `events` cards carry `{ id, title, description, imageUrl, startDate, endDate, locationName, city, province, cafeSlug, cafeName, ticketLink, url }`; `posts` cards carry `{ id, slug, title, excerpt, coverImageUrl, category, publishedAt, url }`. Every tool lookup that returns cafes can produce `cafes` cards, and menu item, event and post lookups produce their card arrays. A crawl request referring to the conversation's last cafe list (such as \"make a crawl from those\") emits `crawlDraft` and `complete` from that list without new lookups. Existing HTTP response bodies are unchanged.",
                 },
             } as any,
         )

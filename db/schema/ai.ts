@@ -59,10 +59,8 @@ export const aiOcrJobs = pgTable(
         userId: uuid("user_id")
             .notNull()
             .references(() => user.id, { onDelete: "cascade" }),
-        cafeId: uuid("cafe_id")
-            .notNull()
-            .references(() => cafes.id, { onDelete: "cascade" }),
-        cafeSlug: text("cafe_slug").notNull(),
+        cafeId: uuid("cafe_id").references(() => cafes.id, { onDelete: "cascade" }),
+        cafeSlug: text("cafe_slug"),
         mediaUploadId: uuid("media_upload_id"),
         status: text("status").notNull().default("pending"),
         extractedItems: jsonb("extracted_items").notNull().default([]),

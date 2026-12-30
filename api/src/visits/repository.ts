@@ -4,6 +4,7 @@ import { getPgPool as getPool } from "../pg"
 import { ApiError } from "../contract/errors"
 import { publicCafeWhere } from "../explore/filters"
 import { getManilaDayWindow } from "../manila"
+import { refreshUserWidgetSnapshots } from "../widgets/refresh"
 
 /** Visit tokens are short-lived: presence is a judgement about now. */
 export const VISIT_TOKEN_TTL_MS = 5 * 60 * 1000
@@ -432,7 +433,7 @@ export async function recordVisit(
     const now = input.now ?? new Date()
     const idempotencyKey = input.idempotencyKey?.trim() || null
 
-    return withTransaction(async (client) => {
+    const outcome = await withTransaction(async (client) => {
         if (idempotencyKey) {
             await client.query(
                 "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
@@ -662,6 +663,33 @@ export async function recordVisit(
 
         return outcome
     })
+
+    const refreshUserIds = new Set<string>([input.userId])
+    const companionResults = outcome.body.companion_results
+    if (Array.isArray(companionResults)) {
+        for (const result of companionResults) {
+            if (
+                typeof result === "object" &&
+                result !== null &&
+                typeof (result as { id?: unknown }).id === "string"
+            ) {
+                refreshUserIds.add((result as { id: string }).id)
+            }
+        }
+    }
+    for (const userId of refreshUserIds) {
+        try {
+            await refreshUserWidgetSnapshots({
+                userId,
+                kinds: ["journey", "home", "activity"],
+                now,
+            })
+        } catch (error) {
+            console.error("[api] widget snapshot refresh failed", error)
+        }
+    }
+
+    return outcome
 }
 
 export async function updateVisitCompanions(
@@ -669,8 +697,9 @@ export async function updateVisitCompanions(
 ): Promise<Record<string, unknown>> {
     if (!isUuid(input.visitId)) throw new ApiError("not_found")
     const now = input.now ?? new Date()
+    const removedCompanionIds = new Set<string>()
 
-    return withTransaction(async (client) => {
+    const outcome = await withTransaction(async (client) => {
         const visitResult = await client.query<{
             id: string
             user_id: string
@@ -718,6 +747,7 @@ export async function updateVisitCompanions(
             )
         }
         for (const companionId of removed) {
+            removedCompanionIds.add(companionId)
             await removeMainUserFromCompanionVisit(
                 client,
                 companionId,
@@ -750,6 +780,22 @@ export async function updateVisitCompanions(
             companion_results: companionResults,
         }
     })
+    const refreshUserIds = new Set<string>([input.userId, ...removedCompanionIds])
+    for (const result of outcome.companion_results) {
+        refreshUserIds.add(result.id)
+    }
+    for (const userId of refreshUserIds) {
+        try {
+            await refreshUserWidgetSnapshots({
+                userId,
+                kinds: ["journey", "home", "activity"],
+                now,
+            })
+        } catch (error) {
+            console.error("[api] widget snapshot refresh failed", error)
+        }
+    }
+    return outcome
 }
 
 export async function getTodayVisit(

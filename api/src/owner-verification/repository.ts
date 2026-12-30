@@ -3,6 +3,7 @@ import { supporterSubscriptions, user } from "../../../db/schema"
 import { getDatabase } from "../db"
 import { getPgPool as getPool } from "../pg"
 import { recomputeSupporterForUser } from "../supporters"
+import { refreshUserWidgetSnapshots } from "../widgets/refresh"
 
 export interface CafeForClaim {
     id: string
@@ -375,7 +376,7 @@ export async function claimSupporterPayment(input: {
     payment: SupporterPayment
     now: Date
 }): Promise<SupporterClaimOutcome> {
-    return getDatabase().transaction(async (tx) => {
+    const outcome = await getDatabase().transaction(async (tx) => {
         // Lock the account row first, matching the webhook path's lock order,
         // so concurrent claims/ingest for the same account serialize.
         const [account] = await tx
@@ -425,4 +426,15 @@ export async function claimSupporterPayment(input: {
             badgeAwarded: recomputed.badgeAwarded,
         }
     })
+    if (outcome.badgeAwarded) {
+        try {
+            await refreshUserWidgetSnapshots({
+                userId: input.userId,
+                kinds: ["journey"],
+            })
+        } catch (error) {
+            console.error("[api] widget snapshot refresh failed", error)
+        }
+    }
+    return outcome
 }

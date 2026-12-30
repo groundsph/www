@@ -40,6 +40,7 @@ function keysetAfter(
     return sql`(${sort}, ${id}) ${operator} (${cursor.value}, ${cursor.id})`
 }
 import { normalizeRegions, type Viewer } from "../../identity/types"
+import { expireUserWidgetSnapshots } from "../../widgets/refresh"
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -369,6 +370,7 @@ export async function moderateReview(input: {
         .select({
             id: reviews.id,
             status: reviews.status,
+            userId: reviews.userId,
             cafeRegion: cafes.region,
         })
         .from(reviews)
@@ -411,6 +413,13 @@ export async function moderateReview(input: {
         metadata: { reason: `Review ${input.status} by moderator` },
         userAgent: input.userAgent,
     })
+
+    if (current.userId && previousStatus !== input.status) {
+        await expireUserWidgetSnapshots({
+            userIds: [current.userId],
+            kinds: ["journey"],
+        })
+    }
 
     return {
         success: true,
@@ -464,6 +473,13 @@ export async function deleteReviewAsAdmin(input: {
         metadata: { reason: "Review deleted by admin" },
         userAgent: input.userAgent,
     })
+
+    if (review.userId) {
+        await expireUserWidgetSnapshots({
+            userIds: [review.userId],
+            kinds: ["journey"],
+        })
+    }
 
     return { success: true, id: input.reviewId, deleted: true }
 }

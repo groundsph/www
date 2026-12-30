@@ -1,6 +1,7 @@
 import { db } from "@/db"
 import { user, badgeDefinitions, userBadges } from "@/db/schema"
 import { eq, lt, and, isNotNull } from "drizzle-orm"
+import { refreshWidgetSnapshotsForUser } from "@/utils/widgets/refresh"
 
 export interface CheckSubscriptionsResult {
     success: boolean
@@ -72,6 +73,8 @@ export async function checkSubscriptions(): Promise<CheckSubscriptionsResult> {
                             )
                         )
                 }
+
+                await refreshWidgetSnapshotsForUser(supporter.id, { kinds: ["journey"] })
 
                 console.log(`Expired supporter status for: ${supporter.displayName || supporter.id}`)
                 expiredSupportersCount++

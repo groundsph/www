@@ -1,6 +1,7 @@
 import type { Client } from "pg"
 import { Elysia, t } from "elysia"
 import { ApiError } from "../contract/errors"
+import { currentMonthKey } from "../manila"
 import {
     WIDGET_CACHE_CONTROL_PRIVATE,
     WIDGET_CACHE_CONTROL_PUBLIC,
@@ -13,7 +14,6 @@ import {
     buildActivityPayload,
     buildBlogsPayload,
     buildDailyPayload,
-    buildHomePayload,
     buildJourneyPayload,
     buildNearbyPayload,
     buildPublicHomePayload,
@@ -30,8 +30,12 @@ import {
     loadNearbyCafes,
     loadRecentActivity,
     loadRecentBlogs,
+    loadSizedCafeImages,
 } from "./queries"
 import { loadFreshSnapshot, saveSnapshot } from "./snapshots"
+import { computeHomeWidgetPayload } from "./refresh"
+import { activityGuard, type WidgetSnapshotGuard } from "./guard"
+import { cachedWidgetSnapshotIsValid } from "./validation"
 import { ifNoneMatchMatches, strongEtagFor } from "./validator"
 
 export interface WidgetOptions {
@@ -58,15 +62,24 @@ const dailyItemSchema = t.Object({
     why: t.String(),
 })
 
+const sizedCdnNote =
+    "Sized at width 640 on cdn.grounds.ph; non-CDN URLs pass through unchanged."
+
 const leaderboardEntrySchema = t.Object({
     rank: t.Number(),
     cafe: t.Object({
         slug: t.String(),
         name: t.String(),
         rating: nullableNumber,
+        thumbnail_url: t.Optional(
+            t.Union([t.String(), t.Null()], {
+                description: `Sized cafe thumbnail address. ${sizedCdnNote}`,
+            }),
+        ),
     }),
     slug: t.String(),
     name: t.String(),
+    city: t.Optional(t.String()),
     score: t.Number(),
     visit_count: t.Number(),
     review_count: t.Number(),
@@ -80,19 +93,50 @@ const activityItemSchema = t.Object({
     user: t.Object({
         username: t.String(),
         display_name: t.String(),
+        avatar_url: t.Optional(nullableString),
     }),
     cafe: t.Object({
         slug: t.String(),
         name: t.String(),
+        thumbnail_url: t.Optional(nullableString),
     }),
     at: t.String(),
     rating: t.Optional(nullableNumber),
+    excerpt: t.Optional(
+        t.Union([t.String(), t.Null()], {
+            description:
+                "Published review comment excerpt (up to 80 chars); null for visits. Present on canonical activity items in activity and home.activity; omitted on items and data aliases.",
+        }),
+    ),
 })
 
 const journeyBadgeSchema = t.Object({
     name: t.String(),
     rarity: t.String(),
     awarded_at: nullableString,
+    key: t.Optional(
+        t.String({
+            description: "Stable badge key (metadata.key or slugified name).",
+        }),
+    ),
+    icon_key: t.Optional(nullableString),
+})
+
+const recentVisitItemSchema = t.Object({
+    slug: t.String(),
+    name: t.String(),
+    thumbnail_url: nullableString,
+    visited_at: t.String(),
+    visit_count: t.Number(),
+})
+
+const topCafeSchema = t.Object({
+    rank: t.Number(),
+    slug: t.String(),
+    name: t.String(),
+    rating: nullableNumber,
+    score: t.Number(),
+    thumbnail_url: nullableString,
 })
 
 const blogPostSchema = t.Object({
@@ -102,6 +146,11 @@ const blogPostSchema = t.Object({
     published_at: nullableString,
     category: nullableString,
     url: t.String(),
+    cover_url: t.Optional(
+        t.Union([t.String(), t.Null()], {
+            description: `Sized blog cover address (width 640 on cdn.grounds.ph). Present on canonical posts items; omitted on blogs and data aliases.`,
+        }),
+    ),
 })
 
 const nearbyItemSchema = t.Object({
@@ -111,6 +160,12 @@ const nearbyItemSchema = t.Object({
     city: t.String(),
     price_level: t.String(),
     rating: nullableNumber,
+    thumbnail_url: t.Optional(
+        t.Union([t.String(), t.Null()], {
+            description:
+                "Sized cafe thumbnail address. Present on canonical nearby items; omitted on cafes and items aliases.",
+        }),
+    ),
 })
 
 const homeResponseSchema = t.Object({
@@ -121,6 +176,12 @@ const homeResponseSchema = t.Object({
     daily: t.Union([dailyItemSchema, t.Null()]),
     leaderboard: t.Array(leaderboardEntrySchema),
     activity: t.Array(activityItemSchema),
+    cafe_images: t.Optional(
+        t.Record(t.String(), t.String(), {
+            description:
+                "Sized cafe thumbnail addresses keyed by cafe slug for the daily pick (width 640 on cdn.grounds.ph).",
+        }),
+    ),
 })
 
 const journeyResponseSchema = t.Object({
@@ -135,6 +196,12 @@ const journeyResponseSchema = t.Object({
     badge_list: t.Array(journeyBadgeSchema),
     streak: t.Number(),
     next_milestone: nullableString,
+    recent_visits: t.Optional(
+        t.Array(recentVisitItemSchema, {
+            description:
+                "Up to three distinct public cafes visited most recently (latest visit first): slug, name, sized thumbnail_url, visited_at and visit_count.",
+        }),
+    ),
 })
 
 const activityResponseSchema = t.Object({
@@ -162,6 +229,11 @@ const dailyResponseSchema = t.Object({
     version: t.Literal(1),
     daily: t.Array(dailyItemSchema),
     days: t.Array(dailyItemSchema),
+    cafe_images: t.Optional(
+        t.Record(t.String(), t.String(), {
+            description: `Sized cafe thumbnail addresses keyed by cafe slug for daily picks. ${sizedCdnNote}`,
+        }),
+    ),
 })
 
 const nearbyResponseSchema = t.Object({
@@ -179,6 +251,15 @@ const publicLeaderboardResponseSchema = t.Object({
     version: t.Literal(1),
     leaderboard: t.Array(leaderboardEntrySchema),
     entries: t.Array(leaderboardEntrySchema),
+    month: t.Optional(
+        t.String({ description: "Current Manila leaderboard month (YYYY-MM)." }),
+    ),
+    top_cafes: t.Optional(
+        t.Array(topCafeSchema, {
+            description:
+                "Top cafes of the current Manila leaderboard month (rank, slug, name, rating, score, sized thumbnail_url). Empty array when the month has no top cafes.",
+        }),
+    ),
 })
 
 const publicHomeResponseSchema = t.Object({
@@ -187,6 +268,15 @@ const publicHomeResponseSchema = t.Object({
     version: t.Literal(1),
     daily: t.Union([dailyItemSchema, t.Null()]),
     leaderboard: t.Array(leaderboardEntrySchema),
+    month: t.Optional(
+        t.String({ description: "Current Manila leaderboard month (YYYY-MM)." }),
+    ),
+    cafe_images: t.Optional(
+        t.Record(t.String(), t.String(), {
+            description:
+                "Sized cafe thumbnail addresses keyed by cafe slug for the daily pick.",
+        }),
+    ),
 })
 
 const daysQuerySchema = t.Object({
@@ -268,13 +358,64 @@ function sendWidgetPayload(
     return new Response(body, { status: 200, headers })
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+/** Cached snapshots written before the richer fields existed are recomputed. */
+function hasCurrentSnapshotFields(
+    kind: WidgetSnapshotKind,
+    payload: Record<string, unknown>,
+): boolean {
+    if (kind === "journey") {
+        if (!Array.isArray(payload.recent_visits) || !Array.isArray(payload.badge_list)) {
+            return false
+        }
+        return payload.badge_list.every(
+            (badge) =>
+                isRecord(badge) && "key" in badge && "icon_key" in badge,
+        )
+    }
+    if (kind === "activity") {
+        if (!Array.isArray(payload.activity)) return false
+        return payload.activity.every(
+            (item) =>
+                isRecord(item) &&
+                "excerpt" in item &&
+                isRecord(item.cafe) &&
+                "thumbnail_url" in item.cafe,
+        )
+    }
+    if (!Array.isArray(payload.activity) || !Array.isArray(payload.leaderboard)) {
+        return false
+    }
+    if (!("cafe_images" in payload)) {
+        return false
+    }
+    const activityOk = payload.activity.every(
+        (item) => isRecord(item) && "excerpt" in item,
+    )
+    const leaderboardOk = payload.leaderboard.every(
+        (entry) =>
+            isRecord(entry) &&
+            isRecord(entry.cafe) &&
+            "thumbnail_url" in entry.cafe,
+    )
+    return activityOk && leaderboardOk
+}
+
+interface SnapshotComputation {
+    payload: Record<string, unknown>
+    guard?: WidgetSnapshotGuard
+}
+
 async function computeWithSnapshot(
     client: Client,
     input: {
         userId: string
         kind: WidgetSnapshotKind
         now: Date
-        compute: () => Promise<Record<string, unknown>>
+        compute: () => Promise<SnapshotComputation>
     },
 ): Promise<Record<string, unknown>> {
     let snapshotAllowed = true
@@ -284,24 +425,38 @@ async function computeWithSnapshot(
             kind: input.kind,
             now: input.now,
         })
-        if (cached) return cached.payload
+        if (cached && hasCurrentSnapshotFields(input.kind, cached.payload)) {
+            let valid = false
+            try {
+                valid = await cachedWidgetSnapshotIsValid(client, {
+                    viewerId: input.userId,
+                    kind: input.kind,
+                    payload: cached.payload,
+                    guard: cached.guard,
+                })
+            } catch (error) {
+                console.error("[api] widget snapshot validation failed", error)
+            }
+            if (valid) return cached.payload
+        }
     } catch (error) {
         if (isUndefinedTableError(error)) snapshotAllowed = false
         else throw error
     }
 
-    const payload = await input.compute()
-    if (!snapshotAllowed) return payload
+    const computed = await input.compute()
+    if (!snapshotAllowed) return computed.payload
     try {
         const saved = await saveSnapshot(client, {
             userId: input.userId,
             kind: input.kind,
-            payload,
+            payload: computed.payload,
+            guard: computed.guard,
             now: input.now,
         })
         return saved.payload
     } catch (error) {
-        if (isUndefinedTableError(error)) return payload
+        if (isUndefinedTableError(error)) return computed.payload
         throw error
     }
 }
@@ -356,14 +511,14 @@ export function widgetsPlugin(options: WidgetOptions = {}) {
             client: Client,
             userId: string,
             at: Date,
-        ) => Promise<Record<string, unknown>>,
+        ) => Promise<SnapshotComputation>,
     ): Promise<Response> => {
         const userId = context.viewer?.id
         if (!userId) throw new ApiError("unauthenticated")
         const at = now()
         const payload = await withWidgetClient(databaseUrl, async (client) => {
             if (!snapshotKind) {
-                return compute(client, userId, at)
+                return (await compute(client, userId, at)).payload
             }
             return computeWithSnapshot(client, {
                 userId,
@@ -379,36 +534,33 @@ export function widgetsPlugin(options: WidgetOptions = {}) {
         client: Client,
         userId: string,
         at: Date,
-    ): Promise<Record<string, unknown>> => {
-        const dailyList = await loadDailyRecommendations(client, at, 1)
-        const daily = dailyList[0] ?? null
-        const leaderboard = await loadLeaderboard(client, at)
+    ): Promise<SnapshotComputation> => {
         const activity = await loadRecentActivity(client, userId)
-        return buildHomePayload({
-            kind: "home",
-            now: at,
-            daily,
-            leaderboard,
-            activity,
-        })
+        return {
+            payload: await computeHomeWidgetPayload(client, { now: at, activity }),
+            guard: activityGuard(activity),
+        }
     }
 
     const buildActivity = async (
         client: Client,
         userId: string,
         at: Date,
-    ): Promise<Record<string, unknown>> => {
+    ): Promise<SnapshotComputation> => {
         const activity = await loadRecentActivity(client, userId)
-        return buildActivityPayload({ now: at, activity })
+        return {
+            payload: buildActivityPayload({ now: at, activity }),
+            guard: activityGuard(activity),
+        }
     }
 
     const buildJourney = async (
         client: Client,
         userId: string,
         at: Date,
-    ): Promise<Record<string, unknown>> => {
+    ): Promise<SnapshotComputation> => {
         const summary = await loadJourney(client, userId, at)
-        return buildJourneyPayload({ now: at, summary })
+        return { payload: buildJourneyPayload({ now: at, summary }) }
     }
 
     const buildNearby = async (
@@ -417,9 +569,9 @@ export function widgetsPlugin(options: WidgetOptions = {}) {
         _at: Date,
         lat: number,
         lng: number,
-    ): Promise<Record<string, unknown>> => {
+    ): Promise<SnapshotComputation> => {
         const nearby = await loadNearbyCafes(client, lat, lng)
-        return buildNearbyPayload({ nearby })
+        return { payload: buildNearbyPayload({ nearby }) }
     }
 
     const buildDaily = async (
@@ -428,7 +580,11 @@ export function widgetsPlugin(options: WidgetOptions = {}) {
         days: number,
     ): Promise<Record<string, unknown>> => {
         const daily = await loadDailyRecommendations(client, at, days)
-        return buildDailyPayload({ daily })
+        const slugs = daily
+            .map((item) => item.cafe?.slug)
+            .filter((slug): slug is string => typeof slug === "string")
+        const cafeImages = await loadSizedCafeImages(client, slugs)
+        return buildDailyPayload({ daily, cafeImages })
     }
 
     const buildBlogs = async (
@@ -443,7 +599,10 @@ export function widgetsPlugin(options: WidgetOptions = {}) {
         at: Date,
     ): Promise<Record<string, unknown>> => {
         const leaderboard = await loadLeaderboard(client, at)
-        return buildPublicLeaderboardPayload({ leaderboard })
+        return buildPublicLeaderboardPayload({
+            leaderboard,
+            month: currentMonthKey(at),
+        })
     }
 
     const buildPublicHome = async (
@@ -451,10 +610,17 @@ export function widgetsPlugin(options: WidgetOptions = {}) {
         at: Date,
     ): Promise<Record<string, unknown>> => {
         const dailyList = await loadDailyRecommendations(client, at, 1)
+        const daily = dailyList[0] ?? null
         const leaderboard = await loadLeaderboard(client, at)
+        const cafeImages = await loadSizedCafeImages(
+            client,
+            daily?.cafe ? [daily.cafe.slug] : [],
+        )
         return buildPublicHomePayload({
-            daily: dailyList[0] ?? null,
+            daily,
             leaderboard,
+            month: currentMonthKey(at),
+            cafeImages,
         })
     }
 

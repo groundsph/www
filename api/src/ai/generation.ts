@@ -14,8 +14,20 @@ import {
 import {
     buildChatCafeCards,
     buildChatCrawlDraft,
+    buildLastListCrawl,
+    describeLastList,
+    isLastListCrawlRequest,
+    toCard,
+    type ChatCafeList,
     type PersistedToolCall,
 } from "./tool-events"
+import {
+    loadCafeDetails,
+    loadCafeDetailsBySlug,
+    loadEventCards,
+    loadMenuItemCards,
+    loadPostCards,
+} from "./cards"
 
 /** Total messages per model turn, including the current user message. */
 export const MAX_CHAT_HISTORY_MESSAGES = 20
@@ -40,6 +52,8 @@ export interface ChatGenerationInput {
     sessionId: string
     subjectKey: string
     history: ChatHistoryMessage[]
+    /** The cafes the person last saw in this conversation. */
+    lastList?: ChatCafeList | null
     context?: unknown
     clientContext?: unknown
 }
@@ -106,6 +120,9 @@ function buildChatMessages(
             role: "system",
             content: `Page context: ${JSON.stringify(input.context)}`,
         })
+    }
+    if (input.lastList) {
+        messages.push({ role: "system", content: describeLastList(input.lastList) })
     }
     const prior = input.history.filter(
         (entry) =>
@@ -183,8 +200,39 @@ async function emitGroundedEvents(
     records: PersistedToolCall[],
     message: string,
     emit: ChatEventEmitter,
+    context: ToolExecutionContext,
 ): Promise<void> {
-    const { cafes, cardContext } = buildChatCafeCards(records)
+    const lookup = { databaseUrl: context.databaseUrl, siteBase: context.siteBase }
+    const [detailsResult, menuItemsResult, eventsResult, postsResult] =
+        await Promise.allSettled([
+            loadCafeDetails(records, lookup),
+            loadMenuItemCards(records, lookup),
+            loadEventCards(records, lookup),
+            loadPostCards(records, lookup),
+        ])
+    const logFailure = (label: string, result: PromiseSettledResult<unknown>) => {
+        if (result.status === "rejected") {
+            console.error(
+                `[api] chat ${label} card lookup failed`,
+                result.reason instanceof Error
+                    ? result.reason.message
+                    : String(result.reason),
+            )
+        }
+    }
+    logFailure("cafe", detailsResult)
+    logFailure("menu item", menuItemsResult)
+    logFailure("event", eventsResult)
+    logFailure("post", postsResult)
+    const details =
+        detailsResult.status === "fulfilled"
+            ? detailsResult.value
+            : new Map<string, Record<string, unknown>>()
+    const menuItems =
+        menuItemsResult.status === "fulfilled" ? menuItemsResult.value : []
+    const events = eventsResult.status === "fulfilled" ? eventsResult.value : []
+    const posts = postsResult.status === "fulfilled" ? postsResult.value : []
+    const { cafes, cardContext, params } = buildChatCafeCards(records, details)
     if (cafes.length > 0) {
         await emit("cafes", {
             type: "cafes",
@@ -192,7 +240,16 @@ async function emitGroundedEvents(
             ...(cardContext ? { cardContext } : {}),
         })
     }
-    const crawlDraft = buildChatCrawlDraft(records, message)
+    if (menuItems.length > 0) {
+        await emit("menuItems", { type: "menuItems", menuItems })
+    }
+    if (events.length > 0) {
+        await emit("events", { type: "events", events })
+    }
+    if (posts.length > 0) {
+        await emit("posts", { type: "posts", posts })
+    }
+    const crawlDraft = buildChatCrawlDraft(cafes, params, message)
     if (crawlDraft) {
         await emit("crawlDraft", { type: "crawlDraft", crawlDraft })
     }
@@ -406,6 +463,26 @@ async function runToolLoopGeneration(
     emit: ChatEventEmitter,
     runtime: ChatGenerationRuntime,
 ): Promise<ChatGenerationResult> {
+    if (input.lastList && isLastListCrawlRequest(input.message)) {
+        const details = await loadCafeDetailsBySlug(
+            input.lastList.cafes.map((cafe) => cafe.slug),
+            { databaseUrl: runtime.databaseUrl ?? process.env.DATABASE_URL },
+        )
+        const freshCafes = input.lastList.cafes.flatMap((cafe) => {
+            const detail = details.get(cafe.slug)
+            return detail ? [toCard(detail)] : []
+        })
+        const lastListCrawl = buildLastListCrawl(
+            freshCafes.length > 0 ? { cafes: freshCafes } : null,
+            input.message,
+        )
+        if (lastListCrawl) {
+            const { crawlDraft, reply } = lastListCrawl
+            await emit("crawlDraft", { type: "crawlDraft", crawlDraft })
+            await emit("delta", { type: "delta", delta: reply })
+            return { content: reply }
+        }
+    }
     const messages = buildChatMessages(input, getChatSystemPrompt(config.chatModel))
     const toolTimeoutMs = Math.max(
         1,
@@ -429,7 +506,7 @@ async function runToolLoopGeneration(
         const response = await callModelWithTools(messages, config, modelTimeoutMs)
         if (response.toolCalls.length === 0) {
             const content = response.content ?? ""
-            await emitGroundedEvents(records, input.message, emit)
+            await emitGroundedEvents(records, input.message, emit, toolContext)
             const finalContent =
                 content.trim().length > 0
                     ? content
@@ -535,7 +612,7 @@ async function runToolLoopGeneration(
         if (executedCalls >= MAX_CHAT_TOOL_CALLS) break
     }
 
-    await emitGroundedEvents(records, input.message, emit)
+    await emitGroundedEvents(records, input.message, emit, toolContext)
     await emit("delta", { type: "delta", delta: PARTIAL_TOOL_LOOP_COPY })
     return { content: PARTIAL_TOOL_LOOP_COPY, toolCalls: records }
 }

@@ -24,6 +24,16 @@ export const WIDGET_NEARBY_LIMIT = 3
 export const WIDGET_ACTIVITY_LIMIT = 3
 export const WIDGET_LEADERBOARD_LIMIT = 3
 export const WIDGET_BLOG_LIMIT = 3
+export const WIDGET_RECENT_VISITS_LIMIT = 3
+export const WIDGET_BADGE_LIST_LIMIT = 5
+export const WIDGET_REVIEW_EXCERPT_MAX_LENGTH = 80
+
+/** Sizes (pixel widths) requested for widget image addresses on our CDN. */
+export const WIDGET_IMAGE_WIDTHS = {
+    thumbnail: 640,
+    cover: 640,
+    avatar: 128,
+} as const
 
 export function widgetResponseSizes(measured: Record<string, number>): {
     sizes: Record<string, number>

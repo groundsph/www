@@ -11,6 +11,113 @@ clients must tolerate. Removing or retyping a field requires a new major version
 Compatibility aliases (for example a `data` key alongside a named array key, and snake_case +
 camelCase pagination fields such as `page_size`/`pageSize`) are retained for pre-1.0 compatibility.
 
+## 2026-12-30 — Menu OCR jobs without an existing cafe
+
+- `POST /v1/ai/ocr/jobs` no longer requires `cafe_id` or `cafe_slug`: a Menu scan started during
+  Submit a Cafe can omit both, and the job stores its proposals privately for the upload owner. A
+  job without a cafe does no menu deduplication and reports `cafe_id: null` and `cafe_slug: null`.
+- `cafe_id` and `cafe_slug` are nullable in the `POST /v1/ai/ocr/jobs` `202` response and in
+  `GET /v1/ai/ocr/jobs/:id`; clients must tolerate `null` for both fields. Another account's job
+  answers `404 not_found`.
+- When `cafe_id` or `cafe_slug` is supplied, the cafe must be published and active. An unpublished,
+  inactive or unknown cafe answers `404 not_found` and no job is created.
+- Migration `0050_ocr_job_submission_cafe.sql` drops `NOT NULL` from `ai_ocr_jobs.cafe_id` and
+  `ai_ocr_jobs.cafe_slug`; `api/openapi.json` is regenerated.
+
+## 2026-12-28 — Server chat voice, cards and last-list crawls
+
+- `GET /v1/ai/chat/stream/{id}` adds three optional SSE frame types, emitted before `complete`
+  when a turn's tool lookups return matching rows: `menuItems` (`{ type: "menuItems", menuItems }`),
+  `events` (`{ type: "events", events }`) and `posts` (`{ type: "posts", posts }`). Existing HTTP
+  request and response bodies are unchanged; clients that ignore unknown frame types keep working.
+  - `menuItems` items: `{ id, name, category, price, description, imageUrl, isSignature, cafe: { id, slug, name, city }, url }`
+    (from `search_menu_items`, `compare_menu_items` and `get_cafe_menu`).
+  - `events` items: `{ id, title, description, imageUrl, startDate, endDate, locationName, city, province, cafeSlug, cafeName, ticketLink, url }`
+    (from `get_upcoming_events`; `url` is the host cafe page, or `ticketLink` when there is no host cafe).
+  - `posts` items: `{ id, slug, title, excerpt, coverImageUrl, category, publishedAt, url }`
+    (from `search_blog_posts`).
+- `cafes` frames now also come from `get_cafe_menu`, `get_cafe_reviews`, `get_cafe_hours`,
+  `search_menu_items` and `compare_menu_items`, and every `cafes` card is filled from current public
+  cafe details by slug: `id` is the cafe UUID string (previously the slug fallback when the lookup
+  had no `id`), and `coverImageUrl`, `province`, `reviewCount`, `lat` and `lng` are populated where
+  previously null. Each card also carries `region` (string or null). The first non-empty list lookup
+  in the turn wins for `cafes`; single-cafe lookups contribute cards when no list lookup found cafes,
+  deduplicated by slug. Tools that return no cafes (`list_cities`, `get_cafe_stats`, `get_grounds_info`)
+  emit no `cafes` frame.
+- Crawls from the last list: when a conversation already showed cafe cards and the person asks for
+  a crawl of that list ("make a crawl from those", "plan a coffee crawl for me"), the API emits
+  `crawlDraft` from those cafes in their shown order (real UUID `cafeId`s, current public data,
+  `region` and coordinates filled in) without further model or tool calls, and persists a short
+  reply naming the route. Follow-ups such as "the second one" or "make a crawl in Davao" still go
+  to the model, with the last list and slugs in a system message.
+- Marble's shared chat system prompt (`utils/ai/tool-definitions.ts`, used by Server chat and the
+  website's chat stream) now follows the spec's Voice paragraph: playful, warm coffee buddy, a short
+  reaction and one clear pick with the reason plus at most two others, contractions and plain
+  Philippine English, no emoji or Hallmarks in replies, never inventing a cafe, price, rating or
+  opening time, and following the three spec examples for tone only.
+
+## 2026-12-28 — Richer widget data and immediate widget snapshot refresh
+
+All changes are additive: `/v1/widgets/*` keeps `v: 1` and `version: 1`, every existing key, and the
+3 KB response ceiling (build 9 clients keep decoding unchanged).
+
+- **Sized image addresses** (`sizedImageUrl` in `api/src/widgets/images.ts`): images on
+  `cdn.grounds.ph` are served through Cloudflare Image Resizing
+  (`/cdn-cgi/image/width=<w>,format=auto/...`); CDN cafe thumbnails, blog covers and avatars are
+  sized, while non-CDN avatars and blog covers are reported as `null` so widgets render initials or
+  placeholders instead of unresized external images. Other non-CDN thumbnail URLs pass through
+  unchanged, `'placeholder'` resolves to the placeholder image on our CDN, and missing images are
+  `null` (or omitted from `cafe_images`). Cafe thumbnails and blog covers use width `640`; avatars
+  use width `128`.
+  - `cafe_images` (`slug` → sized URL) on `/v1/widgets/daily`, `/v1/widgets/public/daily` (every
+    non-null pick in `daily`), `/v1/widgets/home` and `/v1/widgets/public/home` (the `daily` pick).
+    `daily` / `days` item shapes are unchanged so five days still fit in 3 KB.
+  - `leaderboard[].cafe.thumbnail_url` on `/v1/widgets/home` and `/v1/widgets/public/home`.
+  - `nearby[].thumbnail_url` on `/v1/widgets/nearby`.
+  - `cover_url` on canonical `posts[]` items of `/v1/widgets/blogs` and `/v1/widgets/public/blogs`.
+  - `user.avatar_url` and `cafe.thumbnail_url` on canonical `activity[]` items of
+    `/v1/widgets/activity` and `home.activity`.
+- **Recent visits:** `GET /v1/widgets/journey` adds `recent_visits` (up to three distinct public cafes
+  visited most recently, latest visit first): `{ slug, name, thumbnail_url, visited_at, visit_count }`.
+- **Badge keys:** `journey.badge_list[]` adds `key` (`metadata.key` or slugified badge name, stable
+  across environments unlike `badge_definitions.id`) and `icon_key` (Lucide icon name from
+  `metadata.icon_name` or `metadata.icon`, else `null`; resolve with `BrandIcon.badge(named:)`).
+- **Review excerpts:** canonical `activity[]` items add `excerpt` (published review `comment`
+  whitespace-collapsed and capped at 80 chars; `null` for visits). Only `status = 'published'` reviews
+  on public cafes are included.
+- **Top cafes:** `GET /v1/widgets/public/leaderboard` adds `top_cafes` (`{ rank, slug, name, rating,
+  score, thumbnail_url }` for the top three cafes of the current Manila leaderboard month; `[]` when
+  the month has none) and `month` (`YYYY-MM`). `/v1/widgets/public/home` also adds `month` and sized
+  thumbnails on its `leaderboard` entries.
+- **Compatibility aliases:** the pre-1.0 alias keys keep their pre-44 item shapes so rich fields do
+  not multiply past 3 KB — `days` (daily items), `items` and `data` (activity), `blogs` and `data`
+  (blog posts), `cafes` and `items` (nearby), and `entries` (`public/leaderboard`). New clients should
+  read the canonical keys (`daily`, `activity`, `posts`, `nearby`, `leaderboard`, `top_cafes`,
+  `badge_list`, `recent_visits`, `cafe_images`). `enforceCeiling` never truncates image URLs or slugs
+  and never drops items from canonical arrays.
+- **Refresh on record (application code after commit, no database triggers):** after their own
+  transaction commits, write paths recompute the affected person's stored `widget_snapshots` rows
+  (`journey`, plus `home` and `activity` on visit/review). The API refreshes on `POST /v1/visits`
+  (and companions whose visits were recorded), `PATCH /v1/visits/:id`, review create/edit/delete,
+  badge award/revoke, supporter claim and Buy Me a Coffee webhook badge changes, the `/v1/me/badges`
+  self-heal sweep, and daily supporter badge expiry (bulk award/backfill and expiry write paths
+  expire only the affected people's `journey` rows set-based instead of recomputing thousands of
+  payloads). The System's server actions and cron (`app/api/actions/review.ts`,
+  `app/api/actions/profile.ts` visit + companion check-ins, `app/api/actions/admin.ts` badge award /
+  revoke / award-all, `utils/badges/badge-logic.ts` badge awards, and the daily supporter expiry job)
+  expire only the affected people's snapshot rows after commit, so the next read recomputes the
+  canonical payload. Refresh is best effort: failures and stalls are logged and never fail the write;
+  only the acting person's snapshots are touched (no follower fan-out, no `user_follows` scan).
+  `materialiseWidgetSnapshots` and live journey reads share one summary query, and cached snapshots
+  written before these fields existed are recomputed on first read.
+- **Read-time privacy and moderation validation:** cached `activity` and `home` snapshots store an
+  internal, non-response guard of the canonical activity ids and are checked on every read with a
+  bounded primary-key query. An unpublished, hidden or edited review (comment or rating), a deleted
+  or private profile the viewer no longer follows, an unfollow, or a cafe that is unpublished,
+  test-only or deactivated invalidates that viewer's cached copy and recomputes it before serving;
+  cached `journey`/`home` public cafe slugs are checked the same way. There is no global invalidation
+  and no migration or trigger is added; application writes refresh their own snapshots instead.
+
 ## 2026-12-28 — Profile data hides hidden cafes and unknown ranks
 
 - `GET /v1/users/{username}/profile-data` omits unpublished and deactivated cafes from `visits`,

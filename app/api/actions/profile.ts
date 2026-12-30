@@ -13,6 +13,7 @@ import { currentMonthKey, formatYearMonthKey, getManilaDayWindow, getMonthWindow
 import { omitTestCafes, publicCafeConditions } from "@/utils/filters"
 import { userColumns, badgeDefinitionsColumns } from "./columns"
 import { readBadgeDefinitions, readPassportCafes, readUserBadgeAwards, readVisitedCafes } from "@/utils/profile/queries"
+import { refreshWidgetSnapshotsForUsers } from "@/utils/widgets/refresh"
 
 // Types for consolidated profile data
 export interface FullProfileData {
@@ -1207,6 +1208,8 @@ export async function recordVisit(cafeId: string, companionIds?: string[]): Prom
         const milestones = [5, 10, 25, 50, 100]
         const milestone = milestones.includes(newCount) ? newCount : null
 
+        await refreshWidgetSnapshotsForUsers([user.id, ...validCompanions])
+
         return { success: true, visitCount: newCount, isFirstVisit, milestone, companions: validCompanions, companionResults, awardedBadges }
     } catch (error) {
         console.error("Error recording visit:", error)
@@ -1470,6 +1473,12 @@ export async function updateCheckIn(cafeId: string, companionIds: string[]): Pro
             .select({ count: count() })
             .from(cafeVisits)
             .where(and(eq(cafeVisits.userId, user.id), eq(cafeVisits.cafeId, cafeId)))
+
+        await refreshWidgetSnapshotsForUsers([
+            user.id,
+            ...validAddedCompanions,
+            ...removedIds,
+        ])
 
         return { 
             success: true, 

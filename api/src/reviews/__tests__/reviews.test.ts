@@ -455,6 +455,14 @@ describe("reviews", () => {
                 userId: author,
                 cafeId: cafe.id,
             })
+            await withClient((client) =>
+                client.query(
+                    `INSERT INTO widget_snapshots
+                        (user_id, kind, payload, etag, computed_at, valid_until)
+                     VALUES ($1, 'journey', $2::jsonb, 'warm-etag', now(), now() + interval '1 hour')`,
+                    [author, JSON.stringify({ kind: "journey", v: 1, version: 1 })],
+                ),
+            )
 
             const selfReport = await request(
                 app,
@@ -484,6 +492,16 @@ describe("reviews", () => {
                 return result.rows[0]?.status
             })
             expect(afterThreshold).toBe("flagged")
+
+            const snapshot = await withClient(async (client) => {
+                const result = await client.query<{ valid_until: Date | string }>(
+                    `SELECT valid_until FROM widget_snapshots
+                      WHERE user_id = $1 AND kind = 'journey'`,
+                    [author],
+                )
+                return result.rows[0]
+            })
+            expect(new Date(snapshot!.valid_until).getTime()).toBe(0)
 
             const duplicate = await request(
                 app,

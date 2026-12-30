@@ -2,6 +2,7 @@ import type { Client } from "pg"
 import { closePgPools, getPgPool, resolvePgConnectionString } from "../pg"
 
 export const WIDGET_DATABASE_TIMEOUT_MS = 10_000
+const WIDGET_QUERY_TIMEOUT_MS = 5_000
 
 export function resolveDatabaseUrl(databaseUrl?: string): string {
     return resolvePgConnectionString(databaseUrl)
@@ -12,6 +13,8 @@ function widgetPool(databaseUrl: string | undefined) {
         connectionString: resolveDatabaseUrl(databaseUrl),
         max: 4,
         connectionTimeoutMillis: WIDGET_DATABASE_TIMEOUT_MS,
+        query_timeout: WIDGET_QUERY_TIMEOUT_MS,
+        statement_timeout: WIDGET_QUERY_TIMEOUT_MS,
     })
 }
 

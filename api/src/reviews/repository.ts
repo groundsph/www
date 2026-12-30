@@ -16,6 +16,10 @@ import { getDatabase } from "../db"
 import { failValidation } from "../query"
 import { publicCafeConditions } from "../tools/filters"
 import { earnedBadgeNames } from "../manage/badge-rules"
+import {
+    expireUserWidgetSnapshots,
+    refreshUserWidgetSnapshots,
+} from "../widgets/refresh"
 
 export const REPORT_THRESHOLD = 3
 export const MAX_REVIEW_IMAGES = 12
@@ -667,6 +671,14 @@ export async function createReview(input: CreateReviewInput): Promise<{
         } catch (error) {
             console.error("[api] review activity stats update failed", error)
         }
+        try {
+            await refreshUserWidgetSnapshots({
+                userId: input.userId,
+                kinds: ["journey", "home", "activity"],
+            })
+        } catch (error) {
+            console.error("[api] widget snapshot refresh failed", error)
+        }
     }
 
     return outcome
@@ -757,6 +769,15 @@ export async function updateReview(
         return reviewView(row as ReviewRow)
     })
 
+    try {
+        await refreshUserWidgetSnapshots({
+            userId: input.userId,
+            kinds: ["journey", "home", "activity"],
+        })
+    } catch (error) {
+        console.error("[api] widget snapshot refresh failed", error)
+    }
+
     return { success: true, ...updated, review: updated, data: updated }
 }
 
@@ -839,6 +860,15 @@ export async function deleteReview(
         await tx.delete(reviews).where(eq(reviews.id, reviewId))
         return existing.images ?? null
     })
+
+    try {
+        await refreshUserWidgetSnapshots({
+            userId: input.userId,
+            kinds: ["journey", "home", "activity"],
+        })
+    } catch (error) {
+        console.error("[api] widget snapshot refresh failed", error)
+    }
 
     await deleteReviewImages(input.storage, images)
     return { success: true, deleted: true, id: reviewId }
@@ -1011,6 +1041,7 @@ export async function reportReview(
         const reportCount = Number(countRow?.value ?? 0)
         let status = review.status ?? "published"
         let flagged = false
+        let autoFlaggedAuthorId: string | null = null
         if (reportCount >= REPORT_THRESHOLD && status === "published") {
             await tx
                 .update(reviews)
@@ -1018,6 +1049,7 @@ export async function reportReview(
                 .where(eq(reviews.id, reviewId))
             status = "flagged"
             flagged = true
+            autoFlaggedAuthorId = review.userId
         } else if (status === "flagged") {
             flagged = true
         }
@@ -1032,11 +1064,19 @@ export async function reportReview(
             reportCount,
             status,
             flagged,
+            autoFlaggedAuthorId,
             cafeName: review.cafeName ?? null,
             cafeSlug: review.cafeSlug ?? null,
             reporterName: reporter?.name || reporter?.username || null,
         }
     })
+
+    if (result.autoFlaggedAuthorId) {
+        await expireUserWidgetSnapshots({
+            userIds: [result.autoFlaggedAuthorId],
+            kinds: ["journey"],
+        })
+    }
 
     await notifyReviewReport({
         reviewId,

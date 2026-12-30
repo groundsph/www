@@ -309,9 +309,16 @@ export interface MenuSearchInput {
     siteBase: string
 }
 
-export async function searchMenuItems(
-    input: MenuSearchInput,
-): Promise<MenuSearchResult[]> {
+interface MenuSearchRow {
+    id: string
+    cafe_slug: string
+    item_name: string
+    price: number | string
+}
+
+async function menuSearchRows(
+    input: Omit<MenuSearchInput, "siteBase">,
+): Promise<MenuSearchRow[]> {
     return withPlatformDatabase(input.databaseUrl, async (db) => {
         const pattern = `%${escapeLikePattern(input.q)}%`
         const conditions: SQL[] = [
@@ -320,7 +327,8 @@ export async function searchMenuItems(
             sql`cafe_menu_items.name ILIKE ${pattern} ESCAPE '\\'`,
         ]
         const result = await db.execute(sql`
-            SELECT cafes.slug AS cafe_slug,
+            SELECT cafe_menu_items.id,
+                   cafes.slug AS cafe_slug,
                    cafe_menu_items.name AS item_name,
                    cafe_menu_items.price AS price
             FROM cafe_menu_items
@@ -332,22 +340,30 @@ export async function searchMenuItems(
             LIMIT ${input.limit}
         `)
 
-        interface Row {
-            cafe_slug: string
-            item_name: string
-            price: number | string
-        }
-
-        return rowsOf<Row>(result).map((row) => ({
-            cafe_slug: toPlainText(row.cafe_slug, 80),
-            item: toPlainText(row.item_name, 60),
-            price: Number(row.price),
-            url: siteUrl(
-                input.siteBase,
-                `/cafes/${encodeURIComponent(row.cafe_slug)}/menu`,
-            ),
-        }))
+        return rowsOf<MenuSearchRow>(result)
     })
+}
+
+export async function searchMenuItems(
+    input: MenuSearchInput,
+): Promise<MenuSearchResult[]> {
+    const rows = await menuSearchRows(input)
+    return rows.map((row) => ({
+        cafe_slug: toPlainText(row.cafe_slug, 80),
+        item: toPlainText(row.item_name, 60),
+        price: Number(row.price),
+        url: siteUrl(
+            input.siteBase,
+            `/cafes/${encodeURIComponent(row.cafe_slug)}/menu`,
+        ),
+    }))
+}
+
+/** The ids behind `searchMenuItems`, in the same order. */
+export async function searchMenuItemIds(
+    input: Omit<MenuSearchInput, "siteBase">,
+): Promise<string[]> {
+    return (await menuSearchRows(input)).map((row) => row.id)
 }
 
 export interface NearbyCafeResult {
@@ -506,6 +522,40 @@ export interface CafeMenuInput {
     limit: number
 }
 
+function cafeMenuFilter(cafeId: string | SQL, category?: string): SQL {
+    const conditions: SQL[] = [
+        sql`cafe_menu_items.cafe_id = ${cafeId}`,
+        sql`cafe_menu_items.is_available = true`,
+    ]
+    if (category) {
+        conditions.push(sql`cafe_menu_items.category = ${category}`)
+    }
+    return whereClause(conditions)
+}
+
+/** The ids behind `getCafeMenu`, in the same order. */
+export async function getCafeMenuItemIds(
+    input: CafeMenuInput,
+): Promise<string[]> {
+    return withPlatformDatabase(input.databaseUrl, async (db) => {
+        const result = await db.execute(sql`
+            SELECT cafe_menu_items.id
+            FROM cafe_menu_items
+            JOIN cafes ON cafes.id = cafe_menu_items.cafe_id
+            WHERE ${whereClause([
+                ...publicCafeConditions(),
+                sql`cafes.slug = ${input.slug}`,
+                cafeMenuFilter(sql`cafes.id`, input.category),
+            ])}
+            ORDER BY cafe_menu_items.sort_order ASC,
+                     cafe_menu_items.name ASC,
+                     cafe_menu_items.id ASC
+            LIMIT ${input.limit}
+        `)
+        return rowsOf<{ id: string }>(result).map((row) => row.id)
+    })
+}
+
 export async function getCafeMenu(
     input: CafeMenuInput,
 ): Promise<CafeMenuData | null> {
@@ -524,13 +574,6 @@ export async function getCafeMenu(
         const cafe = rowsOf<CafeRow>(cafeResult)[0]
         if (!cafe) return null
 
-        const conditions: SQL[] = [
-            sql`cafe_menu_items.cafe_id = ${cafe.id}`,
-            sql`cafe_menu_items.is_available = true`,
-        ]
-        if (input.category) {
-            conditions.push(sql`cafe_menu_items.category = ${input.category}`)
-        }
         const result = await db.execute(sql`
             SELECT cafe_menu_items.name,
                    cafe_menu_items.category,
@@ -538,7 +581,7 @@ export async function getCafeMenu(
                    cafe_menu_items.description,
                    cafe_menu_items.is_signature
             FROM cafe_menu_items
-            WHERE ${whereClause(conditions)}
+            WHERE ${cafeMenuFilter(cafe.id, input.category)}
             ORDER BY cafe_menu_items.sort_order ASC,
                      cafe_menu_items.name ASC,
                      cafe_menu_items.id ASC

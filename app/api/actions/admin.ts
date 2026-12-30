@@ -23,6 +23,7 @@ import { checkAndAwardBadges } from "@/utils/badges/badge-logic"
 import { logContribution, getChangedFields, generateChangeSummary } from "@/utils/contribution-logging"
 import { serializePaymentMethods } from "@/utils/payment-methods"
 import { logSystemAction } from "./system-logs"
+import { refreshWidgetSnapshotsForUser, refreshWidgetSnapshotsForUsers } from "@/utils/widgets/refresh"
 import { parseCafeImagesPatch } from "@/utils/validation/cafe-images"
 import { canAccessRegion, getModeratorRegionsForCurrentUser, normalizeRegions } from "@/utils/moderation/region-access"
 
@@ -1928,12 +1929,13 @@ export async function moderateReview(
 
     // Get current status before update
     const currentReviewResult = await db
-        .select({ status: reviews.status })
+        .select({ status: reviews.status, userId: reviews.userId })
         .from(reviews)
         .where(eq(reviews.id, reviewId))
         .limit(1)
 
     const oldStatus = currentReviewResult[0]?.status
+    const reviewAuthorId = currentReviewResult[0]?.userId
 
     try {
         await db.update(reviews)
@@ -1963,6 +1965,10 @@ export async function moderateReview(
         { status: newStatus },
         { reason: `Review ${newStatus} by moderator` }
     )
+
+    if (reviewAuthorId && oldStatus !== newStatus) {
+        await refreshWidgetSnapshotsForUser(reviewAuthorId, { kinds: ["journey"] })
+    }
 
     return { success: true }
 }
@@ -2045,6 +2051,10 @@ export async function deleteReviewAsAdmin(reviewId: string): Promise<AdminAction
         null,
         { reason: "Review deleted by admin" }
     )
+
+    if (reviewDetails?.userId) {
+        await refreshWidgetSnapshotsForUser(reviewDetails.userId, { kinds: ["journey"] })
+    }
 
     return { success: true }
 }
@@ -2283,6 +2293,7 @@ export async function awardBadgeToUser(
         return { success: false, error: "Failed to award badge" }
     }
 
+    await refreshWidgetSnapshotsForUser(userId, { kinds: ["journey"] })
     return { success: true }
 }
 
@@ -2307,6 +2318,7 @@ export async function revokeBadgeFromUser(userId: string, badgeId: string): Prom
         return { success: false, error: "Failed to revoke badge" }
     }
 
+    await refreshWidgetSnapshotsForUser(userId, { kinds: ["journey"] })
     return { success: true }
 }
 
@@ -2474,18 +2486,24 @@ export async function awardBadgeToAllUsers(badgeId: string): Promise<{ success: 
     if (!allProfiles.length) return { success: true }
 
     const CHUNK_SIZE = 1000
+    const awardedUserIds: string[] = []
     for (let i = 0; i < allProfiles.length; i += CHUNK_SIZE) {
         const chunk = allProfiles.slice(i, i + CHUNK_SIZE)
         try {
-            await db.insert(userBadges)
+            const inserted = await db.insert(userBadges)
                 .values(chunk.map(p => ({ userId: p.id, badgeId, awardedAt: new Date() })))
                 .onConflictDoNothing()
+                .returning({ userId: userBadges.userId })
+            for (const row of inserted) awardedUserIds.push(row.userId)
         } catch (error) {
             console.error(`Error awarding badge chunk ${i}:`, error)
             return { success: false, error: `Partial failure at chunk ${i}` }
         }
     }
 
+    if (awardedUserIds.length > 0) {
+        await refreshWidgetSnapshotsForUsers(awardedUserIds, { kinds: ["journey"] })
+    }
     return { success: true }
 }
 

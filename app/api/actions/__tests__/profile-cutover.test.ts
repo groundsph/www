@@ -156,6 +156,16 @@ mock.module("@/utils/badges/badge-logic", () => ({
     checkAndAwardBadges: async () => [],
 }))
 
+const refreshedWidgetUsers: string[][] = []
+mock.module("@/utils/widgets/refresh", () => ({
+    refreshWidgetSnapshotsForUsers: async (userIds: string[]) => {
+        refreshedWidgetUsers.push([...userIds])
+    },
+    refreshWidgetSnapshotsForUser: async (userId: string) => {
+        refreshedWidgetUsers.push([userId])
+    },
+}))
+
 const {
     checkUsernameAvailability,
     updateProfile,
@@ -189,6 +199,7 @@ beforeEach(() => {
     updateLog.length = 0
     insertLog.length = 0
     updateUserActivityStatsCalls.length = 0
+    refreshedWidgetUsers.length = 0
     selectHandler = () => []
 })
 
@@ -459,6 +470,33 @@ describe("profile cutover", () => {
         ])
         expect(updateUserActivityStatsCalls).toEqual(["u-main"])
         assertNoProfileTableTouched()
+    })
+
+    it("expires snapshots for companions removed from a check-in", async () => {
+        currentUser = { id: "u-main" }
+
+        selectHandler = (context) => {
+            if (context.table === cafeVisits) {
+                const [userId] = context.params as string[]
+                const keys = Object.keys(context.fields ?? {})
+                if (keys.includes("companions")) {
+                    if (userId === "u-main") {
+                        return [{ id: "visit-main", companions: ["u-removed"] }]
+                    }
+                    return []
+                }
+                if (keys.length === 1 && keys[0] === "count") {
+                    return [{ count: 1 }]
+                }
+            }
+            return []
+        }
+
+        const result = await updateCheckIn("cafe-9", [])
+
+        expect(result.success).toBe(true)
+        expect(result.companions).toEqual([])
+        expect(refreshedWidgetUsers).toEqual([["u-main", "u-removed"]])
     })
 
     it("writes companion passports when a check-in adds a companion", async () => {

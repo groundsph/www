@@ -15,6 +15,7 @@ import {
     type Contribution,
     type SupporterTransaction,
 } from "../supporters"
+import { refreshUserWidgetSnapshots } from "../widgets/refresh"
 
 const PROVIDER = "buymeacoffee"
 const SIGNATURE_HEADER = "x-signature-sha256"
@@ -484,18 +485,22 @@ export interface BuyMeACoffeeWebhookResult {
     badgeAwarded: boolean
 }
 
+type WebhookResultWithRefresh = BuyMeACoffeeWebhookResult & {
+    widgetRefreshUserId?: string
+}
+
 const EMPTY_SETTLEMENT = {
     userFound: false,
     supporterUpdated: false,
     badgeAwarded: false,
 } as const
 
-const EMPTY_RESULT: BuyMeACoffeeWebhookResult = {
+const EMPTY_RESULT: WebhookResultWithRefresh = {
     recorded: false,
     ...EMPTY_SETTLEMENT,
 }
 
-const RECORDED_EMPTY_RESULT: BuyMeACoffeeWebhookResult = {
+const RECORDED_EMPTY_RESULT: WebhookResultWithRefresh = {
     recorded: true,
     ...EMPTY_SETTLEMENT,
 }
@@ -517,7 +522,11 @@ async function settleUser(
     tx: SupporterTransaction,
     userId: string | null,
     now: Date,
-): Promise<Pick<BuyMeACoffeeWebhookResult, "userFound" | "supporterUpdated" | "badgeAwarded">> {
+): Promise<
+    Pick<BuyMeACoffeeWebhookResult, "userFound" | "supporterUpdated" | "badgeAwarded"> & {
+        widgetRefreshUserId?: string
+    }
+> {
     if (!userId) return { ...EMPTY_SETTLEMENT }
     const recomputed = await recomputeSupporterForUser(tx, userId, { now })
     if (!recomputed) return { ...EMPTY_SETTLEMENT }
@@ -525,6 +534,9 @@ async function settleUser(
         userFound: true,
         supporterUpdated: recomputed.supporterUpdated,
         badgeAwarded: recomputed.badgeAwarded,
+        ...(recomputed.badgeAwarded || recomputed.badgeRemoved
+            ? { widgetRefreshUserId: userId }
+            : {}),
     }
 }
 
@@ -533,7 +545,7 @@ async function applyDonationGrant(
     envelope: BuyMeACoffeeEnvelope,
     donation: DonationEventData,
     now: Date,
-): Promise<BuyMeACoffeeWebhookResult> {
+): Promise<WebhookResultWithRefresh> {
     const normalizedEmail = donation.supporterEmail.trim().toLowerCase()
     const paymentTime = new Date(envelope.created * 1000)
     const contribution = calculateOneTimeContribution(
@@ -713,7 +725,7 @@ async function applyRecurringGrant(
     data: RecurringEventData,
     now: Date,
     isStart: boolean,
-): Promise<BuyMeACoffeeWebhookResult> {
+): Promise<WebhookResultWithRefresh> {
     const paymentTime = new Date(envelope.created * 1000)
     const incomingContribution = calculateRecurringContribution(
         data.periodEndAt,
@@ -828,7 +840,7 @@ async function applyRefund(
     tx: SupporterTransaction,
     transactionId: string,
     now: Date,
-): Promise<BuyMeACoffeeWebhookResult> {
+): Promise<WebhookResultWithRefresh> {
     let existing = await selectPayment(tx, transactionId)
     if (!existing) {
         console.warn(
@@ -871,7 +883,7 @@ async function applyRecurringCancellation(
     envelope: BuyMeACoffeeEnvelope,
     data: RecurringEventData,
     now: Date,
-): Promise<BuyMeACoffeeWebhookResult> {
+): Promise<WebhookResultWithRefresh> {
     let existing = await selectPayment(tx, data.transactionId)
     if (!existing) {
         console.warn(
@@ -1011,7 +1023,10 @@ export async function processBuyMeACoffeeWebhook(
     const action = describeWebhookAction(envelope)
 
     const db = getDatabase()
-    const outcome = await db.transaction(async (tx) => {
+    const outcome = await db.transaction<{
+        result: WebhookResultWithRefresh
+        notification: DiscordNotification | null
+    }>(async (tx) => {
         const inserted = await tx
             .insert(webhookEvents)
             .values({
@@ -1079,8 +1094,19 @@ export async function processBuyMeACoffeeWebhook(
         }
     })
 
+    const { widgetRefreshUserId, ...result } = outcome.result
+    if (widgetRefreshUserId) {
+        try {
+            await refreshUserWidgetSnapshots({
+                userId: widgetRefreshUserId,
+                kinds: ["journey"],
+            })
+        } catch (error) {
+            console.error("[api] widget snapshot refresh failed", error)
+        }
+    }
     await sendDiscordNotification(outcome.notification)
-    return outcome.result
+    return result
 }
 
 const buymeacoffeeResponseSchema = t.Object({

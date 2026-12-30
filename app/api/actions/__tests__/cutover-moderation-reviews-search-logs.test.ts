@@ -11,6 +11,7 @@ import {
     reviews,
     systemLogs,
     user,
+    widgetSnapshots,
 } from "@/db/schema"
 
 /**
@@ -379,7 +380,8 @@ describe("review joins and the review-side passport write", () => {
                 record.kind === "update" &&
                 record.table !== user &&
                 record.table !== reviews &&
-                record.table !== cafes
+                record.table !== cafes &&
+                record.table !== widgetSnapshots
         )
         expect(profileUpdate).toBeUndefined()
     })

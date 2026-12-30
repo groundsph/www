@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs"
 import { localDatabaseUrl } from "../../__tests__/support"
 import type { MediaObjectStorage } from "../../media"
 import { getChatSystemPrompt } from "@/utils/ai/tool-definitions"
-import { buildChatCafeCards } from "../tool-events"
+import { buildChatCafeCards, isLastListCrawlRequest, type CrawlDraftEvent } from "../tool-events"
 import { executeTool } from "../tool-registry"
 
 process.env.BETTER_AUTH_SECRET ??= "test-secret-at-least-32-characters-long"
@@ -91,11 +91,26 @@ async function withClient<T>(fn: (client: Client) => Promise<T>): Promise<T> {
     }
 }
 
+async function retryOnDeadlock<T>(fn: () => Promise<T>, attempts = 5): Promise<T> {
+    let lastError: unknown
+    for (let attempt = 0; attempt < attempts; attempt++) {
+        try {
+            return await fn()
+        } catch (error) {
+            const code = (error as { code?: string } | null)?.code
+            if (code !== "40P01" && code !== "40001") throw error
+            lastError = error
+            await Bun.sleep(200 * (attempt + 1))
+        }
+    }
+    throw lastError
+}
+
 async function cleanup(): Promise<void> {
     if (!liveDatabaseUrl) return
     const userIds = createdUserIds.splice(0)
     const deviceIds = createdDeviceIds.splice(0)
-    await withClient(async (client) => {
+    await retryOnDeadlock(() => withClient(async (client) => {
         const subjectIds = [...userIds, ...deviceIds]
         if (subjectIds.length > 0) {
             await client.query(
@@ -121,35 +136,38 @@ async function cleanup(): Promise<void> {
         }
         if (createdCafeIds.length > 0) {
             await client.query("DELETE FROM cafes WHERE id = ANY($1::uuid[])", [
-                createdCafeIds.splice(0),
+                createdCafeIds,
             ])
         }
-    })
+    }))
+    createdCafeIds.splice(0, createdCafeIds.length)
 }
 
 afterEach(cleanup)
 
 async function createUser(label = "ai"): Promise<string> {
     const id = randomUUID()
-    await withClient(async (client) => {
+    await retryOnDeadlock(() => withClient(async (client) => {
         await client.query(
             `INSERT INTO "user" (id, name, email, role) VALUES ($1, $2, $3, 'user')`,
             [id, `${label} ${id.slice(0, 6)}`, `${label}-${id}@example.test`],
         )
-    })
+    }))
     createdUserIds.push(id)
     return id
 }
 
-async function createCafe(): Promise<{ id: string; slug: string }> {
+async function createCafe(
+    options: { isPublished?: boolean; isActive?: boolean } = {},
+): Promise<{ id: string; slug: string }> {
     const id = randomUUID()
     const slug = `ai-test-${id.slice(0, 8)}`
     await withClient(async (client) => {
         await client.query(
             `INSERT INTO cafes
                 (id, name, slug, address_display, city_municipality, province, region, price_level, owner_ids, is_published, is_active, is_test)
-             VALUES ($1, $2, $3, '123 Test Street', 'Cebu City', 'Cebu', 'Central Visayas', 'budget', '{}'::uuid[], true, true, false)`,
-            [id, `Cafe ${slug}`, slug],
+             VALUES ($1, $2, $3, '123 Test Street', 'Cebu City', 'Cebu', 'Central Visayas', 'budget', '{}'::uuid[], $4, $5, false)`,
+            [id, `Cafe ${slug}`, slug, options.isPublished ?? true, options.isActive ?? true],
         )
     })
     createdCafeIds.push(id)
@@ -313,17 +331,32 @@ async function pollMessages(
     throw new Error("assistant message did not complete")
 }
 
+interface OcrJobStatusResponse {
+    status: string
+    cafe_id: string | null
+    cafe_slug: string | null
+    items: Array<{ name: string }>
+    extracted_items: Array<{ name: string }>
+    duplicates: string[]
+    batch_id: string | null
+    outcome: string | null
+    saved: number
+    queued: number
+}
+
 async function pollOcrJob(
     app: ReturnType<typeof createApp>,
     jobId: string,
     userId: string,
-): Promise<any> {
+): Promise<OcrJobStatusResponse> {
     const deadline = Date.now() + 5000
     while (Date.now() < deadline) {
         const { json } = await request(app, "GET", `/v1/ai/ocr/jobs/${jobId}`, {
             user: userId,
         })
-        if (json?.status === "completed" || json?.status === "failed") return json
+        if (json?.status === "completed" || json?.status === "failed") {
+            return json as OcrJobStatusResponse
+        }
         await Bun.sleep(20)
     }
     throw new Error("OCR job did not finish")
@@ -506,11 +539,19 @@ describe("Chat cafe card price", () => {
                 ),
             )
 
+            const otherCafe = await seedLoopCafe({
+                name: `Price Other ${suffix}`,
+                slug: `price-other-${suffix}`,
+                city,
+                lat: 10.3157,
+                lng: 123.8854,
+                hasWifi: true,
+            })
             const calls: Array<[string, Record<string, unknown>]> = [
                 ["query_cafes", { city }],
                 ["find_cafes_with_feature", { city, features: ["wifi"] }],
                 ["get_cafe_by_slug", { slug: cafe.slug }],
-                ["compare_cafes", { slugA: cafe.slug, slugB: cafe.slug }],
+                ["compare_cafes", { slugA: cafe.slug, slugB: otherCafe.slug }],
                 ["get_top_rated", { city }],
                 ["find_hidden_gems", { city }],
                 ["get_nearby_cafes", { lat: 10.3157, lng: 123.8854, radiusKm: 0.1 }],
@@ -568,6 +609,28 @@ describe("Chat generation input contract", () => {
                 "You are Marble, the friendly and knowledgeable cafe guide for GroundsPH",
             )
             expect(system.content).toContain("You are powered by the gpt-4o-mini model.")
+            for (const rule of [
+                "playful, warm coffee buddy",
+                "Open with a short reaction",
+                "one clear pick",
+                "at most two others",
+                "contractions",
+                "plain Philippine English",
+                "No emoji",
+                "Never invent",
+                "Surigao City is closest",
+            ]) {
+                expect(system.content).toContain(rule)
+            }
+            expect(system.content).toContain("Hallmarks")
+            expect(system.content).toContain(
+                "Ooh, laptop day! KAPE KUP BUDDY CAFE is my first pick: open 24 hours, tagged quiet, and there's parking.",
+            )
+            expect(system.content).toContain(
+                "Freshly brewed and feeling great! What are we sipping today?",
+            )
+            expect(system.content).not.toContain("\u2014")
+            expect(system.content).not.toContain("\u2013")
             expect(upstream.calls[0].body.model).toBe("gpt-4o-mini")
         } finally {
             upstream.restore()
@@ -1363,6 +1426,107 @@ describeDb("AI durable chat, usage and OCR", () => {
         })
         expect(row.status).toBe("completed")
         expect(row.cafe_id).toBe(cafe.id)
+    })
+
+    test("an OCR job starts for a submission upload with no existing cafe and stays private to the owner", async () => {
+        const owner = await createUser("ocr-owner")
+        const other = await createUser("ocr-other")
+        const storage = new MemoryStorage()
+        const objectPath = `uploads/${randomUUID()}.png`
+        storage.put("menu-photos", objectPath, PNG_BYTES)
+        const uploadId = await createUploadRow(owner, objectPath)
+        const app = buildApp({
+            storage,
+            ai: {
+                extractMenuItems: async () => ({
+                    items: [
+                        { name: "Latte", category: "Espresso Drinks", price: 150 },
+                        { name: "Croissant", category: "Pastries", price: 90 },
+                    ],
+                }),
+            },
+        })
+
+        const started = await request(app, "POST", "/v1/ai/ocr/jobs", {
+            user: owner,
+            body: { upload_id: uploadId },
+        })
+        expect(started.response.status).toBe(202)
+        expect(typeof started.json.job_id).toBe("string")
+        expect(started.json.cafe_id).toBeNull()
+        expect(started.json.cafe_slug).toBeNull()
+
+        const status = await pollOcrJob(app, started.json.job_id, owner)
+        expect(status.status).toBe("completed")
+        expect(status.cafe_id).toBeNull()
+        expect(status.cafe_slug).toBeNull()
+        expect(status.items.map((item) => item.name)).toEqual(["Latte", "Croissant"])
+        expect(status.extracted_items.map((item) => item.name)).toEqual([
+            "Latte",
+            "Croissant",
+        ])
+        expect(status.duplicates).toEqual([])
+        expect(status.batch_id).toBeNull()
+        expect(status.outcome).toBeNull()
+        expect(status.saved).toBe(0)
+        expect(status.queued).toBe(0)
+
+        const foreign = await request(app, "GET", `/v1/ai/ocr/jobs/${started.json.job_id}`, {
+            user: other,
+        })
+        expect(foreign.response.status).toBe(404)
+
+        const row = await withClient(async (client) => {
+            const result = await client.query(
+                "SELECT status, cafe_id, cafe_slug, batch_id FROM ai_ocr_jobs WHERE id = $1",
+                [started.json.job_id],
+            )
+            return result.rows[0]
+        })
+        expect(row.status).toBe("completed")
+        expect(row.cafe_id).toBeNull()
+        expect(row.cafe_slug).toBeNull()
+        expect(row.batch_id).toBeNull()
+    })
+
+    test("an existing-cafe OCR job never reveals an unpublished cafe", async () => {
+        const user = await createUser("ocr-unpublished")
+        const cafe = await createCafe({ isPublished: false })
+        const storage = new MemoryStorage()
+        const objectPath = `uploads/${randomUUID()}.png`
+        storage.put("menu-photos", objectPath, PNG_BYTES)
+        const uploadId = await createUploadRow(user, objectPath)
+        const app = buildApp({
+            storage,
+            ai: {
+                extractMenuItems: async () => ({
+                    items: [{ name: "Latte", category: "Espresso Drinks", price: 150 }],
+                }),
+            },
+        })
+
+        const byId = await request(app, "POST", "/v1/ai/ocr/jobs", {
+            user,
+            body: { cafe_id: cafe.id, upload_id: uploadId },
+        })
+        expect(byId.response.status).toBe(404)
+        expect(byId.json.error.code).toBe("not_found")
+
+        const bySlug = await request(app, "POST", "/v1/ai/ocr/jobs", {
+            user,
+            body: { cafe_slug: cafe.slug, upload_id: uploadId },
+        })
+        expect(bySlug.response.status).toBe(404)
+        expect(bySlug.json.error.code).toBe("not_found")
+
+        const jobs = await withClient(async (client) => {
+            const result = await client.query(
+                "SELECT count(*)::int AS count FROM ai_ocr_jobs WHERE user_id = $1",
+                [user],
+            )
+            return Number(result.rows[0].count)
+        })
+        expect(jobs).toBe(0)
     })
 
     test("the AI surface enforces the session and device boundary", async () => {
@@ -2528,4 +2692,652 @@ describe("Conversation deletion OpenAPI contract", () => {
         expect(schema?.properties).toHaveProperty("deleted")
         expect(schema?.properties).toHaveProperty("already_deleted")
     })
+})
+
+
+function cardTestApp() {
+    return buildApp({ ai: { pollIntervalMs: 25, keepAliveMs: 100 } })
+}
+
+function toolCallPayload(toolCalls: Array<[string, Record<string, unknown>]>, tag: string) {
+    return toolCalls.map(([name, args], index) => ({
+        id: `call_${tag}_${index}`,
+        type: "function",
+        function: { name, arguments: JSON.stringify(args) },
+    }))
+}
+
+function toolLoopUpstream(toolCalls: Array<[string, Record<string, unknown>]>) {
+    return scriptedUpstream((call, body) => {
+        const messages = Array.isArray(body?.messages) ? body.messages : []
+        const hasToolResult = messages.some((entry: any) => entry?.role === "tool")
+        return {
+            choices: [
+                {
+                    message:
+                        !hasToolResult && toolCalls.length > 0
+                            ? {
+                                  content: null,
+                                  tool_calls: toolCallPayload(toolCalls, String(call)),
+                              }
+                            : { content: "Here you go." },
+                },
+            ],
+        }
+    })
+}
+
+const AI_SCRIPT_ENV = {
+    OPENAI_COMPATIBLE_BASE_URL: "https://ai.test/v1",
+    OPENAI_COMPATIBLE_API_KEY: "test-key",
+    OPENAI_COMPATIBLE_MODEL: "gpt-4o-mini",
+    AI_TOOL_LOOP_ENABLED: undefined,
+}
+
+async function runTurnHttp(
+    app: ReturnType<typeof buildApp>,
+    user: string,
+    message: string,
+    conversationId?: string,
+) {
+    const started = await request(app, "POST", "/v1/ai/chat/messages", {
+        user,
+        body: { message, conversation_id: conversationId },
+    })
+    expect(started.response.status).toBe(202)
+    const stream = await request(app, "GET", started.json.stream, { user })
+    const frames = parseSse(stream.text).map((frame) => frame.data)
+    const durable = await request(
+        app,
+        "GET",
+        `/v1/ai/chat/messages?conversation_id=${started.json.conversation_id}`,
+        { user },
+    )
+    const assistant = durable.json.messages.find(
+        (entry: any) => entry.id === started.json.message_id,
+    )
+    return {
+        conversationId: started.json.conversation_id as string,
+        messageId: started.json.message_id as string,
+        frames,
+        assistant,
+        of: (type: string) => frames.find((data) => data?.type === type),
+    }
+}
+
+async function scriptedTurn(
+    app: ReturnType<typeof buildApp>,
+    user: string,
+    message: string,
+    toolCalls: Array<[string, Record<string, unknown>]>,
+    conversationId?: string,
+) {
+    const upstream = toolLoopUpstream(toolCalls)
+    try {
+        return await withAiEnv(AI_SCRIPT_ENV, async () => {
+            const turn = await runTurnHttp(app, user, message, conversationId)
+            return { ...turn, modelCalls: upstream.calls }
+        })
+    } finally {
+        upstream.restore()
+    }
+}
+
+async function mapInBatches<T, R>(
+    items: T[],
+    size: number,
+    fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+    const out: R[] = []
+    for (let i = 0; i < items.length; i += size) {
+        out.push(...(await Promise.all(items.slice(i, i + size).map(fn))))
+    }
+    return out
+}
+
+async function scriptedBatch(
+    app: ReturnType<typeof buildApp>,
+    cases: Array<{
+        user: string
+        message: string
+        toolCalls: Array<[string, Record<string, unknown>]>
+        conversationId?: string
+    }>,
+    batchSize = 4,
+) {
+    const byMessage = new Map(cases.map((entry) => [entry.message, entry.toolCalls]))
+    const upstream = scriptedUpstream((call, body) => {
+        const messages = Array.isArray(body?.messages) ? body.messages : []
+        const hasToolResult = messages.some((entry: any) => entry?.role === "tool")
+        const lastUser = [...messages].reverse().find((entry: any) => entry?.role === "user")
+        const toolCalls = byMessage.get(String(lastUser?.content ?? "")) ?? []
+        return {
+            choices: [
+                {
+                    message:
+                        !hasToolResult && toolCalls.length > 0
+                            ? {
+                                  content: null,
+                                  tool_calls: toolCallPayload(toolCalls, `${call}`),
+                              }
+                            : { content: "Here you go." },
+                },
+            ],
+        }
+    })
+    try {
+        return await withAiEnv(AI_SCRIPT_ENV, () =>
+            mapInBatches(cases, batchSize, (entry) =>
+                runTurnHttp(app, entry.user, entry.message, entry.conversationId),
+            ),
+        )
+    } finally {
+        upstream.restore()
+    }
+}
+
+async function seedCardCafe(city: string, label: string) {
+    const suffix = randomUUID().slice(0, 8)
+    const cafe = await seedLoopCafe({
+        name: `${label} ${suffix}`,
+        slug: `card-${suffix}`,
+        city,
+        lat: 10.3157,
+        lng: 123.8854,
+        hasWifi: true,
+    })
+    await withClient((client) =>
+        client.query(
+            "UPDATE cafes SET is_hidden_gem = true, thumbnail = $2 WHERE id = $1",
+            [cafe.id, `https://cdn.test/${cafe.slug}.jpg`],
+        ),
+    )
+    return { ...cafe, name: `${label} ${suffix}` }
+}
+
+describe("Server chat stream OpenAPI contract", () => {
+    test("the stream route documents the additive card event types", async () => {
+        const { buildOpenApiDocument } = await import("../../openapi")
+        const document = buildOpenApiDocument(createApp()) as any
+        const operation = document.paths["/v1/ai/chat/stream/{id}"]?.get
+        expect(operation).toBeDefined()
+        const description = String(operation.description ?? "")
+        for (const type of ["cafes", "menuItems", "events", "posts", "crawlDraft"]) {
+            expect(description).toContain(type)
+        }
+    })
+})
+
+describe("last-list crawl request phrasing", () => {
+    test("named places win over list references", () => {
+        expect(isLastListCrawlRequest("make a crawl from those in Makati")).toBe(false)
+        expect(isLastListCrawlRequest("make a crawl from those")).toBe(true)
+    })
+
+    test("weekday schedules are not named places", () => {
+        expect(isLastListCrawlRequest("plan a coffee crawl for Sunday at 10am")).toBe(true)
+        expect(isLastListCrawlRequest("plan a coffee crawl for Friday")).toBe(true)
+    })
+})
+
+describeDb("Server chat cards and crawls from the last list", () => {
+    test(
+        "every tool that returns cafes also returns complete cafe cards",
+        async () => {
+            const users = await Promise.all([
+                createUser("cards-cafes-a"),
+                createUser("cards-cafes-b"),
+                createUser("cards-cafes-c"),
+                createUser("cards-cafes-d"),
+            ])
+            const city = `Card City ${randomUUID().slice(0, 8)}`
+            const cafe = await seedCardCafe(city, "Card Cafe")
+            const otherCafe = await seedCardCafe(city, "Card Cafe Two")
+            const item = `Card Latte ${randomUUID().slice(0, 8)}`
+            await seedMenuItem(cafe.id, item, 150)
+            const itemIds = await withClient(async (client) => {
+                const second = randomUUID()
+                await client.query(
+                    `INSERT INTO cafe_menu_items (id, cafe_id, name, category, price) VALUES ($1, $2, 'Other', 'Coffee', 90)`,
+                    [second, cafe.id],
+                )
+                const first = await client.query(
+                    "SELECT id FROM cafe_menu_items WHERE cafe_id = $1 AND name = $2",
+                    [cafe.id, item],
+                )
+                return [first.rows[0].id as string, second]
+            })
+            const app = cardTestApp()
+            const slug = cafe.slug
+            const calls: Array<[string, Record<string, unknown>]> = [
+                ["query_cafes", { city }],
+                ["find_cafes_with_feature", { city, features: ["wifi"] }],
+                ["get_cafe_by_slug", { slug }],
+                ["compare_cafes", { slugA: slug, slugB: otherCafe.slug }],
+                ["get_nearby_cafes", { lat: 10.3157, lng: 123.8854, radiusKm: 0.1 }],
+                ["get_top_rated", { city }],
+                ["find_hidden_gems", { city }],
+                ["get_cafe_menu", { slug }],
+                ["get_cafe_reviews", { slug }],
+                ["get_cafe_hours", { slug }],
+                ["search_menu_items", { query: item }],
+                ["compare_menu_items", { itemIds }],
+            ]
+            const turns = await scriptedBatch(
+                app,
+                calls.map(([toolName, args], index) => ({
+                    user: users[index % users.length],
+                    message: `card case ${index} lookup`,
+                    toolCalls: [[toolName, args]],
+                })),
+            )
+            turns.forEach((turn, index) => {
+                const toolName = calls[index][0]
+                const card = turn.of("cafes")?.cafes.find((entry: any) => entry.slug === slug)
+                expect([toolName, card]).toEqual([
+                    toolName,
+                    expect.objectContaining({
+                        id: cafe.id,
+                        title: cafe.name,
+                        city,
+                        province: "Cebu",
+                        region: "Central Visayas",
+                        coverImageUrl: `https://cdn.test/${slug}.jpg`,
+                        price: "mid",
+                        reviewCount: 0,
+                        filters: ["WiFi"],
+                    }),
+                ])
+                expect(card.lat).toBeCloseTo(10.3157, 3)
+                expect(card.lng).toBeCloseTo(123.8854, 3)
+                expect(turn.assistant.status).toBe("completed")
+            })
+        },
+        90_000,
+    )
+
+    test(
+        "tools that do not return cafes and empty lookups emit no cards",
+        async () => {
+            const user = await createUser("cards-none")
+            const tag = randomUUID().slice(0, 8)
+            const missingSlug = `missing-cafe-${tag}`
+            const app = cardTestApp()
+            const toolCalls: Array<[string, Record<string, unknown>]> = [
+                ["list_cities", {}],
+                ["get_cafe_stats", { city: `None City ${tag}` }],
+                ["get_grounds_info", {}],
+                ["get_cafe_by_slug", { slug: missingSlug }],
+                ["get_cafe_menu", { slug: missingSlug }],
+                ["get_cafe_hours", { slug: missingSlug }],
+                ["get_cafe_reviews", { slug: missingSlug }],
+                ["search_menu_items", { query: `NoSuchItem${tag}` }],
+                ["search_blog_posts", { query: `NoSuchPost${tag}` }],
+                ["get_upcoming_events", { city: `NoSuchEventCity${tag}` }],
+            ]
+            const turns = await scriptedBatch(
+                app,
+                toolCalls.map((call, index) => ({
+                    user,
+                    message: `no-card lookup ${index}`,
+                    toolCalls: [call],
+                })),
+                4,
+            )
+            for (const turn of turns) {
+                expect(turn.of("cafes")).toBeUndefined()
+                expect(turn.of("menuItems")).toBeUndefined()
+                expect(turn.of("events")).toBeUndefined()
+                expect(turn.of("posts")).toBeUndefined()
+                expect(turn.of("crawlDraft")).toBeUndefined()
+                expect(turn.assistant.status).toBe("completed")
+            }
+        },
+        90_000,
+    )
+
+    test("a single-cafe lookup does not displace the list from the same turn", async () => {
+        const user = await createUser("cards-priority")
+        const city = `Priority City ${randomUUID().slice(0, 8)}`
+        const first = await seedCardCafe(city, "Priority A")
+        const second = await seedCardCafe(city, "Priority B")
+        const turn = await scriptedTurn(cardTestApp(), user, "show me", [
+            ["get_cafe_hours", { slug: first.slug }],
+            ["query_cafes", { city }],
+        ])
+        expect(turn.of("cafes").cafes.map((card: any) => card.slug).sort()).toEqual(
+            [first.slug, second.slug].sort(),
+        )
+    })
+
+    test(
+        "menu items, events and posts carry card data",
+        async () => {
+            const user = await createUser("cards-content")
+            const tag = randomUUID().slice(0, 8)
+            const city = `Content City ${tag}`
+            const cafe = await seedCardCafe(city, "Content Cafe")
+            const itemId = randomUUID()
+            const secondItemId = randomUUID()
+            const eventId = randomUUID()
+            const postId = randomUUID()
+            await withClient(async (client) => {
+                await client.query(
+                    `INSERT INTO cafe_menu_items (id, cafe_id, name, category, price, description, image_url, is_signature, sort_order)
+                     VALUES ($1, $2, $3, 'Coffee', 165, 'Cold and green.', 'https://cdn.test/item.jpg', true, 0)`,
+                    [itemId, cafe.id, `Matcha ${tag}`],
+                )
+                await client.query(
+                    `INSERT INTO cafe_menu_items (id, cafe_id, name, category, price, description, image_url, is_signature, sort_order)
+                     VALUES ($1, $2, $3, 'Coffee', 120, NULL, NULL, false, 1)`,
+                    [secondItemId, cafe.id, `Latte ${tag}`],
+                )
+                await client.query(
+                    `INSERT INTO events (id, title, description, image_url, start_date, location_name, city, province, status, cafe_id)
+                     VALUES ($1, $2, 'Taste.', 'https://cdn.test/event.jpg', now() + interval '2 days', 'Bar', $3, 'Cebu', 'published', $4)`,
+                    [eventId, `Cupping ${tag}`, city, cafe.id],
+                )
+                await client.query(
+                    `INSERT INTO blog_posts (id, author_id, title, slug, content, excerpt, cover_image, category, status, published_at)
+                     VALUES ($1, $2, $3, $4, 'Body.', 'Short.', 'https://cdn.test/post.jpg', 'guides', 'published', now())`,
+                    [postId, user, `Story ${tag}`, `story-${tag}`],
+                )
+            })
+            try {
+                const app = cardTestApp()
+                const turn = await scriptedTurn(app, user, "what's new", [
+                    ["search_menu_items", { query: `Matcha ${tag}` }],
+                    ["get_upcoming_events", { city }],
+                    ["search_blog_posts", { query: `Story ${tag}` }],
+                ])
+                const menuCard = {
+                    id: itemId,
+                    name: `Matcha ${tag}`,
+                    category: "Coffee",
+                    price: 165,
+                    description: "Cold and green.",
+                    imageUrl: "https://cdn.test/item.jpg",
+                    isSignature: true,
+                    cafe: { id: cafe.id, slug: cafe.slug, name: cafe.name, city },
+                    url: `https://grounds.ph/cafes/${cafe.slug}/menu`,
+                }
+                const secondMenuCard = {
+                    id: secondItemId,
+                    name: `Latte ${tag}`,
+                    category: "Coffee",
+                    price: 120,
+                    description: null,
+                    imageUrl: null,
+                    isSignature: false,
+                    cafe: { id: cafe.id, slug: cafe.slug, name: cafe.name, city },
+                    url: `https://grounds.ph/cafes/${cafe.slug}/menu`,
+                }
+                expect(turn.of("menuItems").menuItems).toEqual([menuCard])
+                expect(turn.of("events").events).toEqual([
+                    {
+                        id: eventId,
+                        title: `Cupping ${tag}`,
+                        description: "Taste.",
+                        imageUrl: "https://cdn.test/event.jpg",
+                        startDate: expect.any(String),
+                        endDate: null,
+                        locationName: "Bar",
+                        city,
+                        province: "Cebu",
+                        cafeSlug: cafe.slug,
+                        cafeName: cafe.name,
+                        ticketLink: null,
+                        url: `https://grounds.ph/cafes/${cafe.slug}`,
+                    },
+                ])
+                expect(turn.of("posts").posts).toEqual([
+                    {
+                        id: postId,
+                        slug: `story-${tag}`,
+                        title: `Story ${tag}`,
+                        excerpt: "Short.",
+                        coverImageUrl: "https://cdn.test/post.jpg",
+                        category: "guides",
+                        publishedAt: expect.any(String),
+                        url: `https://grounds.ph/blog/story-${tag}`,
+                    },
+                ])
+                const menu = await scriptedTurn(app, user, "their menu", [
+                    ["get_cafe_menu", { slug: cafe.slug }],
+                ])
+                expect(menu.of("menuItems").menuItems).toEqual([menuCard, secondMenuCard])
+
+                const compared = await scriptedTurn(app, user, "compare those drinks", [
+                    ["compare_menu_items", { itemIds: [itemId, secondItemId] }],
+                ])
+                expect(compared.of("menuItems").menuItems).toEqual([menuCard, secondMenuCard])
+            } finally {
+                await withClient(async (client) => {
+                    await client.query("DELETE FROM blog_posts WHERE id = $1", [postId])
+                    await client.query("DELETE FROM events WHERE id = $1", [eventId])
+                })
+            }
+        },
+        90_000,
+    )
+
+    test(
+        "a crawl is built from the last list without another lookup",
+        async () => {
+            const user = await createUser("crawl-last")
+            const city = `Crawl City ${randomUUID().slice(0, 8)}`
+            const a = await seedCardCafe(city, "Crawl A")
+            await seedCardCafe(city, "Crawl B")
+            const app = cardTestApp()
+            const listed = await scriptedTurn(app, user, `cafes in ${city}`, [
+                ["query_cafes", { city }],
+            ])
+            const cards = listed.of("cafes").cafes
+            await scriptedTurn(app, user, "tell me about the first one", [
+                ["get_cafe_by_slug", { slug: a.slug }],
+            ], listed.conversationId)
+
+            for (const message of ["make a crawl from those", "can you plan me a coffee crawl?"]) {
+                const turn = await scriptedTurn(app, user, message, [], listed.conversationId)
+                expect(turn.modelCalls).toHaveLength(0)
+                const draft = turn.of("crawlDraft").crawlDraft
+                expect(draft.title).toBe(`${city} Coffee Crawl`)
+                expect(draft.items.map((entry: any) => entry.cafeId)).toEqual(
+                    cards.map((card: any) => card.id),
+                )
+                expect(draft.items[0]).toMatchObject({
+                    slug: cards[0].slug,
+                    thumbnail: cards[0].coverImageUrl,
+                    cityMunicipality: city,
+                    region: "Central Visayas",
+                    sortOrder: 0,
+                })
+                expect(draft.items[0].cafeId).toMatch(
+                    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+                )
+                expect(draft.items[0].lat).toBeCloseTo(10.3157, 3)
+                const complete = turn.of("complete").message
+                expect(complete).toContain(cards[0].title)
+                expect(complete).not.toContain("\u2014")
+                expect(complete).not.toMatch(/\p{Extended_Pictographic}/u)
+                expect(turn.assistant.content).toBe(complete)
+                expect(turn.assistant.status).toBe("completed")
+            }
+        },
+        90_000,
+    )
+
+    test(
+        "the newest list wins for a crawl from the last list",
+        async () => {
+            const user = await createUser("crawl-newest")
+            const tag = randomUUID().slice(0, 8)
+            const cityA = `Alpha City ${tag}`
+            const cityB = `Beta City ${tag}`
+            await seedCardCafe(cityA, "Alpha A")
+            await seedCardCafe(cityA, "Alpha B")
+            await seedCardCafe(cityB, "Beta A")
+            await seedCardCafe(cityB, "Beta B")
+            const app = cardTestApp()
+            await scriptedTurn(app, user, `cafes in ${cityA}`, [["query_cafes", { city: cityA }]])
+            const first = await scriptedTurn(app, user, `actually ${cityA} again`, [
+                ["query_cafes", { city: cityA }],
+            ])
+            const second = await scriptedTurn(app, user, `now ${cityB}`, [
+                ["query_cafes", { city: cityB }],
+            ], first.conversationId)
+            const turn = await scriptedTurn(
+                app,
+                user,
+                "make a crawl from those",
+                [],
+                second.conversationId,
+            )
+            expect(turn.modelCalls).toHaveLength(0)
+            const draft = turn.of("crawlDraft").crawlDraft
+            expect(draft.title).toBe(`${cityB} Coffee Crawl`)
+            expect(draft.items.map((entry: any) => entry.cafeId)).toEqual(
+                second.of("cafes").cafes.map((card: any) => card.id),
+            )
+        },
+        90_000,
+    )
+
+    test(
+        "a single-cafe query_cafes list survives a newer detail lookup",
+        async () => {
+            const user = await createUser("crawl-single")
+            const city = `Single City ${randomUUID().slice(0, 8)}`
+            const only = await seedCardCafe(city, "Single Cafe")
+            const app = cardTestApp()
+            const listed = await scriptedTurn(app, user, `cafes in ${city}`, [
+                ["query_cafes", { city }],
+            ])
+            expect(listed.of("cafes").cafes).toHaveLength(1)
+            await scriptedTurn(app, user, "tell me about it", [
+                ["get_cafe_by_slug", { slug: only.slug }],
+            ], listed.conversationId)
+            const turn = await scriptedTurn(
+                app,
+                user,
+                "make a crawl from those",
+                [],
+                listed.conversationId,
+            )
+            expect(turn.modelCalls).toHaveLength(0)
+            const draft = turn.of("crawlDraft").crawlDraft as CrawlDraftEvent
+            expect(draft.title).toBe(`${city} Coffee Crawl`)
+            expect(draft.items.map((entry) => entry.cafeId)).toEqual([only.id])
+        },
+        90_000,
+    )
+
+    test(
+        "crawl from the last list accepts for-me phrasing and schedule, and without a list uses the model",
+        async () => {
+            const user = await createUser("crawl-schedule")
+            const city = `Sched City ${randomUUID().slice(0, 8)}`
+            await seedCardCafe(city, "Sched A")
+            await seedCardCafe(city, "Sched B")
+            const app = cardTestApp()
+            const listed = await scriptedTurn(app, user, `cafes in ${city}`, [
+                ["query_cafes", { city }],
+            ])
+            const scheduled = await scriptedTurn(
+                app,
+                user,
+                "plan a coffee crawl for me on Sunday at 10am",
+                [],
+                listed.conversationId,
+            )
+            expect(scheduled.modelCalls).toHaveLength(0)
+            const draft = scheduled.of("crawlDraft").crawlDraft
+            expect(draft.title).toBe(`${city} Coffee Crawl`)
+            expect(draft.items).toHaveLength(2)
+            expect(draft.items[0].note).toBe("Start at 10:00 on Sunday")
+            const reply = scheduled.of("complete").message
+            expect(reply).not.toContain("\u2014")
+            expect(reply).not.toContain("\u2013")
+            expect(reply.toLowerCase()).not.toContain("not just")
+            expect(reply).not.toMatch(/\p{Extended_Pictographic}/u)
+
+            const noList = await scriptedTurn(app, user, "make a crawl from those", [])
+            expect(noList.modelCalls).toHaveLength(1)
+            expect(noList.of("crawlDraft")).toBeUndefined()
+            expect(noList.of("complete").message).toBe("Here you go.")
+        },
+        60_000,
+    )
+
+    test(
+        "stored lists with slug ids and malformed newer card rows still build a crawl from real cafe data",
+        async () => {
+            const user = await createUser("crawl-legacy")
+            const city = `Legacy City ${randomUUID().slice(0, 8)}`
+            const a = await seedCardCafe(city, "Legacy A")
+            const b = await seedCardCafe(city, "Legacy B")
+            const app = cardTestApp()
+            const listed = await scriptedTurn(app, user, `cafes in ${city}`, [
+                ["query_cafes", { city }],
+            ])
+            const cards = listed.of("cafes").cafes
+            const bySlug = new Map([[a.slug, a.id], [b.slug, b.id]])
+            await withClient(async (client) => {
+                await client.query(
+                    `UPDATE chat_message_events
+                        SET data = jsonb_set(data, '{cafes}', (
+                            SELECT jsonb_agg(jsonb_set(jsonb_set(c.value, '{id}', to_jsonb(c.value->>'slug')), '{title}', '"Old Stale Name"'))
+                            FROM jsonb_array_elements(data->'cafes') AS c(value)
+                        ))
+                      WHERE message_id = $1 AND event_type = 'cafes'`,
+                    [listed.messageId],
+                )
+                await client.query(
+                    `INSERT INTO chat_message_events (message_id, event_type, data)
+                     VALUES ($1, 'cafes', '{"type":"cafes","cafes":"broken"}'::jsonb)`,
+                    [listed.messageId],
+                )
+            })
+
+            const turn = await scriptedTurn(app, user, "make a crawl from those", [], listed.conversationId)
+            expect(turn.modelCalls).toHaveLength(0)
+            expect(turn.assistant.status).toBe("completed")
+            const draft = turn.of("crawlDraft").crawlDraft
+            const expectedIds = cards.map((card: any) => bySlug.get(card.slug) ?? card.id)
+            expect(draft.items.map((entry: any) => entry.cafeId)).toEqual(expectedIds)
+            expect(draft.items.map((entry: any) => entry.slug)).toEqual(cards.map((card: any) => card.slug))
+            expect(draft.items.map((entry: any) => entry.name)).toEqual(cards.map((card: any) => card.title))
+        },
+        60_000,
+    )
+
+    test(
+        "a crawl request naming another place goes to the model, which sees the last list in order",
+        async () => {
+            const user = await createUser("crawl-other")
+            const city = `Order City ${randomUUID().slice(0, 8)}`
+            await seedCardCafe(city, "Order A")
+            await seedCardCafe(city, "Order B")
+            const app = cardTestApp()
+            const listed = await scriptedTurn(app, user, `cafes in ${city}`, [
+                ["query_cafes", { city }],
+            ])
+            const cards = listed.of("cafes").cafes
+            for (const message of [
+                "tell me more about the second one",
+                "make a crawl in Davao",
+                "what's the best route to get there?",
+            ]) {
+                const turn = await scriptedTurn(app, user, message, [], listed.conversationId)
+                expect(turn.modelCalls).toHaveLength(1)
+                expect(turn.of("crawlDraft")).toBeUndefined()
+                const listMessage = turn.modelCalls[0].body.messages.find(
+                    (entry: any) => entry.role === "system" && entry.content.startsWith("Last list"),
+                )
+                expect(listMessage.content).toContain(`1. ${cards[0].title} (slug: ${cards[0].slug}`)
+                expect(listMessage.content).toContain(`2. ${cards[1].title} (slug: ${cards[1].slug}`)
+            }
+        },
+        90_000,
+    )
 })

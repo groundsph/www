@@ -13,6 +13,8 @@ let selectQueue: SelectEntry[] = []
 const selectLog: SelectEntry[] = []
 const updateCalls: { table: unknown; values: unknown }[] = []
 const insertCalls: { table: unknown; values: unknown }[] = []
+const refreshedWidgetUsers: string[][] = []
+let insertReturningRows: Row[] = []
 const deleteCalls: { table: unknown }[] = []
 const logCalls: Record<string, unknown>[] = []
 
@@ -106,6 +108,15 @@ mock.module("@/utils/badges/badge-logic", () => ({
     checkAndAwardBadges: () => Promise.resolve(),
 }))
 
+mock.module("@/utils/widgets/refresh", () => ({
+    refreshWidgetSnapshotsForUsers: async (userIds: string[]) => {
+        refreshedWidgetUsers.push([...userIds])
+    },
+    refreshWidgetSnapshotsForUser: async (userId: string) => {
+        refreshedWidgetUsers.push([userId])
+    },
+}))
+
 mock.module("@/utils/contribution-logging", () => ({
     logContribution: () => Promise.resolve(),
     getChangedFields: () => [],
@@ -149,14 +160,16 @@ mock.module("@/db", () => ({
         insert: (table: unknown) => ({
             values: (values: unknown) => {
                 insertCalls.push({ table, values })
-                return {
-                    onConflictDoNothing: () => Promise.resolve(),
-                    returning: () => Promise.resolve([]),
+                const rows = [...insertReturningRows]
+                const chain = {
+                    onConflictDoNothing: () => chain,
+                    returning: () => Promise.resolve(rows),
                     then: (
                         resolve: (value: unknown[]) => unknown,
                         reject: (reason: unknown) => unknown
-                    ) => Promise.resolve([]).then(resolve, reject),
+                    ) => Promise.resolve(rows).then(resolve, reject),
                 }
+                return chain
             },
         }),
         delete: (table: unknown) => {
@@ -185,6 +198,8 @@ beforeEach(() => {
     insertCalls.length = 0
     deleteCalls.length = 0
     logCalls.length = 0
+    refreshedWidgetUsers.length = 0
+    insertReturningRows = []
 })
 
 const queueRole = (role: string | null) => {
@@ -814,5 +829,19 @@ describe("admin surface cutover — same results from the authentication table",
             { userId: "person-2", badgeId: "badge-1" },
         ])
         expect(values.every((v) => v.awardedAt instanceof Date)).toBe(true)
+    })
+
+    it("badge backfill expires snapshots only for the people who received the badge", async () => {
+        queueRole("admin")
+        selectQueue.push({
+            rows: [{ id: "person-1" }, { id: "person-2" }],
+            table: user,
+        })
+        insertReturningRows = [{ userId: "person-2" }]
+
+        const result = await admin.awardBadgeToAllUsers("badge-1")
+
+        expect(result).toEqual({ success: true })
+        expect(refreshedWidgetUsers).toEqual([["person-2"]])
     })
 })

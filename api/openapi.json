@@ -1283,6 +1283,7 @@
           "ai"
         ],
         "summary": "Server-sent event view over the durable chat log",
+        "description": "Durable SSE log of one assistant chat message; reconnect with Last-Event-ID. Each data frame is JSON with a `type`: `progress`, `tool` (`toolName`, `params`, optional `error`), `cafes` (`cafes`, optional `cardContext`), `menuItems` (`menuItems`), `events` (`events`), `posts` (`posts`), `crawlDraft` (`crawlDraft`), `delta` (`delta`), `complete` (`message`), `remaining` (`remaining`), `done` (`message_id`, `remaining`, `usage`; also sent as SSE `event: done`) and `error` (`error`). Clients must ignore unknown frame types. Card events are additive and emitted before `complete`: `cafes` cards carry `{ id, slug, title, coverImageUrl, city, province, region, rating, reviewCount, lat, lng, price, filters, flags, custom? }` (`id` is the cafe UUID); `menuItems` cards carry `{ id, name, category, price, description, imageUrl, isSignature, cafe: { id, slug, name, city }, url }`; `events` cards carry `{ id, title, description, imageUrl, startDate, endDate, locationName, city, province, cafeSlug, cafeName, ticketLink, url }`; `posts` cards carry `{ id, slug, title, excerpt, coverImageUrl, category, publishedAt, url }`. Every tool lookup that returns cafes can produce `cafes` cards, and menu item, event and post lookups produce their card arrays. A crawl request referring to the conversation's last cafe list (such as \"make a crawl from those\") emits `crawlDraft` and `complete` from that list without new lookups. Existing HTTP response bodies are unchanged.",
         "x-auth-requirement": "session_or_device",
         "security": [
           {
@@ -1948,10 +1949,24 @@
                       "type": "string"
                     },
                     "cafe_id": {
-                      "type": "string"
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "cafe_slug": {
-                      "type": "string"
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   }
                 }
@@ -2114,10 +2129,24 @@
                       "type": "string"
                     },
                     "cafe_id": {
-                      "type": "string"
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "cafe_slug": {
-                      "type": "string"
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "upload_id": {
                       "anyOf": [
@@ -102287,6 +102316,16 @@
                               },
                               "display_name": {
                                 "type": "string"
+                              },
+                              "avatar_url": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             }
                           },
@@ -102302,6 +102341,16 @@
                               },
                               "name": {
                                 "type": "string"
+                              },
+                              "thumbnail_url": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             }
                           },
@@ -102312,6 +102361,17 @@
                             "anyOf": [
                               {
                                 "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "excerpt": {
+                            "description": "Published review comment excerpt (up to 80 chars); null for visits. Present on canonical activity items in activity and home.activity; omitted on items and data aliases.",
+                            "anyOf": [
+                              {
+                                "type": "string"
                               },
                               {
                                 "type": "null"
@@ -102369,6 +102429,16 @@
                               },
                               "display_name": {
                                 "type": "string"
+                              },
+                              "avatar_url": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             }
                           },
@@ -102384,6 +102454,16 @@
                               },
                               "name": {
                                 "type": "string"
+                              },
+                              "thumbnail_url": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             }
                           },
@@ -102394,6 +102474,17 @@
                             "anyOf": [
                               {
                                 "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "excerpt": {
+                            "description": "Published review comment excerpt (up to 80 chars); null for visits. Present on canonical activity items in activity and home.activity; omitted on items and data aliases.",
+                            "anyOf": [
+                              {
+                                "type": "string"
                               },
                               {
                                 "type": "null"
@@ -102451,6 +102542,16 @@
                               },
                               "display_name": {
                                 "type": "string"
+                              },
+                              "avatar_url": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             }
                           },
@@ -102466,6 +102567,16 @@
                               },
                               "name": {
                                 "type": "string"
+                              },
+                              "thumbnail_url": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             }
                           },
@@ -102476,6 +102587,17 @@
                             "anyOf": [
                               {
                                 "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "excerpt": {
+                            "description": "Published review comment excerpt (up to 80 chars); null for visits. Present on canonical activity items in activity and home.activity; omitted on items and data aliases.",
+                            "anyOf": [
+                              {
+                                "type": "string"
                               },
                               {
                                 "type": "null"
@@ -102641,6 +102763,17 @@
                           },
                           "url": {
                             "type": "string"
+                          },
+                          "cover_url": {
+                            "description": "Sized blog cover address (width 640 on cdn.grounds.ph). Present on canonical posts items; omitted on blogs and data aliases.",
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         }
                       }
@@ -102696,6 +102829,17 @@
                           },
                           "url": {
                             "type": "string"
+                          },
+                          "cover_url": {
+                            "description": "Sized blog cover address (width 640 on cdn.grounds.ph). Present on canonical posts items; omitted on blogs and data aliases.",
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         }
                       }
@@ -102751,6 +102895,17 @@
                           },
                           "url": {
                             "type": "string"
+                          },
+                          "cover_url": {
+                            "description": "Sized blog cover address (width 640 on cdn.grounds.ph). Present on canonical posts items; omitted on blogs and data aliases.",
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         }
                       }
@@ -102989,6 +103144,15 @@
                           }
                         }
                       }
+                    },
+                    "cafe_images": {
+                      "description": "Sized cafe thumbnail addresses keyed by cafe slug for daily picks. Sized at width 640 on cdn.grounds.ph; non-CDN URLs pass through unchanged.",
+                      "type": "object",
+                      "patternProperties": {
+                        "^(.*)$": {
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -103206,6 +103370,17 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "thumbnail_url": {
+                                "description": "Sized cafe thumbnail address. Sized at width 640 on cdn.grounds.ph; non-CDN URLs pass through unchanged.",
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             }
                           },
@@ -103213,6 +103388,9 @@
                             "type": "string"
                           },
                           "name": {
+                            "type": "string"
+                          },
+                          "city": {
                             "type": "string"
                           },
                           "score": {
@@ -103288,6 +103466,16 @@
                               },
                               "display_name": {
                                 "type": "string"
+                              },
+                              "avatar_url": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             }
                           },
@@ -103303,6 +103491,16 @@
                               },
                               "name": {
                                 "type": "string"
+                              },
+                              "thumbnail_url": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             }
                           },
@@ -103318,7 +103516,27 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "excerpt": {
+                            "description": "Published review comment excerpt (up to 80 chars); null for visits. Present on canonical activity items in activity and home.activity; omitted on items and data aliases.",
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
+                        }
+                      }
+                    },
+                    "cafe_images": {
+                      "description": "Sized cafe thumbnail addresses keyed by cafe slug for the daily pick (width 640 on cdn.grounds.ph).",
+                      "type": "object",
+                      "patternProperties": {
+                        "^(.*)$": {
+                          "type": "string"
                         }
                       }
                     }
@@ -103479,6 +103697,20 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "key": {
+                            "description": "Stable badge key (metadata.key or slugified name).",
+                            "type": "string"
+                          },
+                          "icon_key": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         }
                       }
@@ -103495,6 +103727,44 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "recent_visits": {
+                      "description": "Up to three distinct public cafes visited most recently (latest visit first): slug, name, sized thumbnail_url, visited_at and visit_count.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "slug",
+                          "name",
+                          "thumbnail_url",
+                          "visited_at",
+                          "visit_count"
+                        ],
+                        "properties": {
+                          "slug": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "thumbnail_url": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "visited_at": {
+                            "type": "string"
+                          },
+                          "visit_count": {
+                            "type": "number"
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -103689,6 +103959,17 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "thumbnail_url": {
+                            "description": "Sized cafe thumbnail address. Present on canonical nearby items; omitted on cafes and items aliases.",
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         }
                       }
@@ -103730,6 +104011,17 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "thumbnail_url": {
+                            "description": "Sized cafe thumbnail address. Present on canonical nearby items; omitted on cafes and items aliases.",
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         }
                       }
@@ -103766,6 +104058,17 @@
                             "anyOf": [
                               {
                                 "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "thumbnail_url": {
+                            "description": "Sized cafe thumbnail address. Present on canonical nearby items; omitted on cafes and items aliases.",
+                            "anyOf": [
+                              {
+                                "type": "string"
                               },
                               {
                                 "type": "null"
@@ -103941,6 +104244,17 @@
                           },
                           "url": {
                             "type": "string"
+                          },
+                          "cover_url": {
+                            "description": "Sized blog cover address (width 640 on cdn.grounds.ph). Present on canonical posts items; omitted on blogs and data aliases.",
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         }
                       }
@@ -103996,6 +104310,17 @@
                           },
                           "url": {
                             "type": "string"
+                          },
+                          "cover_url": {
+                            "description": "Sized blog cover address (width 640 on cdn.grounds.ph). Present on canonical posts items; omitted on blogs and data aliases.",
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         }
                       }
@@ -104051,6 +104376,17 @@
                           },
                           "url": {
                             "type": "string"
+                          },
+                          "cover_url": {
+                            "description": "Sized blog cover address (width 640 on cdn.grounds.ph). Present on canonical posts items; omitted on blogs and data aliases.",
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         }
                       }
@@ -104289,6 +104625,15 @@
                           }
                         }
                       }
+                    },
+                    "cafe_images": {
+                      "description": "Sized cafe thumbnail addresses keyed by cafe slug for daily picks. Sized at width 640 on cdn.grounds.ph; non-CDN URLs pass through unchanged.",
+                      "type": "object",
+                      "patternProperties": {
+                        "^(.*)$": {
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -104494,6 +104839,17 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "thumbnail_url": {
+                                "description": "Sized cafe thumbnail address. Sized at width 640 on cdn.grounds.ph; non-CDN URLs pass through unchanged.",
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             }
                           },
@@ -104501,6 +104857,9 @@
                             "type": "string"
                           },
                           "name": {
+                            "type": "string"
+                          },
+                          "city": {
                             "type": "string"
                           },
                           "score": {
@@ -104525,6 +104884,19 @@
                           "delta": {
                             "type": "number"
                           }
+                        }
+                      }
+                    },
+                    "month": {
+                      "description": "Current Manila leaderboard month (YYYY-MM).",
+                      "type": "string"
+                    },
+                    "cafe_images": {
+                      "description": "Sized cafe thumbnail addresses keyed by cafe slug for the daily pick.",
+                      "type": "object",
+                      "patternProperties": {
+                        "^(.*)$": {
+                          "type": "string"
                         }
                       }
                     }
@@ -104654,6 +105026,17 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "thumbnail_url": {
+                                "description": "Sized cafe thumbnail address. Sized at width 640 on cdn.grounds.ph; non-CDN URLs pass through unchanged.",
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             }
                           },
@@ -104661,6 +105044,9 @@
                             "type": "string"
                           },
                           "name": {
+                            "type": "string"
+                          },
+                          "city": {
                             "type": "string"
                           },
                           "score": {
@@ -104730,6 +105116,17 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "thumbnail_url": {
+                                "description": "Sized cafe thumbnail address. Sized at width 640 on cdn.grounds.ph; non-CDN URLs pass through unchanged.",
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             }
                           },
@@ -104737,6 +105134,9 @@
                             "type": "string"
                           },
                           "name": {
+                            "type": "string"
+                          },
+                          "city": {
                             "type": "string"
                           },
                           "score": {
@@ -104760,6 +105160,59 @@
                           },
                           "delta": {
                             "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "month": {
+                      "description": "Current Manila leaderboard month (YYYY-MM).",
+                      "type": "string"
+                    },
+                    "top_cafes": {
+                      "description": "Top cafes of the current Manila leaderboard month (rank, slug, name, rating, score, sized thumbnail_url). Empty array when the month has no top cafes.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "rank",
+                          "slug",
+                          "name",
+                          "rating",
+                          "score",
+                          "thumbnail_url"
+                        ],
+                        "properties": {
+                          "rank": {
+                            "type": "number"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "rating": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "score": {
+                            "type": "number"
+                          },
+                          "thumbnail_url": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         }
                       }

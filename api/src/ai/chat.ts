@@ -17,6 +17,7 @@ import {
     type ModelLister,
 } from "./generation"
 import { notifyMessage, waitForMessageSignal } from "./notify"
+import type { ChatCafeCardEvent, ChatCafeList } from "./tool-events"
 import {
     invalidateConversation,
     isConversationInvalidated,
@@ -35,6 +36,7 @@ import {
     insertChatFeedback,
     listChatEventsAfter,
     listChatMessages,
+    listRecentCafeEvents,
     listConversationsForUser,
     touchConversation,
     updateChatMessage,
@@ -249,13 +251,17 @@ export async function startChatGeneration(
 
     let conversation: ChatConversationRow | null = null
     let previousHistory: Array<{ role: string; content: string }> = []
+    let lastList: ChatCafeList | null = null
     if (input.conversationId) {
         if (!UUID_RE.test(input.conversationId)) throw new ApiError("not_found")
         conversation = await getConversation(databaseUrl, input.conversationId)
         if (!conversation || !isConversationOwnedBy(conversation, caller)) {
             throw new ApiError("not_found")
         }
-        const prior = await listChatMessages(databaseUrl, conversation.id, { limit: 100 })
+        const [prior, recentCafeEvents] = await Promise.all([
+            listChatMessages(databaseUrl, conversation.id, { limit: 100 }),
+            listRecentCafeEvents(databaseUrl, conversation.id),
+        ])
         previousHistory = prior
             .filter(
                 (message) =>
@@ -269,6 +275,7 @@ export async function startChatGeneration(
                 content: message.content as string,
             }))
             .slice(-Math.max(0, MAX_CHAT_HISTORY_MESSAGES - 1))
+        lastList = pickLastList(recentCafeEvents)
     } else {
         conversation = await createConversation(databaseUrl, {
             sessionId: caller.key,
@@ -314,6 +321,7 @@ export async function startChatGeneration(
         sessionId: conversation.sessionId,
         subjectKey: caller.key,
         history: previousHistory,
+        lastList,
         context: input.context,
         clientContext: input.clientContext,
     }
@@ -339,6 +347,34 @@ export async function startChatGeneration(
         conversation,
         message: assistant,
     }
+}
+
+/** The newest card event that is not a single-cafe detail lookup. Malformed rows are skipped. */
+function pickLastList(events: unknown[]): ChatCafeList | null {
+    for (const event of events) {
+        if (!event || typeof event !== "object") continue
+        const record = event as { cafes?: unknown; cardContext?: unknown }
+        if (
+            record.cardContext &&
+            typeof record.cardContext === "object" &&
+            !Array.isArray(record.cardContext) &&
+            (record.cardContext as { queryType?: unknown }).queryType === "details"
+        ) {
+            continue
+        }
+        const cafes = record.cafes
+        if (!Array.isArray(cafes)) continue
+        const valid = cafes.filter(
+            (cafe): cafe is ChatCafeCardEvent =>
+                Boolean(cafe) &&
+                typeof cafe === "object" &&
+                typeof (cafe as ChatCafeCardEvent).slug === "string" &&
+                (cafe as ChatCafeCardEvent).slug.length > 0 &&
+                typeof (cafe as ChatCafeCardEvent).title === "string",
+        )
+        if (valid.length > 0) return { cafes: valid }
+    }
+    return null
 }
 
 async function persistEvent(

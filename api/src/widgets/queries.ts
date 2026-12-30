@@ -12,10 +12,14 @@ import {
 import { isCafeOpenNow } from "../tools/time"
 import {
     WIDGET_ACTIVITY_LIMIT,
+    WIDGET_BADGE_LIST_LIMIT,
     WIDGET_BLOG_LIMIT,
     WIDGET_LEADERBOARD_LIMIT,
     WIDGET_NEARBY_LIMIT,
+    WIDGET_RECENT_VISITS_LIMIT,
+    WIDGET_REVIEW_EXCERPT_MAX_LENGTH,
 } from "./limits"
+import { sizedAvatarUrl, sizedCoverUrl, sizedThumbnailUrl } from "./images"
 
 export function cleanText(value: unknown, maxLength: number): string {
     if (value === null || value === undefined) return ""
@@ -94,6 +98,28 @@ function mapDailyCafe(row: DailyCandidateRow, at: Date): DailyCafe {
         price_level: cleanText(row.price_level, 16),
         open_now: isCafeOpenNow(row.operating_hours, at),
     }
+}
+
+/** Sized cafe image addresses keyed by cafe slug for the given public slugs. */
+export async function loadSizedCafeImages(
+    client: Client,
+    slugs: readonly string[],
+): Promise<Record<string, string>> {
+    const uniqueSlugs = [...new Set(slugs.filter((slug) => slug.length > 0))]
+    if (uniqueSlugs.length === 0) return {}
+    const result = await client.query<{ slug: string; thumbnail: string | null }>(
+        `SELECT slug, thumbnail
+         FROM cafes c
+         WHERE c.slug = ANY($1::text[])
+           AND ${publicCafeSql("c")}`,
+        [uniqueSlugs],
+    )
+    const images: Record<string, string> = {}
+    for (const row of result.rows) {
+        const sized = sizedThumbnailUrl(row.thumbnail)
+        if (sized) images[cleanText(row.slug, 80)] = sized
+    }
+    return images
 }
 
 function manilaDayKey(at: Date): string {
@@ -184,9 +210,15 @@ export async function loadDailyRecommendations(
 
 export interface LeaderboardItem {
     rank: number
-    cafe: { slug: string; name: string; rating: number | null }
+    cafe: {
+        slug: string
+        name: string
+        rating: number | null
+        thumbnail_url?: string | null
+    }
     slug: string
     name: string
+    city?: string
     score: number
     visit_count: number
     review_count: number
@@ -198,6 +230,8 @@ interface LeaderboardRow {
     cafe_id: string
     name: string
     slug: string
+    city: string | null
+    thumbnail: string | null
     visit_count: number | string | null
     unique_visitors: number | string | null
     review_count: number | string | null
@@ -264,6 +298,8 @@ export async function loadLeaderboard(
             c.id AS cafe_id,
             c.name,
             c.slug,
+            c.city_municipality AS city,
+            c.thumbnail,
             coalesce(monthly_visits.visit_count, 0) AS visit_count,
             coalesce(monthly_visits.unique_visitors, 0) AS unique_visitors,
             coalesce(monthly_reviews.review_count, 0) AS review_count,
@@ -303,6 +339,8 @@ export async function loadLeaderboard(
         return {
             slug: cleanText(row.slug, 80),
             name: cleanText(row.name, 60),
+            city: cleanText(row.city, 40),
+            thumbnailUrl: sizedThumbnailUrl(row.thumbnail),
             score: Math.round(score),
             visitCount,
             reviewCount,
@@ -324,9 +362,11 @@ export async function loadLeaderboard(
             slug: entry.slug,
             name: entry.name,
             rating: entry.avgRating,
+            thumbnail_url: entry.thumbnailUrl,
         },
         slug: entry.slug,
         name: entry.name,
+        city: entry.city,
         score: entry.score,
         visit_count: entry.visitCount,
         review_count: entry.reviewCount,
@@ -336,12 +376,14 @@ export async function loadLeaderboard(
 }
 
 export interface ActivityItem {
+    id?: string
     type: "visit" | "review"
     action: "visit" | "review"
-    user: { username: string; display_name: string }
-    cafe: { slug: string; name: string }
+    user: { username: string; display_name: string; avatar_url?: string | null }
+    cafe: { slug: string; name: string; thumbnail_url?: string | null }
     at: string
     rating?: number | null
+    excerpt?: string | null
 }
 
 interface ActivityRow {
@@ -349,10 +391,68 @@ interface ActivityRow {
     id: string
     at: Date | string
     rating: number | null
+    comment: string | null
     username: string | null
     display_name: string | null
+    avatar_url: string | null
     cafe_slug: string
     cafe_name: string
+    cafe_thumbnail: string | null
+}
+
+function cleanRating(value: number | null): number | null {
+    return value === null ? null : Number(value)
+}
+
+function mapActivityRow(row: ActivityRow): ActivityItem {
+    const item: ActivityItem = {
+        id: String(row.id),
+        type: row.action,
+        action: row.action,
+        user: {
+            username: cleanText(row.username, 50),
+            display_name: cleanText(row.display_name, 60),
+            avatar_url: sizedAvatarUrl(row.avatar_url),
+        },
+        cafe: {
+            slug: cleanText(row.cafe_slug, 80),
+            name: cleanText(row.cafe_name, 60),
+            thumbnail_url: sizedThumbnailUrl(row.cafe_thumbnail),
+        },
+        at: iso(row.at) ?? new Date(0).toISOString(),
+    }
+    if (row.action === "review") {
+        item.rating = cleanRating(row.rating)
+    }
+    item.excerpt =
+        row.action === "review"
+            ? nullableCleanText(row.comment, WIDGET_REVIEW_EXCERPT_MAX_LENGTH)
+            : null
+    return item
+}
+
+/** Copy only public payload fields (drops pool-only actorId / isPrivate flags). */
+export function copyActivityItem(item: ActivityItem): ActivityItem {
+    const clean: ActivityItem = {
+        type: item.type,
+        action: item.action,
+        user: {
+            username: item.user.username,
+            display_name: item.user.display_name,
+            avatar_url: item.user.avatar_url ?? null,
+        },
+        cafe: {
+            slug: item.cafe.slug,
+            name: item.cafe.name,
+            thumbnail_url: item.cafe.thumbnail_url ?? null,
+        },
+        at: item.at,
+    }
+    if (item.rating !== undefined) {
+        clean.rating = item.rating === null ? null : Number(item.rating)
+    }
+    clean.excerpt = item.excerpt ?? null
+    return clean
 }
 
 export async function loadRecentActivity(
@@ -361,24 +461,27 @@ export async function loadRecentActivity(
     limit: number = WIDGET_ACTIVITY_LIMIT,
 ): Promise<ActivityItem[]> {
     const result = await client.query<ActivityRow>(
-        `SELECT action, id, at, rating, username, display_name, cafe_slug, cafe_name
+        `SELECT action, id, at, rating, comment, username, display_name, avatar_url, cafe_slug, cafe_name, cafe_thumbnail
          FROM (
             SELECT
                 'visit'::text AS action,
                 cv.id::text AS id,
                 cv.visited_at AS at,
                 NULL::integer AS rating,
+                NULL::text AS comment,
                 u.username AS username,
                 u.name AS display_name,
+                u.image AS avatar_url,
                 c.slug AS cafe_slug,
-                c.name AS cafe_name
+                c.name AS cafe_name,
+                c.thumbnail AS cafe_thumbnail
             FROM cafe_visits cv
             JOIN "user" u ON u.id = cv.user_id
             JOIN cafes c ON c.id = cv.cafe_id
             WHERE ${publicCafeSql("c")}
               AND u.deleted_at IS NULL
               AND (
-                  u.is_private = false
+                  coalesce(u.is_private, false) = false
                   OR u.id = $1::uuid
                   OR EXISTS (
                       SELECT 1 FROM user_follows uf
@@ -392,10 +495,13 @@ export async function loadRecentActivity(
                 r.id::text AS id,
                 r.created_at AS at,
                 r.rating AS rating,
+                r.comment AS comment,
                 u.username AS username,
                 u.name AS display_name,
+                u.image AS avatar_url,
                 c.slug AS cafe_slug,
-                c.name AS cafe_name
+                c.name AS cafe_name,
+                c.thumbnail AS cafe_thumbnail
             FROM reviews r
             JOIN "user" u ON u.id = r.user_id
             JOIN cafes c ON c.id = r.cafe_id
@@ -403,7 +509,7 @@ export async function loadRecentActivity(
               AND ${publicCafeSql("c")}
               AND u.deleted_at IS NULL
               AND (
-                  u.is_private = false
+                  coalesce(u.is_private, false) = false
                   OR u.id = $1::uuid
                   OR EXISTS (
                       SELECT 1 FROM user_follows uf
@@ -417,25 +523,7 @@ export async function loadRecentActivity(
         [viewerId, limit],
     )
 
-    return result.rows.map((row) => {
-        const item: ActivityItem = {
-            type: row.action,
-            action: row.action,
-            user: {
-                username: cleanText(row.username, 50),
-                display_name: cleanText(row.display_name, 60),
-            },
-            cafe: {
-                slug: cleanText(row.cafe_slug, 80),
-                name: cleanText(row.cafe_name, 60),
-            },
-            at: iso(row.at) ?? new Date(0).toISOString(),
-        }
-        if (row.action === "review") {
-            item.rating = row.rating === null ? null : Number(row.rating)
-        }
-        return item
-    })
+    return result.rows.map(mapActivityRow)
 }
 
 export interface BlogWidgetItem {
@@ -445,6 +533,7 @@ export interface BlogWidgetItem {
     published_at: string | null
     category: string | null
     url: string
+    cover_url?: string | null
 }
 
 interface BlogRow {
@@ -453,6 +542,7 @@ interface BlogRow {
     excerpt: string | null
     published_at: Date | string | null
     category: string | null
+    cover_image: string | null
 }
 
 export async function loadRecentBlogs(
@@ -471,7 +561,7 @@ export async function loadRecentBlogs(
                 )
            )`
     const result = await client.query<BlogRow>(
-        `SELECT bp.slug, bp.title, bp.excerpt, bp.published_at, bp.category
+        `SELECT bp.slug, bp.title, bp.excerpt, bp.published_at, bp.category, bp.cover_image
          FROM blog_posts bp
          WHERE bp.status = 'published'
            ${excludeTestReference}
@@ -487,6 +577,7 @@ export async function loadRecentBlogs(
         published_at: iso(row.published_at),
         category: nullableCleanText(row.category, 24),
         url: `${base}/blog/${encodeURIComponent(cleanText(row.slug, 80))}`,
+        cover_url: sizedCoverUrl(row.cover_image),
     }))
 }
 
@@ -497,6 +588,7 @@ export interface NearbyWidgetItem {
     city: string
     price_level: string
     rating: number | null
+    thumbnail_url?: string | null
 }
 
 interface NearbyRow {
@@ -506,6 +598,7 @@ interface NearbyRow {
     price_level: string
     average_rating: number | string | null
     distance: number | string
+    thumbnail: string | null
 }
 
 export async function loadNearbyCafes(
@@ -527,6 +620,7 @@ export async function loadNearbyCafes(
             c.city_municipality AS city,
             c.price_level,
             s.average_rating,
+            c.thumbnail,
             ${distanceSql} AS distance
          FROM cafes c
          LEFT JOIN cafe_rating_stats s ON s.cafe_id = c.id
@@ -544,6 +638,7 @@ export async function loadNearbyCafes(
         city: cleanText(row.city, 40),
         price_level: cleanText(row.price_level, 16),
         rating: round1(row.average_rating),
+        thumbnail_url: sizedThumbnailUrl(row.thumbnail),
     }))
 }
 
@@ -551,6 +646,16 @@ export interface JourneyBadge {
     name: string
     rarity: string
     awarded_at: string | null
+    key?: string
+    icon_key?: string | null
+}
+
+export interface RecentVisitItem {
+    slug: string
+    name: string
+    thumbnail_url: string | null
+    visited_at: string
+    visit_count: number
 }
 
 export interface JourneySummary {
@@ -561,6 +666,81 @@ export interface JourneySummary {
     badge_list: JourneyBadge[]
     streak: number
     next_milestone: string | null
+    recent_visits: RecentVisitItem[]
+}
+
+interface BadgeMetadataShape {
+    icon_name?: unknown
+    icon?: unknown
+    key?: unknown
+}
+
+function badgeMetadataObject(metadata: unknown): BadgeMetadataShape | null {
+    if (typeof metadata !== "object" || metadata === null || Array.isArray(metadata)) {
+        return null
+    }
+    return metadata as BadgeMetadataShape
+}
+
+function nonEmptyTrimmed(value: unknown): string | null {
+    if (typeof value !== "string") return null
+    const trimmed = value.trim()
+    return trimmed.length > 0 ? trimmed : null
+}
+
+export function badgeIconKey(metadata: unknown): string | null {
+    const record = badgeMetadataObject(metadata)
+    if (!record) return null
+    return nonEmptyTrimmed(record.icon_name) ?? nonEmptyTrimmed(record.icon)
+}
+
+export function badgeKeyFor(name: string, metadata: unknown): string {
+    const record = badgeMetadataObject(metadata)
+    const explicit = record ? nonEmptyTrimmed(record.key) : null
+    if (explicit) return explicit.slice(0, 60)
+    const slug = cleanText(name, 60)
+        .normalize("NFKD")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+    return slug || "badge"
+}
+
+interface JourneyBadgeRow {
+    name: string
+    rarity: string
+    awarded_at: Date | string | null
+    metadata: unknown
+}
+
+function mapJourneyBadgeRow(row: JourneyBadgeRow): JourneyBadge {
+    const name = cleanText(row.name, 60)
+    return {
+        name,
+        rarity: cleanText(row.rarity, 16),
+        awarded_at: iso(row.awarded_at),
+        key: badgeKeyFor(name, row.metadata),
+        icon_key: badgeIconKey(row.metadata),
+    }
+}
+
+interface RecentVisitRow {
+    user_id: string
+    slug: string
+    name: string
+    thumbnail: string | null
+    visit_count: number | string
+    last_visited_at: Date | string | null
+}
+
+function mapRecentVisitRow(row: RecentVisitRow): RecentVisitItem {
+    return {
+        slug: cleanText(row.slug, 80),
+        name: cleanText(row.name, 60),
+        thumbnail_url: sizedThumbnailUrl(row.thumbnail),
+        visited_at: iso(row.last_visited_at) ?? new Date(0).toISOString(),
+        visit_count: Number(row.visit_count) || 0,
+    }
 }
 
 function shiftDayKey(dayKey: string, deltaDays: number): string {
@@ -603,92 +783,24 @@ export async function loadJourney(
     userId: string,
     now: Date,
 ): Promise<JourneySummary> {
-    const visitsResult = await client.query<{
-        visits: number | string
-        visited: number | string
-    }>(
-        `SELECT
-            count(*)::int AS visits,
-            count(DISTINCT cv.cafe_id)::int AS visited
-         FROM cafe_visits cv
-         JOIN cafes c ON c.id = cv.cafe_id
-         WHERE cv.user_id = $1
-           AND ${publicCafeSql("c")}`,
-        [userId],
+    const summaries = await loadJourneySummaries(client, [userId], now)
+    return (
+        summaries.get(userId) ?? {
+            visited: 0,
+            visits: 0,
+            reviews: 0,
+            badges: 0,
+            badge_list: [],
+            streak: 0,
+            next_milestone: nextMilestone({
+                visits: 0,
+                visited: 0,
+                reviews: 0,
+                badges: 0,
+            }),
+            recent_visits: [],
+        }
     )
-    const visits = Number(visitsResult.rows[0]?.visits ?? 0)
-    const visited = Number(visitsResult.rows[0]?.visited ?? 0)
-
-    const daysResult = await client.query<{ day: string }>(
-        `SELECT DISTINCT ((cv.visited_at AT TIME ZONE 'Asia/Manila')::date)::text AS day
-         FROM cafe_visits cv
-         JOIN cafes c ON c.id = cv.cafe_id
-         WHERE cv.user_id = $1
-           AND ${publicCafeSql("c")}
-         ORDER BY day DESC
-         LIMIT 366`,
-        [userId],
-    )
-    const visitedDays = new Set(daysResult.rows.map((row) => row.day))
-    const today = currentDayKey(now)
-    let cursor = today
-    if (!visitedDays.has(today)) {
-        const yesterday = shiftDayKey(today, -1)
-        cursor = visitedDays.has(yesterday) ? yesterday : ""
-    }
-    let streak = 0
-    while (cursor && visitedDays.has(cursor)) {
-        streak += 1
-        cursor = shiftDayKey(cursor, -1)
-    }
-
-    const reviewsResult = await client.query<{ count: number | string }>(
-        `SELECT count(*)::int AS count
-         FROM reviews r
-         JOIN cafes c ON c.id = r.cafe_id
-         WHERE r.user_id = $1
-           AND r.status = 'published'
-           AND ${publicCafeSql("c")}`,
-        [userId],
-    )
-    const reviews = Number(reviewsResult.rows[0]?.count ?? 0)
-
-    const badgeCountResult = await client.query<{ count: number | string }>(
-        `SELECT count(*)::int AS count
-         FROM user_badges
-         WHERE user_id = $1`,
-        [userId],
-    )
-    const badges = Number(badgeCountResult.rows[0]?.count ?? 0)
-
-    const badgeRows = await client.query<{
-        name: string
-        rarity: string
-        awarded_at: Date | string | null
-    }>(
-        `SELECT bd.name, bd.rarity, ub.awarded_at
-         FROM user_badges ub
-         JOIN badge_definitions bd ON bd.id = ub.badge_id
-         WHERE ub.user_id = $1
-         ORDER BY ub.awarded_at DESC NULLS LAST, bd.name ASC
-         LIMIT 5`,
-        [userId],
-    )
-    const badge_list: JourneyBadge[] = badgeRows.rows.map((row) => ({
-        name: cleanText(row.name, 60),
-        rarity: cleanText(row.rarity, 16),
-        awarded_at: iso(row.awarded_at),
-    }))
-
-    return {
-        visited,
-        visits,
-        reviews,
-        badges,
-        badge_list,
-        streak,
-        next_milestone: nextMilestone({ visits, visited, reviews, badges }),
-    }
 }
 
 
@@ -697,17 +809,9 @@ export interface ActivityPoolItem extends ActivityItem {
     isPrivate: boolean
 }
 
-interface ActivityPoolRow {
-    action: "visit" | "review"
-    id: string
-    at: Date | string
-    rating: number | null
+interface ActivityPoolRow extends ActivityRow {
     actor_id: string
     is_private: boolean | null
-    username: string | null
-    display_name: string | null
-    cafe_slug: string
-    cafe_name: string
 }
 
 export async function loadRecentActivityPool(
@@ -715,19 +819,22 @@ export async function loadRecentActivityPool(
     limit: number = 1000,
 ): Promise<ActivityPoolItem[]> {
     const result = await client.query<ActivityPoolRow>(
-        `SELECT action, id, at, rating, actor_id, is_private, username, display_name, cafe_slug, cafe_name
+        `SELECT action, id, at, rating, comment, actor_id, is_private, username, display_name, avatar_url, cafe_slug, cafe_name, cafe_thumbnail
          FROM (
             SELECT
                 'visit'::text AS action,
                 cv.id::text AS id,
                 cv.visited_at AS at,
                 NULL::integer AS rating,
+                NULL::text AS comment,
                 u.id AS actor_id,
                 coalesce(u.is_private, false) AS is_private,
                 u.username AS username,
                 u.name AS display_name,
+                u.image AS avatar_url,
                 c.slug AS cafe_slug,
-                c.name AS cafe_name
+                c.name AS cafe_name,
+                c.thumbnail AS cafe_thumbnail
             FROM cafe_visits cv
             JOIN "user" u ON u.id = cv.user_id
             JOIN cafes c ON c.id = cv.cafe_id
@@ -739,12 +846,15 @@ export async function loadRecentActivityPool(
                 r.id::text AS id,
                 r.created_at AS at,
                 r.rating AS rating,
+                r.comment AS comment,
                 u.id AS actor_id,
                 coalesce(u.is_private, false) AS is_private,
                 u.username AS username,
                 u.name AS display_name,
+                u.image AS avatar_url,
                 c.slug AS cafe_slug,
-                c.name AS cafe_name
+                c.name AS cafe_name,
+                c.thumbnail AS cafe_thumbnail
             FROM reviews r
             JOIN "user" u ON u.id = r.user_id
             JOIN cafes c ON c.id = r.cafe_id
@@ -756,27 +866,11 @@ export async function loadRecentActivityPool(
          LIMIT $1`,
         [limit],
     )
-    return result.rows.map((row) => {
-        const item: ActivityPoolItem = {
-            type: row.action,
-            action: row.action,
-            actorId: row.actor_id,
-            isPrivate: Boolean(row.is_private),
-            user: {
-                username: cleanText(row.username, 50),
-                display_name: cleanText(row.display_name, 60),
-            },
-            cafe: {
-                slug: cleanText(row.cafe_slug, 80),
-                name: cleanText(row.cafe_name, 60),
-            },
-            at: iso(row.at) ?? new Date(0).toISOString(),
-        }
-        if (row.action === "review") {
-            item.rating = row.rating === null ? null : Number(row.rating)
-        }
-        return item
-    })
+    return result.rows.map((row) => ({
+        ...mapActivityRow(row),
+        actorId: row.actor_id,
+        isPrivate: Boolean(row.is_private),
+    }))
 }
 
 function computeStreakFromDays(days: readonly string[], today: string): number {
@@ -800,7 +894,8 @@ export async function loadJourneySummaries(
     now: Date,
 ): Promise<Map<string, JourneySummary>> {
     const summaries = new Map<string, JourneySummary>()
-    if (userIds.length === 0) return summaries
+    const ids = [...new Set(userIds)]
+    if (ids.length === 0) return summaries
 
     const visitsResult = await client.query<{
         user_id: string
@@ -813,8 +908,10 @@ export async function loadJourneySummaries(
             count(DISTINCT cv.cafe_id)::int AS visited
          FROM cafe_visits cv
          JOIN cafes c ON c.id = cv.cafe_id
-         WHERE ${publicCafeSql("c")}
+         WHERE cv.user_id = ANY($1::uuid[])
+           AND ${publicCafeSql("c")}
          GROUP BY cv.user_id`,
+        [ids],
     )
     const visitsByUser = new Map<
         string,
@@ -828,13 +925,23 @@ export async function loadJourneySummaries(
     }
 
     const daysResult = await client.query<{ user_id: string; day: string }>(
-        `SELECT DISTINCT
-            cv.user_id,
-            ((cv.visited_at AT TIME ZONE 'Asia/Manila')::date)::text AS day
-         FROM cafe_visits cv
-         JOIN cafes c ON c.id = cv.cafe_id
-         WHERE ${publicCafeSql("c")}
-         ORDER BY cv.user_id ASC, day DESC`,
+        `SELECT user_id, day
+         FROM (
+             SELECT user_id, day,
+                    row_number() OVER (PARTITION BY user_id ORDER BY day DESC) AS rn
+             FROM (
+                 SELECT DISTINCT
+                     cv.user_id,
+                     ((cv.visited_at AT TIME ZONE 'Asia/Manila')::date)::text AS day
+                 FROM cafe_visits cv
+                 JOIN cafes c ON c.id = cv.cafe_id
+                 WHERE cv.user_id = ANY($1::uuid[])
+                   AND ${publicCafeSql("c")}
+             ) AS distinct_days
+         ) AS ranked_days
+         WHERE rn <= 366
+         ORDER BY user_id ASC, day DESC`,
+        [ids],
     )
     const daysByUser = new Map<string, string[]>()
     for (const row of daysResult.rows) {
@@ -850,9 +957,11 @@ export async function loadJourneySummaries(
         `SELECT r.user_id, count(*)::int AS count
          FROM reviews r
          JOIN cafes c ON c.id = r.cafe_id
-         WHERE r.status = 'published'
+         WHERE r.user_id = ANY($1::uuid[])
+           AND r.status = 'published'
            AND ${publicCafeSql("c")}
          GROUP BY r.user_id`,
+        [ids],
     )
     const reviewsByUser = new Map<string, number>()
     for (const row of reviewsResult.rows) {
@@ -864,31 +973,79 @@ export async function loadJourneySummaries(
         name: string
         rarity: string
         awarded_at: Date | string | null
+        metadata: unknown
+        total_count: number | string
     }>(
-        `SELECT ub.user_id, bd.name, bd.rarity, ub.awarded_at
-         FROM user_badges ub
-         JOIN badge_definitions bd ON bd.id = ub.badge_id
-         ORDER BY ub.user_id ASC, ub.awarded_at DESC NULLS LAST, bd.name ASC`,
+        `SELECT user_id, name, rarity, awarded_at, metadata, total_count
+         FROM (
+             SELECT ub.user_id,
+                    bd.name, bd.rarity, ub.awarded_at, bd.metadata,
+                    count(*) OVER (PARTITION BY ub.user_id)::int AS total_count,
+                    row_number() OVER (
+                        PARTITION BY ub.user_id
+                        ORDER BY ub.awarded_at DESC NULLS LAST, bd.name ASC
+                    ) AS rn
+             FROM user_badges ub
+             JOIN badge_definitions bd ON bd.id = ub.badge_id
+             WHERE ub.user_id = ANY($1::uuid[])
+         ) AS ranked_badges
+         WHERE rn <= $2
+         ORDER BY user_id ASC, rn ASC`,
+        [ids, WIDGET_BADGE_LIST_LIMIT],
     )
     const badgeCounts = new Map<string, number>()
     const badgeLists = new Map<string, JourneyBadge[]>()
     for (const row of badgeResult.rows) {
-        badgeCounts.set(row.user_id, (badgeCounts.get(row.user_id) ?? 0) + 1)
+        badgeCounts.set(row.user_id, Number(row.total_count ?? 0))
         const list = badgeLists.get(row.user_id) ?? []
-        if (list.length < 5) {
-            list.push({
-                name: cleanText(row.name, 60),
-                rarity: cleanText(row.rarity, 16),
-                awarded_at: iso(row.awarded_at),
-            })
+        if (list.length < WIDGET_BADGE_LIST_LIMIT) {
+            list.push(mapJourneyBadgeRow(row))
             badgeLists.set(row.user_id, list)
         }
     }
 
+    const recentVisitResult = await client.query<RecentVisitRow>(
+        `SELECT user_id, slug, name, thumbnail, visit_count, last_visited_at
+         FROM (
+             SELECT cv.user_id,
+                    c.slug,
+                    c.name,
+                    c.thumbnail,
+                    count(cv.id)::int AS visit_count,
+                    max(cv.visited_at) AS last_visited_at,
+                    row_number() OVER (
+                        PARTITION BY cv.user_id
+                        ORDER BY max(cv.visited_at) DESC NULLS LAST, c.slug ASC
+                    ) AS rn
+             FROM cafe_visits cv
+             JOIN cafes c ON c.id = cv.cafe_id
+             WHERE cv.user_id = ANY($1::uuid[])
+               AND ${publicCafeSql("c")}
+             GROUP BY cv.user_id, c.id, c.slug, c.name, c.thumbnail
+         ) AS ranked_visits
+         WHERE rn <= $2
+         ORDER BY user_id ASC, rn ASC`,
+        [ids, WIDGET_RECENT_VISITS_LIMIT],
+    )
+    const recentVisitsByUser = new Map<string, RecentVisitRow[]>()
+    for (const row of recentVisitResult.rows) {
+        const list = recentVisitsByUser.get(row.user_id) ?? []
+        list.push(row)
+        recentVisitsByUser.set(row.user_id, list)
+    }
+    for (const [userId, list] of recentVisitsByUser) {
+        list.sort((a, b) => {
+            const byTime =
+                new Date(b.last_visited_at ?? 0).getTime() -
+                new Date(a.last_visited_at ?? 0).getTime()
+            if (byTime !== 0) return byTime
+            return a.slug.localeCompare(b.slug)
+        })
+        recentVisitsByUser.set(userId, list.slice(0, WIDGET_RECENT_VISITS_LIMIT))
+    }
+
     const today = currentDayKey(now)
-    const wanted = new Set(userIds)
-    for (const userId of userIds) {
-        if (!wanted.has(userId)) continue
+    for (const userId of ids) {
         const visitStats = visitsByUser.get(userId) ?? { visits: 0, visited: 0 }
         const reviews = reviewsByUser.get(userId) ?? 0
         const badges = badgeCounts.get(userId) ?? 0
@@ -906,6 +1063,9 @@ export async function loadJourneySummaries(
                 reviews,
                 badges,
             }),
+            recent_visits: (recentVisitsByUser.get(userId) ?? []).map(
+                mapRecentVisitRow,
+            ),
         })
     }
     return summaries

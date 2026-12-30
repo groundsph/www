@@ -41,7 +41,7 @@ async function resolveStorage(options: AiOptions): Promise<MediaObjectStorage> {
 async function runOcrJob(input: {
     databaseUrl: string | undefined
     jobId: string
-    cafeId: string
+    cafeId: string | null
     imageBase64: string
     options: AiOptions
 }): Promise<void> {
@@ -52,7 +52,9 @@ async function runOcrJob(input: {
         const extracted = normalizeExtractedItems(
             Array.isArray(result.items) ? result.items : [],
         )
-        const existing = await listExistingMenuItems(input.databaseUrl, input.cafeId)
+        const existing = input.cafeId
+            ? await listExistingMenuItems(input.databaseUrl, input.cafeId)
+            : []
         const deduplicated = deduplicateMenuItems(extracted, existing)
         const duplicateNames = extracted
             .filter((item) => !deduplicated.includes(item))
@@ -84,15 +86,11 @@ export async function startOcrJob(
     const record = recordOf(body)
     const cafeId = stringField(record, "cafe_id", "cafeId")
     const cafeSlug = stringField(record, "cafe_slug", "cafeSlug", "slug")
-    if (!cafeId && !cafeSlug) {
-        throw new ApiError("validation_failed", {
-            details: {
-                issues: [{ path: "cafe_id", message: "A cafe_id or cafe_slug is required." }],
-            },
-        })
+    let cafe: { id: string; slug: string } | null = null
+    if (cafeId || cafeSlug) {
+        cafe = await findCafeForOcr(databaseUrl, { cafeId, cafeSlug })
+        if (!cafe) throw new ApiError("not_found")
     }
-    const cafe = await findCafeForOcr(databaseUrl, { cafeId, cafeSlug })
-    if (!cafe) throw new ApiError("not_found")
 
     const uploadId = stringField(record, "upload_id", "uploadId", "media_upload_id")
     const objectKey = stringField(record, "object_key", "objectKey", "key")
@@ -156,14 +154,14 @@ export async function startOcrJob(
 
     const job = await createOcrJob(databaseUrl, {
         userId,
-        cafeId: cafe.id,
-        cafeSlug: cafe.slug,
+        cafeId: cafe?.id ?? null,
+        cafeSlug: cafe?.slug ?? null,
         mediaUploadId: upload.id,
     })
     void runOcrJob({
         databaseUrl,
         jobId: job.id,
-        cafeId: cafe.id,
+        cafeId: cafe?.id ?? null,
         imageBase64,
         options,
     }).catch((error) => {

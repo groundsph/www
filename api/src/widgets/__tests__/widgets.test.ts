@@ -87,9 +87,15 @@ async function createFixture(client: Client): Promise<Fixture> {
         [actorId, actorUsername],
     ] as const) {
         await client.query(
-            `INSERT INTO "user" (id, name, email, email_verified, role, username, is_private, deleted_at)
-             VALUES ($1, $2, $3, true, 'user', $4, false, NULL)`,
-            [id, `Widget ${username}`, `${username}@example.test`, username],
+            `INSERT INTO "user" (id, name, email, email_verified, role, username, is_private, deleted_at, image)
+             VALUES ($1, $2, $3, true, 'user', $4, false, NULL, $5)`,
+            [
+                id,
+                `Widget ${username}`,
+                `${username}@example.test`,
+                username,
+                `https://cdn.grounds.ph/avatars/${id}.webp`,
+            ],
         )
         createdUserIds.push(id)
     }
@@ -212,9 +218,9 @@ async function createFixture(client: Client): Promise<Fixture> {
     const badgeId = randomUUID()
     const badgeName = `Widget Badge ${viewerId.slice(0, 6)}`
     await client.query(
-        `INSERT INTO badge_definitions (id, name, description, image_url, category, rarity)
+        `INSERT INTO badge_definitions (id, name, description, image_url, category, rarity, metadata)
          VALUES ($1, $2, 'Earned a widget badge', 'https://cdn.grounds.ph/badge.png',
-                 'achievement'::badge_category, 'rare'::badge_rarity)`,
+                 'achievement'::badge_category, 'rare'::badge_rarity, '{"icon_name":"Compass"}'::jsonb)`,
         [badgeId, badgeName],
     )
     createdBadgeIds.push(badgeId)
@@ -316,14 +322,6 @@ function authHeaders(userId: string, extra: Record<string, string> = {}) {
     }
 }
 
-function assertNoImages(payload: unknown): void {
-    const text = JSON.stringify(payload)
-    expect(text).not.toMatch(
-        /"(?:thumbnail|thumbnail_url|image|image_url|images|avatar|avatar_url|cover|cover_url|cover_image|photo_url)"/i,
-    )
-    expect(text).not.toMatch(/\.(?:jpe?g|png|webp|gif|avif)(?:["?]|$)/i)
-}
-
 function assertSize(rawBody: string, label: string): number {
     const bytes = Buffer.byteLength(rawBody, "utf8")
     expect(bytes, `${label} payload bytes`).toBeLessThanOrEqual(
@@ -347,7 +345,7 @@ describe.skipIf(databaseUrl === null)("widget bundle endpoints", () => {
         }
     })
 
-    test("each widget endpoint returns everything its widget shows in one response, under 3 KB, with no images", async () => {
+    test("each widget endpoint returns everything its widget shows in one response, under 3 KB, with sized image addresses", async () => {
         const app = createWidgetApp(fixture!.viewer.id, fixture!.viewer.username)
         const viewerHeaders = authHeaders(fixture!.viewer.id)
 
@@ -369,15 +367,37 @@ describe.skipIf(databaseUrl === null)("widget bundle endpoints", () => {
         expect(typeof home.body.daily.cafe.slug).toBe("string")
         expect(home.body.daily.cafe.slug).not.toBe(fixture!.testCafeSlug)
         expect(typeof home.body.daily.why).toBe("string")
+        expect(typeof home.body.cafe_images).toBe("object")
+        expect(home.body.cafe_images).not.toBeNull()
+        for (const url of Object.values(home.body.cafe_images) as string[]) {
+            const parsed = new URL(url)
+            expect(parsed.protocol).toMatch(/^https?:$/)
+            if (parsed.hostname === "cdn.grounds.ph") {
+                expect(url).toContain("/cdn-cgi/image/width=640,format=auto/")
+            }
+        }
         expect(Array.isArray(home.body.leaderboard)).toBe(true)
         expect(home.body.leaderboard).toHaveLength(3)
         expect(home.body.leaderboard[0].rank).toBe(1)
         expect(
             home.body.leaderboard.map((entry: { slug: string }) => entry.slug),
         ).toContain(fixture!.cafeSlugs[0])
+        for (const entry of home.body.leaderboard) {
+            expect("thumbnail_url" in entry.cafe).toBe(true)
+            expect(
+                entry.cafe.thumbnail_url === null ||
+                    typeof entry.cafe.thumbnail_url === "string",
+            ).toBe(true)
+        }
         expect(Array.isArray(home.body.activity)).toBe(true)
         expect(home.body.activity).toHaveLength(3)
-        assertNoImages(home.body)
+        expect(home.body.activity[0].excerpt).toBe("Great")
+        expect(home.body.activity[0].cafe.thumbnail_url).toContain(
+            "/cdn-cgi/image/width=640",
+        )
+        expect(home.body.activity[0].user.avatar_url).toContain(
+            "/cdn-cgi/image/width=128",
+        )
         measured.home = assertSize(home.raw, "home")
 
         const journey = await get("/v1/widgets/journey", viewerHeaders)
@@ -392,7 +412,20 @@ describe.skipIf(databaseUrl === null)("widget bundle endpoints", () => {
         )
         expect(journey.body.streak).toBe(3)
         expect(typeof journey.body.next_milestone).toBe("string")
-        assertNoImages(journey.body)
+        expect(journey.body.badge_list[0].key).toBeString()
+        expect(journey.body.badge_list[0].key.length).toBeGreaterThan(0)
+        expect(journey.body.badge_list[0].icon_key).toBe("Compass")
+        expect(journey.body.recent_visits).toHaveLength(3)
+        expect(
+            journey.body.recent_visits.map((v: { slug: string }) => v.slug),
+        ).toEqual(fixture!.cafeSlugs)
+        for (const visit of journey.body.recent_visits) {
+            expect(typeof visit.name).toBe("string")
+            expect(Number.isNaN(Date.parse(visit.visited_at))).toBe(false)
+            expect(typeof visit.visit_count).toBe("number")
+            expect(visit.thumbnail_url).toContain("/cdn-cgi/image/width=640,format=auto")
+            expect(visit.thumbnail_url).toContain(`/cafes/`)
+        }
         measured.journey = assertSize(journey.raw, "journey")
 
         const blogs = await get("/v1/widgets/blogs")
@@ -408,7 +441,11 @@ describe.skipIf(databaseUrl === null)("widget bundle endpoints", () => {
         }
         expect(JSON.stringify(blogs.body)).not.toContain(fixture!.testCafeSlug)
         expect(JSON.stringify(blogs.body)).not.toContain("Widget Draft Post")
-        assertNoImages(blogs.body)
+        for (const post of blogs.body.posts) {
+            expect(post.cover_url).toBe(
+                "https://cdn.grounds.ph/cdn-cgi/image/width=640,format=auto/blogs/cover.webp",
+            )
+        }
         measured.blogs = assertSize(blogs.raw, "blogs")
 
         const activity = await get("/v1/widgets/activity", viewerHeaders)
@@ -422,7 +459,14 @@ describe.skipIf(databaseUrl === null)("widget bundle endpoints", () => {
             expect(Number.isNaN(Date.parse(item.at))).toBe(false)
         }
         expect(JSON.stringify(activity.body)).not.toContain("Hidden")
-        assertNoImages(activity.body)
+        expect(activity.body.activity[0].action).toBe("review")
+        expect(activity.body.activity[0].excerpt).toBe("Great")
+        expect(activity.body.activity[1].excerpt).toBe("Nice")
+        expect(activity.body.activity[2].excerpt).toBeNull()
+        for (const item of activity.body.activity) {
+            expect(item.cafe.thumbnail_url).toContain("/cdn-cgi/image/width=640")
+            expect(item.user.avatar_url).toContain("/cdn-cgi/image/width=128")
+        }
         measured.activity = assertSize(activity.raw, "activity")
 
         const daily = await get("/v1/widgets/daily?days=5")
@@ -438,8 +482,17 @@ describe.skipIf(databaseUrl === null)("widget bundle endpoints", () => {
         ])
         for (const day of daily.body.daily) {
             expect(day.cafe.slug).not.toBe(fixture!.testCafeSlug)
+            if (day.cafe) {
+                const imageUrl = new URL(daily.body.cafe_images[day.cafe.slug])
+                expect(imageUrl.protocol).toMatch(/^https?:$/)
+                if (imageUrl.hostname === "cdn.grounds.ph") {
+                    expect(imageUrl.pathname).toContain(
+                        "/cdn-cgi/image/width=640,format=auto/",
+                    )
+                }
+            }
         }
-        assertNoImages(daily.body)
+        expect(daily.body.days).toHaveLength(5)
         measured.daily = assertSize(daily.raw, "daily")
 
         const nearby = await get(
@@ -456,7 +509,10 @@ describe.skipIf(databaseUrl === null)("widget bundle endpoints", () => {
             nearby.body.nearby[1].distance_m,
         )
         expect(JSON.stringify(nearby.body)).not.toContain(fixture!.testCafeSlug)
-        assertNoImages(nearby.body)
+        for (const item of nearby.body.nearby) {
+            expect(typeof item.thumbnail_url).toBe("string")
+            expect(item.thumbnail_url).toContain("/cdn-cgi/image/width=640,format=auto")
+        }
         measured.nearby = assertSize(nearby.raw, "nearby")
         if (process.env.WIDGET_SIZE_REPORT === "1") {
             console.log(`[widgets] measured payload bytes ${JSON.stringify(measured)}`)
@@ -515,7 +571,28 @@ describe.skipIf(databaseUrl === null)("widget bundle endpoints", () => {
             expect(body.kind, path).toBeString()
             expect(body.v, path).toBe(1)
             expect(body.version, path).toBe(1)
-            assertNoImages(body)
+        }
+
+        const publicLb = await app.handle(
+            new Request("http://localhost/v1/widgets/public/leaderboard"),
+        )
+        const publicLbBody = (await publicLb.json()) as {
+            month: string
+            top_cafes: Array<{
+                slug: string
+                name: string
+                score: number
+                thumbnail_url: string | null
+            }>
+        }
+        expect(publicLbBody.month).toMatch(/^\d{4}-\d{2}$/)
+        expect(Array.isArray(publicLbBody.top_cafes)).toBe(true)
+        for (const cafe of publicLbBody.top_cafes) {
+            expect(typeof cafe.slug).toBe("string")
+            expect(typeof cafe.name).toBe("string")
+            expect(typeof cafe.score).toBe("number")
+            expect(cafe.thumbnail_url === null || typeof cafe.thumbnail_url === "string").toBe(true)
+            expect(JSON.stringify(cafe)).not.toContain(fixture!.testCafeSlug)
         }
 
         const publicLeaderboard = await app.handle(
@@ -658,5 +735,29 @@ describe.skipIf(databaseUrl === null)("widget bundle endpoints", () => {
         )
         expect(home.status).toBe(200)
         expect(home.headers.get("etag")).toBe(homeRow.etag)
+    })
+
+    test("materialising only home still computes the activity feed", async () => {
+        const client = fixture!.client
+        await client.query(
+            "DELETE FROM widget_snapshots WHERE user_id = $1 AND kind = $2",
+            [fixture!.viewer.id, "home"],
+        )
+        const result = await materialiseWidgetSnapshots({
+            databaseUrl: databaseUrl!,
+            now: NOW,
+            kinds: ["home"],
+            userIds: [fixture!.viewer.id],
+        })
+        expect(result.snapshotsWritten).toBe(1)
+        const rows = await client.query<{ payload: Record<string, unknown> }>(
+            `SELECT payload FROM widget_snapshots
+             WHERE user_id = $1 AND kind = 'home'`,
+            [fixture!.viewer.id],
+        )
+        expect(rows.rows).toHaveLength(1)
+        const activity = rows.rows[0]!.payload.activity
+        expect(Array.isArray(activity)).toBe(true)
+        expect(activity).toHaveLength(3)
     })
 })

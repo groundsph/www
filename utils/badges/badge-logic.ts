@@ -27,6 +27,10 @@ import {
     VISIT_THRESHOLDS,
 } from "@/utils/badges/badge-catalog"
 import type { ProfilePassport } from "@/utils/types/extra"
+import {
+    refreshWidgetSnapshotsForUser,
+    refreshWidgetSnapshotsForUsers,
+} from "@/utils/widgets/refresh"
 
 // Re-exported so existing call sites keep importing the catalogue from here.
 export {
@@ -73,7 +77,11 @@ export async function userHasBadge(userId: string, badgeId: string): Promise<boo
  * Award a badge to a user (internal helper).
  * Returns true only when this call actually created the award.
  */
-async function awardBadge(userId: string, badgeId: string): Promise<boolean> {
+async function awardBadge(
+    userId: string,
+    badgeId: string,
+    skipWidgetRefresh = false
+): Promise<boolean> {
     try {
         const inserted = await db
             .insert(userBadges)
@@ -85,6 +93,9 @@ async function awardBadge(userId: string, badgeId: string): Promise<boolean> {
 
         if (inserted.length === 0) return false
 
+        if (!skipWidgetRefresh) {
+            await refreshWidgetSnapshotsForUser(userId, { kinds: ["journey"] })
+        }
         console.log(`[Badge] Awarded badge ${badgeId} to user ${userId}`)
         return true
     } catch (error) {
@@ -97,14 +108,18 @@ async function awardBadge(userId: string, badgeId: string): Promise<boolean> {
  * Resolve a badge name and award it when the user does not have it yet.
  * Keeps the per-rule code below short and consistently guarded.
  */
-async function grantIfEligible(userId: string, name: string): Promise<boolean> {
+async function grantIfEligible(
+    userId: string,
+    name: string,
+    skipWidgetRefresh = false
+): Promise<boolean> {
     const badgeId = await getBadgeIdByName(name)
     if (!badgeId) {
         console.warn(`[Badge] Badge definition missing for "${name}" — skipping award`)
         return false
     }
     if (await userHasBadge(userId, badgeId)) return false
-    return awardBadge(userId, badgeId)
+    return awardBadge(userId, badgeId, skipWidgetRefresh)
 }
 
 // ============================================
@@ -194,7 +209,10 @@ export async function getGeographicProgress(userId: string): Promise<GeographicP
  * Check scouting badges (Scout, Explorer, Pathfinder)
  * Based on number of published cafes contributed by user
  */
-export async function checkScoutBadges(userId: string): Promise<string[]> {
+export async function checkScoutBadges(
+    userId: string,
+    skipWidgetRefresh = false
+): Promise<string[]> {
     const awardedBadges: string[] = []
 
     const result = await db
@@ -205,7 +223,10 @@ export async function checkScoutBadges(userId: string): Promise<string[]> {
     const scoutedCount = result[0]?.count || 0
 
     for (const threshold of SCOUT_THRESHOLDS) {
-        if (scoutedCount >= threshold.count && (await grantIfEligible(userId, threshold.badge))) {
+        if (
+            scoutedCount >= threshold.count &&
+            (await grantIfEligible(userId, threshold.badge, skipWidgetRefresh))
+        ) {
             awardedBadges.push(threshold.badge)
         }
     }
@@ -217,7 +238,10 @@ export async function checkScoutBadges(userId: string): Promise<string[]> {
  * Check review badges (Connoisseur)
  * Based on number of published reviews by user
  */
-export async function checkReviewBadges(userId: string): Promise<string[]> {
+export async function checkReviewBadges(
+    userId: string,
+    skipWidgetRefresh = false
+): Promise<string[]> {
     const awardedBadges: string[] = []
 
     const result = await db
@@ -229,7 +253,7 @@ export async function checkReviewBadges(userId: string): Promise<string[]> {
 
     if (
         reviewCount >= CONNOISSEUR_THRESHOLD &&
-        (await grantIfEligible(userId, BADGE_NAMES.CONNOISSEUR))
+        (await grantIfEligible(userId, BADGE_NAMES.CONNOISSEUR, skipWidgetRefresh))
     ) {
         awardedBadges.push(BADGE_NAMES.CONNOISSEUR)
     }
@@ -241,12 +265,15 @@ export async function checkReviewBadges(userId: string): Promise<string[]> {
  * Check geographic badges (Island Hopper, Kape-ng Pambansa)
  * Based on the island groups of every cafe the user has visited.
  */
-export async function checkGeographicBadges(userId: string): Promise<string[]> {
+export async function checkGeographicBadges(
+    userId: string,
+    skipWidgetRefresh = false
+): Promise<string[]> {
     const awardedBadges: string[] = []
     const { islandGroups } = await getGeographicProgress(userId)
 
     for (const badge of getGeographicBadgesForGroups(islandGroups)) {
-        if (await grantIfEligible(userId, badge)) {
+        if (await grantIfEligible(userId, badge, skipWidgetRefresh)) {
             awardedBadges.push(badge)
         }
     }
@@ -257,7 +284,10 @@ export async function checkGeographicBadges(userId: string): Promise<string[]> {
 /**
  * Check supporter badge
  */
-export async function checkSupporterBadge(userId: string): Promise<string[]> {
+export async function checkSupporterBadge(
+    userId: string,
+    skipWidgetRefresh = false
+): Promise<string[]> {
     const awardedBadges: string[] = []
 
     const result = await db
@@ -266,7 +296,10 @@ export async function checkSupporterBadge(userId: string): Promise<string[]> {
         .where(eq(user.id, userId))
         .limit(1)
 
-    if (result[0]?.isSupporter && (await grantIfEligible(userId, BADGE_NAMES.GROUNDS_SUPPORTER))) {
+    if (
+        result[0]?.isSupporter &&
+        (await grantIfEligible(userId, BADGE_NAMES.GROUNDS_SUPPORTER, skipWidgetRefresh))
+    ) {
         awardedBadges.push(BADGE_NAMES.GROUNDS_SUPPORTER)
     }
 
@@ -279,7 +312,11 @@ export async function checkSupporterBadge(userId: string): Promise<string[]> {
  * @param userId - The user ID to check
  * @param cafeId - Optional specific cafe ID to check (for targeted checks after check-in)
  */
-export async function checkVisitBadges(userId: string, cafeId?: string): Promise<string[]> {
+export async function checkVisitBadges(
+    userId: string,
+    cafeId?: string,
+    skipWidgetRefresh = false
+): Promise<string[]> {
     const awardedBadges: string[] = []
 
     // Get visit counts per cafe for this user
@@ -302,7 +339,10 @@ export async function checkVisitBadges(userId: string, cafeId?: string): Promise
         // Check if any cafe has enough visits
         const qualifies = visitCounts.some(vc => vc.visitCount >= threshold.count)
 
-        if (qualifies && (await grantIfEligible(userId, threshold.badge))) {
+        if (
+            qualifies &&
+            (await grantIfEligible(userId, threshold.badge, skipWidgetRefresh))
+        ) {
             awardedBadges.push(threshold.badge)
         }
     }
@@ -336,29 +376,33 @@ export interface BadgeTriggers {
  */
 export async function checkAndAwardBadges(
     userId: string,
-    triggers: BadgeTriggers = {}
+    triggers: BadgeTriggers = {},
+    options: { skipWidgetRefresh?: boolean } = {}
 ): Promise<string[]> {
     const awardedBadges: string[] = []
+    const skipWidgetRefresh = options.skipWidgetRefresh ?? false
 
     try {
         if (triggers.scout) {
-            awardedBadges.push(...(await checkScoutBadges(userId)))
+            awardedBadges.push(...(await checkScoutBadges(userId, skipWidgetRefresh)))
         }
 
         if (triggers.reviews) {
-            awardedBadges.push(...(await checkReviewBadges(userId)))
+            awardedBadges.push(...(await checkReviewBadges(userId, skipWidgetRefresh)))
         }
 
         if (triggers.geographic) {
-            awardedBadges.push(...(await checkGeographicBadges(userId)))
+            awardedBadges.push(...(await checkGeographicBadges(userId, skipWidgetRefresh)))
         }
 
         if (triggers.supporter) {
-            awardedBadges.push(...(await checkSupporterBadge(userId)))
+            awardedBadges.push(...(await checkSupporterBadge(userId, skipWidgetRefresh)))
         }
 
         if (triggers.visits) {
-            awardedBadges.push(...(await checkVisitBadges(userId, triggers.cafeId)))
+            awardedBadges.push(
+                ...(await checkVisitBadges(userId, triggers.cafeId, skipWidgetRefresh))
+            )
         }
 
         // Map badge is awarded via the `trackMapUsage` server action.
@@ -430,24 +474,41 @@ export async function backfillBadgesForAllUsersInternal(): Promise<BadgeBackfill
     let usersProcessed = 0
     let totalBadgesAwarded = 0
     const errors: string[] = []
+    const pendingExpiryUserIds = new Set<string>()
+    const EXPIRE_CHUNK_SIZE = 100
+
+    const flushExpiries = async () => {
+        if (pendingExpiryUserIds.size === 0) return
+        const userIds = [...pendingExpiryUserIds]
+        pendingExpiryUserIds.clear()
+        await refreshWidgetSnapshotsForUsers(userIds, { kinds: ["journey"] })
+    }
 
     console.log(`[Badge Backfill] Starting backfill for ${allUsers.length} users...`)
 
     for (const userProfile of allUsers) {
         try {
-            const awardedBadges = await checkAndAwardBadges(userProfile.id, {
-                scout: true,
-                reviews: true,
-                geographic: true,
-                supporter: true,
-                visits: true,
-            })
+            const awardedBadges = await checkAndAwardBadges(
+                userProfile.id,
+                {
+                    scout: true,
+                    reviews: true,
+                    geographic: true,
+                    supporter: true,
+                    visits: true,
+                },
+                { skipWidgetRefresh: true }
+            )
 
             totalBadgesAwarded += awardedBadges.length
             usersProcessed++
 
             if (awardedBadges.length > 0) {
+                pendingExpiryUserIds.add(userProfile.id)
                 console.log(`[Badge Backfill] User ${userProfile.id} earned: ${awardedBadges.join(", ")}`)
+                if (pendingExpiryUserIds.size >= EXPIRE_CHUNK_SIZE) {
+                    await flushExpiries()
+                }
             }
         } catch (error) {
             const errorMsg = `Error processing user ${userProfile.id}: ${error}`
@@ -455,6 +516,7 @@ export async function backfillBadgesForAllUsersInternal(): Promise<BadgeBackfill
             errors.push(errorMsg)
         }
     }
+    await flushExpiries()
 
     console.log(
         `[Badge Backfill] Complete. Processed ${usersProcessed} users, awarded ${totalBadgesAwarded} badges.`

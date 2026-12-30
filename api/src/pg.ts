@@ -20,11 +20,13 @@ export interface PgPoolOptions {
     max?: number
     allowExitOnIdle?: boolean
     query_timeout?: number
+    statement_timeout?: number
 }
 
 export interface PgClientOptions extends PgPoolOptions {
     connectionTimeoutMillis?: number
     query_timeout?: number
+    statement_timeout?: number
 }
 
 interface RegisteredPool {
@@ -51,6 +53,7 @@ function poolKey(connectionString: string, settings: Omit<PgPoolOptions, "connec
         max: settings.max ?? null,
         allowExitOnIdle: settings.allowExitOnIdle ?? true,
         query_timeout: settings.query_timeout ?? null,
+        statement_timeout: settings.statement_timeout ?? null,
     })
 }
 
@@ -63,6 +66,7 @@ export function getPgPool(options: PgPoolOptions = {}): Pool {
         max: options.max,
         allowExitOnIdle: options.allowExitOnIdle ?? true,
         query_timeout: options.query_timeout,
+        statement_timeout: options.statement_timeout,
     }
     const key = poolKey(connectionString, settings)
     const existing = pools.get(key)
@@ -76,6 +80,9 @@ export function getPgPool(options: PgPoolOptions = {}): Pool {
     }
     if (settings.max !== undefined) config.max = settings.max
     if (settings.query_timeout !== undefined) config.query_timeout = settings.query_timeout
+    if (settings.statement_timeout !== undefined) {
+        config.statement_timeout = settings.statement_timeout
+    }
 
     const pool = new Pool(config)
     pools.set(key, { connectionString, pool })
@@ -134,6 +141,9 @@ export async function withPgConnection<T>(
             : {}),
         ...(options.query_timeout !== undefined
             ? { query_timeout: options.query_timeout }
+            : {}),
+        ...(options.statement_timeout !== undefined
+            ? { statement_timeout: options.statement_timeout }
             : {}),
     })
     await client.connect()
