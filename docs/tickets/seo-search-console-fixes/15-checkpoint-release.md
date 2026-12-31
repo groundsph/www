@@ -19,11 +19,11 @@
 **Seams:** the live site.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/176
-**Tracker state:** in_progress
-**Status:** in_progress
+**Tracker state:** done
+**Status:** done
 
-- [ ] [inspect] The stage passes review, root tests in both time zones, lint, build and the API checks
-- [ ] [inspect] Live, without cookies: `/cafes` has cafe and city links, a city page has cards, `/sitemap.xml` has no duplicate city, and the CDO variant redirects
-- [ ] [inspect] Live in a browser: a finder search calls `api.grounds.ph` directly with no CORS error
+- [x] [inspect] The stage passes review, root tests in both time zones, lint, build and the API checks
+- [x] [inspect] Live, without cookies: `/cafes` has cafe and city links, a city page has cards, `/sitemap.xml` has no duplicate city, and the CDO variant redirects
+- [x] [inspect] Live in a browser: a finder search calls `api.grounds.ph` directly with no CORS error
 
 Report each closed criterion with the test that verified it or the artefact inspected. A changed test expectation names the test and derives the new value from the spec. Unticked criteria carry a reason and the closing ticket.

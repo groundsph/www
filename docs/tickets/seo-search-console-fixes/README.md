@@ -40,3 +40,4 @@
 | Brand guidelines | rules: colour, type, radius, surfaces, cited by section | `docs/brand-guidelines.md` |
 
 Fidelity gates: ticket 08 for stage 1 (04, 05) and ticket 14 for stage 2.
+**Spec state:** done
