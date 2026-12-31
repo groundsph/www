@@ -1,29 +1,48 @@
+import { isSameCity, isSameProvince, normalizeProvinceName } from "@/utils/canonical-city"
 import { CAFE_SELECT_SQL, mapCafeRow, type CafeCardRow } from "./cafe-mapper"
 import { queryRows } from "./database"
 import { publicCafeWhere } from "./filters"
 
-function normalizeSegment(segment: string): string {
-    return segment.trim().replace(/-/g, " ").replace(/\s+/g, " ")
+/**
+ * Stored city spellings that are the same canonical city as `city`, resolved
+ * through the shared pure rule so SQL never reimplements normalization.
+ */
+export async function matchingStoredCityNames(city: string): Promise<string[]> {
+    const rows = await queryRows<{ city_municipality: string }>(
+        `SELECT DISTINCT city_municipality
+         FROM cafes
+         WHERE ${publicCafeWhere()}
+           AND city_municipality IS NOT NULL`,
+    )
+    return rows
+        .map((row) => row.city_municipality)
+        .filter((stored) => isSameCity(stored, city))
 }
 
 /**
- * City landing-page listing. Both the city and its province must match;
- * public visibility applies and hidden-gem cafes stay listed.
+ * City landing-page listing. Both the city and its province must match the
+ * same canonical place; public visibility applies and hidden-gem cafes stay
+ * listed.
  */
 export async function getCityLandingCafes(province: string, city: string) {
-    const provinceTerm = normalizeSegment(province)
-    const cityTerm = normalizeSegment(city)
+    const provinceToken = normalizeProvinceName(province).split(" ")[0]
+    if (!provinceToken) return []
 
     const rows = await queryRows<CafeCardRow>(
         `SELECT ${CAFE_SELECT_SQL}
          FROM cafes
          LEFT JOIN cafe_rating_stats ON cafe_rating_stats.cafe_id = cafes.id
          WHERE ${publicCafeWhere()}
-           AND cafes.city_municipality ILIKE $1
-           AND cafes.province ILIKE $2
+           AND cafes.province ILIKE $1
          ORDER BY cafes.name ASC`,
-        [`%${cityTerm}%`, `%${provinceTerm}%`],
+        [`%${provinceToken}%`],
     )
 
-    return rows.map(mapCafeRow)
+    return rows
+        .filter(
+            (row) =>
+                isSameProvince(row.province, province) &&
+                isSameCity(row.city_municipality, city),
+        )
+        .map(mapCafeRow)
 }

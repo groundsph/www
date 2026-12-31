@@ -35,7 +35,9 @@ export function formatTimeTo12Hour(time24?: string): string {
 /**
  * Check if a cafe is currently open based on operating hours
  */
-export function isOpenNow(operatingHours?: OperatingHours | null): { isOpen: boolean; closesAt?: string; opensAt?: string } {
+export type OpenStatus = { isOpen: boolean; closesAt?: string; opensAt?: string }
+
+export function isOpenNow(operatingHours?: OperatingHours | null): OpenStatus {
     if (!operatingHours || operatingHours.length === 0) {
         return { isOpen: false };
     }

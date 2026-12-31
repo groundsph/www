@@ -40,6 +40,7 @@ export interface CafeSeoInput {
     is_pet_friendly?: boolean | null
     has_outdoor_seating?: boolean | null
     is_work_friendly?: boolean | null
+    has_available_menu_items?: boolean | null
 }
 
 export interface MenuSeoInput {
@@ -58,7 +59,7 @@ export interface MenuItemSeoInput {
     imageUrl?: string | null
 }
 
-const INTENT_SUFFIX = " — Menu, Hours & Reviews | GroundsPH"
+const INTENT_SUFFIX = " — Menu, Hours & Reviews"
 /** Mobile snippets clip around 60 characters; keep the city only when it fits. */
 const MAX_TITLE_WITH_CITY = 65
 const MAX_DESCRIPTION = 160
@@ -186,6 +187,26 @@ export function buildCafeJsonLd(cafe: CafeSeoInput, siteUrl: string) {
         cafe.total_reviews != null &&
         cafe.total_reviews > 0
 
+    const amenityFlags: Array<[boolean | null | undefined, string]> = [
+        [cafe.has_wifi, "WiFi"],
+        [cafe.has_sockets, "Power Outlets"],
+        [cafe.has_parking, "Parking"],
+        [cafe.has_aircon, "Air Conditioning"],
+        [cafe.is_pet_friendly, "Pet Friendly"],
+        [cafe.has_outdoor_seating, "Outdoor Seating"],
+    ]
+    const amenityFeature = amenityFlags.flatMap(([enabled, name]) =>
+        enabled === true
+            ? [
+                  {
+                      "@type": "LocationFeatureSpecification",
+                      name,
+                      value: true,
+                  },
+              ]
+            : [],
+    )
+
     return {
         "@context": "https://schema.org",
         "@type": "CafeOrCoffeeShop",
@@ -215,7 +236,7 @@ export function buildCafeJsonLd(cafe: CafeSeoInput, siteUrl: string) {
                 : undefined,
         telephone: cafe.phone ?? undefined,
         email: cafe.email ?? undefined,
-        hasMenu: `${url}/menu`,
+        ...(cafe.has_available_menu_items === true && { hasMenu: `${url}/menu` }),
         ...(openingHoursSpecification.length > 0 && { openingHoursSpecification }),
         priceRange: priceRangeFor(cafe.price_level),
         aggregateRating: hasReviews
@@ -228,38 +249,7 @@ export function buildCafeJsonLd(cafe: CafeSeoInput, siteUrl: string) {
               }
             : undefined,
         servesCuisine: cafe.specialty?.length ? cafe.specialty : undefined,
-        amenityFeature: [
-            cafe.has_wifi && {
-                "@type": "LocationFeatureSpecification",
-                name: "WiFi",
-                value: true,
-            },
-            cafe.has_sockets && {
-                "@type": "LocationFeatureSpecification",
-                name: "Power Outlets",
-                value: true,
-            },
-            cafe.has_parking && {
-                "@type": "LocationFeatureSpecification",
-                name: "Parking",
-                value: true,
-            },
-            cafe.has_aircon && {
-                "@type": "LocationFeatureSpecification",
-                name: "Air Conditioning",
-                value: true,
-            },
-            cafe.is_pet_friendly && {
-                "@type": "LocationFeatureSpecification",
-                name: "Pet Friendly",
-                value: true,
-            },
-            cafe.has_outdoor_seating && {
-                "@type": "LocationFeatureSpecification",
-                name: "Outdoor Seating",
-                value: true,
-            },
-        ].filter(Boolean),
+        amenityFeature,
     }
 }
 

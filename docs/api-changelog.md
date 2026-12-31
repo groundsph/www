@@ -11,6 +11,43 @@ clients must tolerate. Removing or retyping a field requires a new major version
 Compatibility aliases (for example a `data` key alongside a named array key, and snake_case +
 camelCase pagination fields such as `page_size`/`pageSize`) are retained for pre-1.0 compatibility.
 
+## 2026-12-31 — Sitemap feed endpoint
+
+- New public endpoint `GET /v1/sitemap` returns every sitemap-eligible entry in one response:
+  `cafes`, menu-bearing `menus`, published `blogs`, public `collections`, public published
+  `crawls`, public completed `profiles` (capped at 500) and canonical `locations`. Every entry
+  carries its slug or name and `updatedAt`; unpublished, inactive and test cafes and private,
+  incomplete or unnamed profiles are excluded from every section.
+- `locations` collapses stored spellings of one (province, city) pair into one canonical pair
+  through the shared `utils/canonical-city.ts` rule, exposing `province`, `city`, `provinceSlug`
+  and `citySlug`.
+- Anonymous calls carry `Cache-Control: public, max-age=60`; requests with a session cookie or
+  bearer token keep `Cache-Control: private, no-store`. Existing response shapes are unchanged.
+
+## 2026-12-31 — Public cache headers on anonymous reads
+
+- Anonymous `GET` reads of the cafe list (`/v1/cafes`), cafe by slug (`/v1/cafes/{slug}`), city
+  listing (`/v1/cafes/locations/{province}/{city}`), cafe menu (`/v1/cafes/{slug}/menu`), cafe
+  reviews (`/v1/cafes/{slug}/reviews`), recent reviews (`/v1/reviews/recent`) and the location tree
+  (`/v1/explore/locations`) return `Cache-Control: public, max-age=60`.
+- Any request carrying a `Bearer` token or a Better Auth session cookie keeps
+  `Cache-Control: private, no-store` with `Vary: Authorization`, including on those public read
+  routes. Reverse geocoding, IP lookup, `open_now` cafe lists and error responses gain no public
+  cache header, and cross-origin responses keep `Vary: Origin` with the allowed origin reflected.
+  Response shapes are unchanged.
+
+## 2026-12-31 — Canonical city matching
+
+- `GET /v1/cafes/locations/{province}/{city}` and the catalogue's `city` filter (`near_me_city`
+  and its aliases) now treat case, punctuation, diacritics and a trailing "City" as the same city.
+  `cagayan-de-oro` and `cagayan-de-oro-city` under Misamis Oriental return the same cafe set, while
+  a city whose name only contains another city's name as a substring (for example Bago and Bagong)
+  stays a distinct city.
+- The rule lives in one pure shared module, `utils/canonical-city.ts`, with no database dependency;
+  the API's Docker build copies it. City matching is exact after normalisation instead of a SQL
+  substring match, and response shapes are unchanged. Public visibility is unchanged: Test,
+  unpublished and inactive cafes stay excluded and hidden-gem cafes stay listed.
+
 ## 2026-12-30 — Renewals, grace period, refunds and late notices
 
 - An accepted App Store renewal for the same `originalTransactionId` now moves that one Supporter

@@ -304,6 +304,10 @@ export default function CafeDetails({
     }
 
     // Computed
+    const availableMenuItems = useMemo(
+        () => menuItems.filter((item) => item.is_available),
+        [menuItems],
+    )
     const story = cafe.story
     const gallery = useMemo(() => cafe.gallery ?? [], [cafe.gallery])
     // Null when the cafe records no straw type, so no empty pill is rendered
@@ -460,7 +464,7 @@ export default function CafeDetails({
                 </section>
                 <CafeTabs
                     reviewCount={allReviews.length}
-                    menuCount={menuItems.length}
+                    menuCount={availableMenuItems.length}
                     tabContent={{
                         about: <AboutTabContent cafe={cafe} />,
                         details: (
@@ -471,7 +475,7 @@ export default function CafeDetails({
                             />
                         ),
                         menu:
-                            menuItems.length > 0 ? (
+                            availableMenuItems.length > 0 ? (
                                 <div className='space-y-3 bg-tertiary/30 p-4 rounded-xl'>
                                     {/* Compare button header */}
                                     <div className="flex items-center justify-between pb-2 border-b border-text/10">
@@ -601,7 +605,7 @@ export default function CafeDetails({
                             ) : (
                                 <div className='space-y-4'>
                                     <div className='text-center py-8 text-text/50 bg-tertiary/30 rounded-xl'>
-                                        <p>No menu items available</p>
+                                        <p>Know what they serve? Add the menu.</p>
                                     </div>
                                     <div className='flex justify-center gap-3'>
                                         <SuggestMenuItemButton
@@ -957,7 +961,7 @@ export default function CafeDetails({
                     )}
 
                     {/* Menu Section - Preview with specialties priority */}
-                    {menuItems.length > 0 ? (
+                    {availableMenuItems.length > 0 ? (
                         <section className='w-full'>
                             <div className='flex items-center justify-between mb-4'>
                                 <h2 className='text-xl font-semibold'>Menu</h2>
@@ -1099,7 +1103,7 @@ export default function CafeDetails({
                             </div>
                             <div className='bg-tertiary/30 p-8 rounded-xl text-center space-y-4'>
                                 <p className='text-text/50'>
-                                    No menu items available yet
+                                    Know what they serve? Add the menu.
                                 </p>
                                 <div className='flex justify-center gap-3'>
                                     <SuggestMenuItemButton

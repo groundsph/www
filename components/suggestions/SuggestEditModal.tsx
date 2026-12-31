@@ -2288,6 +2288,7 @@ export default function SuggestEditModal({
                                                                     alt='New cover preview'
                                                                     fill
                                                                     className='object-cover'
+                                                                    unoptimized
                                                                 />
                                                             ) : cafe.thumbnail ? (
                                                                 <Image

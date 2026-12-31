@@ -23,14 +23,6 @@ export const metadata: Metadata = {
     title: "Roadmap - What We're Building Next",
     description:
         "See what's coming to GroundsPH. Our public roadmap shows features in progress like AI Chat for cafe recommendations, enhanced search and decaf filters, upcoming auth improvements, and future plans like a mobile app and dark mode.",
-    keywords: [
-        "GroundsPH roadmap",
-        "cafe app features",
-        "upcoming features",
-        "product roadmap",
-        "GroundsPH updates",
-        "cafe finder features",
-    ],
     openGraph: {
         title: "Roadmap - What We're Building Next | GroundsPH",
         description:

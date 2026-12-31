@@ -13,15 +13,13 @@ describe("city landing metadata", () => {
     expect(meta.description).toContain("42")
   })
 
-  it("includes location keywords", () => {
+  it("does not emit a keywords meta tag", () => {
     const meta = buildMetadata({
       city: "Cebu City",
       province: "Cebu",
       cafeCount: 15,
     })
-    expect(meta.keywords).toContain("cafes in Cebu City")
-    expect(meta.keywords).toContain("coffee shops Cebu City")
-    expect(meta.keywords).toContain("Cebu City cafe guide")
+    expect(meta.keywords).toBeUndefined()
   })
 
   it("sets canonical to self", () => {
@@ -44,6 +42,15 @@ describe("city landing metadata — search visibility", () => {
     expect(meta.openGraph?.title).toBe(
       "Best Cafes in Makati, Metro Manila | GroundsPH",
     )
+  })
+
+  it("does not emit a keywords meta tag", () => {
+    const meta = buildMetadata({
+      city: "Makati",
+      province: "Metro Manila",
+      cafeCount: 42,
+    })
+    expect(meta.keywords).toBeUndefined()
   })
 
   it("keeps a one-cafe city page out of the index", () => {

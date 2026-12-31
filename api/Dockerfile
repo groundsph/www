@@ -39,6 +39,7 @@ COPY emails ./emails
 COPY utils/leaderboard.ts ./utils/leaderboard.ts
 COPY utils/profile ./utils/profile
 COPY utils/filters.ts ./utils/filters.ts
+COPY utils/canonical-city.ts ./utils/canonical-city.ts
 COPY utils/ph-regions.ts ./utils/ph-regions.ts
 COPY utils/date/leaderboard-months.ts ./utils/date/leaderboard-months.ts
 COPY drizzle/migrations ./drizzle/migrations

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import { CAFE_SELECT_SQL, mapCafeRow, type CafeCardRow } from "../explore/cafe-mapper"
+import { matchingStoredCityNames } from "../explore/city-listing"
 import { publicCafeWhere } from "../explore/filters"
 import {
     DAY_MS,
@@ -145,9 +146,24 @@ async function buildCafeWhere(
     if (filters.near_me) {
         const locationClauses: string[] = []
         if (filters.near_me.city) {
-            const cityParam = addParam(params, `%${filters.near_me.city}%`)
-            locationClauses.push(`cafes.city_municipality ILIKE ${cityParam}`)
-            locationClauses.push(`cafes.province ILIKE ${cityParam}`)
+            const storedCityNames = await matchingStoredCityNames(
+                filters.near_me.city,
+            )
+            if (storedCityNames.length > 0) {
+                const cityParam = addParam(params, storedCityNames)
+                locationClauses.push(
+                    `cafes.city_municipality = ANY(${cityParam}::text[])`,
+                )
+            } else {
+                const cityParam = addParam(
+                    params,
+                    `%${filters.near_me.city}%`,
+                )
+                locationClauses.push(
+                    `cafes.city_municipality ILIKE ${cityParam}`,
+                )
+                locationClauses.push(`cafes.province ILIKE ${cityParam}`)
+            }
         }
         if (filters.near_me.province) {
             const provinceParam = addParam(

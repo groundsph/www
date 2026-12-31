@@ -30,8 +30,7 @@ export async function generateMetadata({
         }
     }
 
-    const { name, address_display, thumbnail, tags, specialty } =
-        cafe
+    const { name, thumbnail } = cafe
 
     // Only use real thumbnails for OG images, not placeholders (will inherit site default)
     const thumbnailUrl =
@@ -46,30 +45,11 @@ export async function generateMetadata({
         city: cafe.city_municipality,
     })
 
-    // Build keywords from cafe data plus the menu / reviews / hours intent that
-    // Search Console shows people typing for cafe names.
-    const keywords = [
-        name,
-        `${name} menu`,
-        `${name} reviews`,
-        `${name} opening hours`,
-        "cafe",
-        "coffee shop",
-        "coffee",
-        address_display,
-        ...(cafe.city_municipality
-            ? [`cafes in ${cafe.city_municipality}`]
-            : []),
-        ...(tags || []),
-        ...(specialty || []),
-    ].filter(Boolean)
-
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://grounds.ph"
 
     return {
         title: { absolute: title },
         description: metaDescription,
-        keywords: keywords,
         alternates: {
             canonical: `${siteUrl}/cafes/${slug}`,
         },
@@ -121,7 +101,13 @@ export default async function CafePage({
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://grounds.ph"
 
     // Generate JSON-LD for SEO
-    const jsonLd = buildCafeJsonLd(cafe, siteUrl)
+    const jsonLd = buildCafeJsonLd(
+        {
+            ...cafe,
+            has_available_menu_items: menuItems.some((item) => item.is_available),
+        },
+        siteUrl,
+    )
     const breadcrumbs = buildBreadcrumbList([
         { name: "GroundsPH", url: siteUrl },
         { name: "Cafes", url: `${siteUrl}/cafes` },

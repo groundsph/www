@@ -18,16 +18,6 @@ export function buildMetadata(data: CityLandingData): Metadata {
     // No brand suffix: the root layout template appends "| GroundsPH".
     title: `Best Cafes in ${city}, ${province}`,
     description: `Discover ${cafeCount} cafes in ${city}, ${province}. Find WiFi-friendly, pet-friendly, and specialty coffee shops. Read reviews and plan your next coffee trip.`,
-    keywords: [
-      `cafes in ${city}`,
-      `coffee shops ${city}`,
-      `${city} cafe guide`,
-      `best cafes ${city}`,
-      `coffee ${province}`,
-      `cafes ${province}`,
-      `Philippines cafes`,
-      "coffee near me",
-    ],
     alternates: {
       canonical: `${siteUrl}${path}`,
     },

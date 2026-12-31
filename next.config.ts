@@ -6,7 +6,6 @@ import { PASSWORD_RESET_PATH } from "./utils/password-reset";
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["192.168.254.102"],
   images: {
-    unoptimized: true,
     remotePatterns: [
       {
         protocol: "https",
@@ -29,6 +28,16 @@ const nextConfig: NextConfig = {
         source: "/admin/:path*",
         destination: "/manage/:path*",
         permanent: true,
+      },
+      {
+        source: "/cafes/mimoosa-cat-cafe-surigao-city-surigao-del-norte",
+        destination: "/cafes/mimosa-cat-cafe-surigao-city-surigao-del-norte",
+        statusCode: 301,
+      },
+      {
+        source: "/cafes/mimoosa-cat-cafe-surigao-city-surigao-del-norte/menu",
+        destination: "/cafes/mimosa-cat-cafe-surigao-city-surigao-del-norte/menu",
+        statusCode: 301,
       },
     ]
   },

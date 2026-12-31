@@ -1,4 +1,5 @@
 import { t } from "elysia"
+import { applyPublicReadCacheHeaders, type HeaderBag } from "../contract"
 import { failValidation } from "../query"
 import { CLIENT_ADDRESS_HEADER } from "../rate-limit"
 import { getCityLandingCafes } from "./city-listing"
@@ -512,10 +513,23 @@ export function registerExploreRoutes(
         },
     )
 
-    app.get("/v1/explore/locations", () => PHILIPPINES_LOCATIONS, {
-        response: { 200: locationsTreeSchema },
-        auth: "public",
-    })
+    app.get(
+        "/v1/explore/locations",
+        ({
+            request,
+            set,
+        }: {
+            request: Request
+            set: { headers: HeaderBag }
+        }) => {
+            applyPublicReadCacheHeaders(set.headers, request)
+            return PHILIPPINES_LOCATIONS
+        },
+        {
+            response: { 200: locationsTreeSchema },
+            auth: "public",
+        },
+    )
 
     app.get(
         "/v1/explore/locations/reverse",
@@ -562,7 +576,22 @@ export function registerExploreRoutes(
 
     app.get(
         "/v1/cafes/locations/:province/:city",
-        async ({ params }) => getCityLandingCafes(params.province, params.city),
+        async ({
+            params,
+            request,
+            set,
+        }: {
+            params: { province: string; city: string }
+            request: Request
+            set: { headers: HeaderBag }
+        }) => {
+            const cafes = await getCityLandingCafes(
+                params.province,
+                params.city,
+            )
+            applyPublicReadCacheHeaders(set.headers, request)
+            return cafes
+        },
         { response: { 200: t.Array(cafeCardSchema) }, auth: "public" },
     )
 

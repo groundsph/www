@@ -16,10 +16,6 @@ export const metadata: Metadata = {
             ],
         },
     },
-    keywords: [
-        "cafe blog", "coffee guides", "cafe news Philippines",
-        "coffee culture", "Philippines cafe stories",
-    ],
     openGraph: {
         title: "Blog | GroundsPH",
         description: "Latest cafe news, guides, and community stories from GroundsPH.",

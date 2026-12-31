@@ -9,10 +9,6 @@ export const dynamic = "force-dynamic"
 export const metadata: Metadata = {
     title: { absolute: "Cafe Map — Find Coffee Shops Near You | GroundsPH" },
     description: "Explore an interactive map of cafes across the Philippines. Find coffee shops near you by city, WiFi, power outlets and opening hours.",
-    keywords: [
-        "cafe map Philippines", "coffee shops near me",
-        "find cafes on map", "cafe locations",
-    ],
     alternates: {
         canonical: "/map",
     },

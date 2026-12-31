@@ -282,6 +282,7 @@ export default function MenuItemModal({
                                                 alt='Menu item'
                                                 fill
                                                 className='object-cover'
+                                                unoptimized={displayImageUrl.startsWith("blob:")}
                                             />
                                             <button
                                                 type='button'

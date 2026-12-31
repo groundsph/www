@@ -1,7 +1,3 @@
-"use client"
-
-import React from "react"
-import { motion } from "motion/react"
 import Image from "next/image"
 import {
     ArrowRight,
@@ -24,39 +20,41 @@ import {
     Store,
 } from "lucide-react"
 import { CafeWithRatings } from "@/utils/types/extra"
-import { getCafeDescription, getCafeThumbnailUrl, getPriceLevel, isOpenNow } from "@/utils/extras"
+import { getCafeDescription, getCafeThumbnailUrl, getPriceLevel, type OpenStatus } from "@/utils/extras"
 import { BLUR_DATA_URL } from "@/utils/image-placeholder"
 
-const ANIMATION_DELAY_MULTIPLIER = 0.2
-
-interface CafeCardProps {
+export interface CafeCardProps {
     cafe: CafeWithRatings
+    openStatus: OpenStatus
     onClick?: () => void
     className?: string
-    animationDelay?: number
 }
 
-const CafeCard = React.memo(function CafeCard({
+const CafeCard = function CafeCard({
     cafe,
+    openStatus,
     onClick,
     className,
-    animationDelay = 0,
 }: CafeCardProps) {
-    const openStatus = isOpenNow(cafe.operating_hours)
+    const amenities = [
+        { enabled: cafe.has_wifi, title: "WiFi", Icon: Wifi },
+        { enabled: cafe.has_smoking, title: "Smoking Area", Icon: Cigarette },
+        { enabled: cafe.has_sockets, title: "Power Outlets", Icon: Plug },
+        { enabled: cafe.has_parking, title: "Parking", Icon: Car },
+        { enabled: cafe.has_aircon, title: "Air Conditioning", Icon: Wind },
+        { enabled: cafe.is_pet_friendly, title: "Pet Friendly", Icon: PawPrint },
+        { enabled: cafe.has_outdoor_seating, title: "Outdoor Seating", Icon: TreePine },
+        { enabled: cafe.has_indoor_seating, title: "Indoor Seating", Icon: Armchair },
+        { enabled: cafe.has_restroom, title: "Restroom", Icon: Toilet },
+        { enabled: cafe.has_bidet, title: "Bidet", Icon: Droplet },
+        { enabled: cafe.has_non_dairy, title: "Non-Dairy Milk", Icon: MilkOff },
+        { enabled: cafe.has_decaf, title: "Decaf Options", Icon: Coffee },
+        { enabled: cafe.is_work_friendly, title: "Work Friendly", Icon: Briefcase },
+    ]
 
     return (
-        <motion.a
-            initial={{ opacity: 0 }}
-            animate={{
-                opacity: 1,
-                transition: {
-                    duration: 0.3,
-                    delay: Math.min(animationDelay * ANIMATION_DELAY_MULTIPLIER, 0.6),
-                },
-            }}
-            exit={{ opacity: 0 }}
+        <a
             href={`/cafes/${cafe.slug}`}
-            layout
             data-cafe-slug={cafe.slug}
             onClick={onClick}
             className={`py-4 px-6 bg-background rounded-xl border-2 border-text/5 flex flex-col-reverse md:flex-row gap-4 md:gap-0 group shadow-lg shadow-black/10 ${className || ""}`}
@@ -149,110 +147,17 @@ const CafeCard = React.memo(function CafeCard({
 
                 {/* Amenity Icons */}
                 <div className='flex flex-row items-center gap-3 mt-3'>
-                    {cafe.has_wifi && (
-                        <div
-                            className='text-text/70 hover:text-text transition-colors'
-                            title='WiFi'
-                        >
-                            <Wifi className='w-4 h-4' />
-                        </div>
-                    )}
-                    {cafe.has_smoking && (
-                        <div
-                            className='text-text/70 hover:text-text transition-colors'
-                            title='Smoking Area'
-                        >
-                            <Cigarette className='w-4 h-4' />
-                        </div>
-                    )}
-                    {cafe.has_sockets && (
-                        <div
-                            className='text-text/70 hover:text-text transition-colors'
-                            title='Power Outlets'
-                        >
-                            <Plug className='w-4 h-4' />
-                        </div>
-                    )}
-                    {cafe.has_parking && (
-                        <div
-                            className='text-text/70 hover:text-text transition-colors'
-                            title='Parking'
-                        >
-                            <Car className='w-4 h-4' />
-                        </div>
-                    )}
-                    {cafe.has_aircon && (
-                        <div
-                            className='text-text/70 hover:text-text transition-colors'
-                            title='Air Conditioning'
-                        >
-                            <Wind className='w-4 h-4' />
-                        </div>
-                    )}
-                    {cafe.is_pet_friendly && (
-                        <div
-                            className='text-text/70 hover:text-text transition-colors'
-                            title='Pet Friendly'
-                        >
-                            <PawPrint className='w-4 h-4' />
-                        </div>
-                    )}
-                    {cafe.has_outdoor_seating && (
-                        <div
-                            className='text-text/70 hover:text-text transition-colors'
-                            title='Outdoor Seating'
-                        >
-                            <TreePine className='w-4 h-4' />
-                        </div>
-                    )}
-                    {cafe.has_indoor_seating && (
-                        <div
-                            className='text-text/70 hover:text-text transition-colors'
-                            title='Indoor Seating'
-                        >
-                            <Armchair className='w-4 h-4' />
-                        </div>
-                    )}
-                    {cafe.has_restroom && (
-                        <div
-                            className='text-text/70 hover:text-text transition-colors'
-                            title='Restroom'
-                        >
-                            <Toilet className='w-4 h-4' />
-                        </div>
-                    )}
-                    {cafe.has_bidet && (
-                        <div
-                            className='text-text/70 hover:text-text transition-colors'
-                            title='Bidet'
-                        >
-                            <Droplet className='w-4 h-4' />
-                        </div>
-                    )}
-                    {cafe.has_non_dairy && (
-                        <div
-                            className='text-text/70 hover:text-text transition-colors'
-                            title='Non-Dairy Milk'
-                        >
-                            <MilkOff className='w-4 h-4' />
-                        </div>
-                    )}
-                    {cafe.has_decaf && (
-                        <div
-                            className='text-text/70 hover:text-text transition-colors'
-                            title='Decaf Options'
-                        >
-                            <Coffee className='w-4 h-4' />
-                        </div>
-                    )}
-                    {cafe.is_work_friendly && (
-                        <div
-                            className='text-text/70 hover:text-text transition-colors'
-                            title='Work Friendly'
-                        >
-                            <Briefcase className='w-4 h-4' />
-                        </div>
-                    )}
+                    {amenities
+                        .filter(({ enabled }) => enabled)
+                        .map(({ title, Icon }) => (
+                            <div
+                                key={title}
+                                className='text-text opacity-70 hover:opacity-100 transition-[color,opacity]'
+                                title={title}
+                            >
+                                <Icon className='w-4 h-4' />
+                            </div>
+                        ))}
                 </div>
 
                 {/* Description */}
@@ -311,8 +216,8 @@ const CafeCard = React.memo(function CafeCard({
                     blurDataURL={BLUR_DATA_URL}
                 />
             </div>
-        </motion.a>
+        </a>
     )
-})
+}
 
 export default CafeCard

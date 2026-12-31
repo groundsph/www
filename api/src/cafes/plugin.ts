@@ -1,4 +1,5 @@
 import { Elysia, t } from "elysia"
+import { applyPublicReadCacheHeaders, type HeaderBag } from "../contract"
 import { ApiError } from "../contract/errors"
 import {
     defineIncludes,
@@ -32,6 +33,7 @@ import {
     submitCafeReport,
 } from "./subresources"
 import { listQuerySchema } from "../query"
+import { parseCafeOpenNow } from "./filters"
 
 const nullableString = t.Union([t.String(), t.Null()])
 const nullableNumber = t.Union([t.Number(), t.Null()])
@@ -467,8 +469,21 @@ export function registerCafeRoutes(app: unknown): void {
 
     host.get(
         "/v1/cafes",
-        async ({ query }: { query: Record<string, unknown> }) =>
-            listCafes(query),
+        async ({
+            query,
+            request,
+            set,
+        }: {
+            query: Record<string, unknown>
+            request: Request
+            set: { headers: HeaderBag }
+        }) => {
+            const result = await listCafes(query)
+            if (!parseCafeOpenNow(query).active) {
+                applyPublicReadCacheHeaders(set.headers, request)
+            }
+            return result
+        },
         {
             query: listQuery,
             response: { 200: cafeListResponseSchema },
@@ -537,16 +552,20 @@ export function registerCafeRoutes(app: unknown): void {
         async ({
             params,
             query,
+            request,
+            set,
         }: {
             params: { slug: string }
             query: Record<string, unknown>
+            request: Request
+            set: { headers: HeaderBag }
         }) => {
             const cafe = await getCafeDetailBySlug(params.slug)
             if (!cafe) throw new ApiError("not_found")
             const include = detailIncludes.parse(
                 typeof query.include === "string" ? query.include : undefined,
             )
-            return detailWithIncludes(cafe, include, cafe.id, {
+            const detail = await detailWithIncludes(cafe, include, cafe.id, {
                 menu: getCafeMenuItemsForDetail,
                 reviews: (cafeId) => getCafeReviewsForDetail(cafeId),
                 story: getCafeStoryByCafeId,
@@ -554,6 +573,8 @@ export function registerCafeRoutes(app: unknown): void {
                     getCafeContributionsForDetail(cafeId),
                 visits: getCafeVisitsForDetail,
             })
+            applyPublicReadCacheHeaders(set.headers, request)
+            return detail
         },
         {
             params: detailParams,
@@ -569,8 +590,17 @@ export function registerCafeRoutes(app: unknown): void {
     )
     host.get(
         "/v1/cafes/:slug/menu",
-        async ({ params }: { params: { slug: string } }) => {
+        async ({
+            params,
+            request,
+            set,
+        }: {
+            params: { slug: string }
+            request: Request
+            set: { headers: HeaderBag }
+        }) => {
             const items = await getCafeMenuBySlug(params.slug)
+            applyPublicReadCacheHeaders(set.headers, request)
             return { data: items, menu: items }
         },
         {
@@ -590,10 +620,18 @@ export function registerCafeRoutes(app: unknown): void {
         async ({
             params,
             query,
+            request,
+            set,
         }: {
             params: { slug: string }
             query: Record<string, unknown>
-        }) => listCafeReviewsBySlug(params.slug, query),
+            request: Request
+            set: { headers: HeaderBag }
+        }) => {
+            const result = await listCafeReviewsBySlug(params.slug, query)
+            applyPublicReadCacheHeaders(set.headers, request)
+            return result
+        },
         {
             params: detailParams,
             query: cafeReviewQuery,

@@ -724,6 +724,7 @@ export default function SystemManagement({
                                                     alt='Preview'
                                                     fill
                                                     className='object-cover'
+                                                    unoptimized
                                                 />
                                             </div>
                                         )}

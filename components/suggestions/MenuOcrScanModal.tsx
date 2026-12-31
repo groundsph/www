@@ -714,6 +714,7 @@ export default function MenuOcrScanModal({
                                                     alt="Menu preview"
                                                     fill
                                                     className="object-cover"
+                                                    unoptimized
                                                 />
                                                 <motion.div
                                                     className="absolute inset-0 bg-primary/10"

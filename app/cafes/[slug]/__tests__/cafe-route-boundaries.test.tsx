@@ -186,7 +186,7 @@ mock.module("next/link", () => ({
 }))
 
 import CafePage, { generateMetadata as cafeMetadata } from "@/app/cafes/[slug]/page"
-import MenuPage from "@/app/cafes/[slug]/menu/page"
+import MenuPage, { generateMetadata as menuMetadata } from "@/app/cafes/[slug]/menu/page"
 import CafeNotFound from "@/app/cafes/[slug]/not-found"
 import CafeError from "@/app/cafes/[slug]/error"
 import RootNotFound from "@/app/not-found"
@@ -237,10 +237,20 @@ describe("Cafe route not-found boundary", () => {
             params: Promise.resolve({ slug: PUBLISHED_CAFE.slug as string }),
         })
         expect(metadata.title).toEqual({
-            absolute: "Kalye Roast — Menu, Hours & Reviews | GroundsPH",
+            absolute: "Kalye Roast — Menu, Hours & Reviews",
         })
         expect(String(metadata.description)).toContain("menu")
         expect(String(metadata.description)).toContain("opening hours")
+        expect(metadata.keywords).toBeUndefined()
+    })
+
+    it("keeps an empty menu page noindex", async () => {
+        const metadata = await menuMetadata({
+            params: Promise.resolve({ slug: PUBLISHED_CAFE.slug as string }),
+            searchParams: Promise.resolve({}),
+        })
+
+        expect(metadata.robots).toEqual({ index: false, follow: false })
     })
 
     it("answers a cafe that does not exist with a 404 that carries no cafe name", async () => {

@@ -7,14 +7,6 @@ export const metadata: Metadata = {
     title: "Cafes in the Philippines — Browse by City, WiFi & Menu",
     description:
         "Browse cafes across the Philippines by city, WiFi, power outlets, pet-friendly seating, price and specialty coffee. Compare menus, reviews and opening hours.",
-    keywords: [
-        "cafes Philippines",
-        "coffee shops near me",
-        "cafes by city",
-        "cafe directory",
-        "find cafes near me",
-        "coffee finder Philippines",
-    ],
     alternates: {
         canonical: "/cafes",
     },

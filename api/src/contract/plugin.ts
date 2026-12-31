@@ -67,6 +67,19 @@ function applyPrivateCacheHeaders(headers: HeaderBag, request: Request): void {
     appendVary(headers, "Authorization")
 }
 
+export const PUBLIC_READ_CACHE_CONTROL = "public, max-age=60"
+
+export function applyPublicReadCacheHeaders(
+    headers: HeaderBag,
+    request: Request,
+): void {
+    if (isAuthenticatedResponse(request)) return
+    if (readHeader(headers, "cache-control") !== undefined) return
+    writeHeader(headers, "cache-control", PUBLIC_READ_CACHE_CONTROL)
+    appendVary(headers, "Authorization")
+    appendVary(headers, "Cookie")
+}
+
 function getRequestMeta(request: Request): RequestMeta {
     let meta = requestMeta.get(request)
     if (!meta) {
@@ -83,7 +96,7 @@ export function getRequestServerTime(request: Request): string {
     return getRequestMeta(request).serverTime
 }
 
-type HeaderBag = Record<string, string | number | undefined>
+export type HeaderBag = Record<string, string | number | undefined>
 
 function readHeader(headers: HeaderBag, name: string): string | undefined {
     const direct = headers[name]

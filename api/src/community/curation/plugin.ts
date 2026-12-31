@@ -1,4 +1,5 @@
 import { t } from "elysia"
+import type { HeaderBag } from "../../contract"
 import { ApiError } from "../../contract/errors"
 import { apiPath } from "../../platform"
 import { listQuerySchema } from "../../query"
@@ -64,7 +65,7 @@ type RouteContext = {
     query: Record<string, unknown>
     body: unknown
     viewer?: { id: string } | null
-    set: { status?: number | string; headers: Record<string, string | number | undefined> }
+    set: { status?: number | string; headers: HeaderBag }
 }
 
 interface RouteHost {

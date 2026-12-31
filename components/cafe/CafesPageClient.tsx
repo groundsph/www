@@ -33,11 +33,12 @@ import {
     FILTERABLE_PAYMENT_METHODS,
     PAYMENT_METHOD_LABELS,
 } from "@/utils/payment-methods"
-import { useCallback, useEffect, useState, useRef } from "react"
+import { useCallback, useEffect, useMemo, useState, useRef } from "react"
 import { useDebounce } from "@/utils/hooks/useDebounce"
 import RandomCafeButton from "@/components/map/RandomCafeButton"
 import MiniSubmitCafeBanner from "@/components/ui/MiniSubmitCafeBanner"
-import CafeCard from "./CafeCard"
+import AnimatedCafeCard from "./AnimatedCafeCard"
+import { isOpenNow } from "@/utils/extras"
 
 const PAGE_SIZE = 10
 
@@ -370,6 +371,15 @@ export default function CafesPageClient() {
     const handleCafeCardClick = useCallback(() => {
         trigger("light")
     }, [trigger])
+
+    const cafesWithOpenStatus = useMemo(
+        () =>
+            cafes.map((cafe) => ({
+                cafe,
+                openStatus: isOpenNow(cafe.operating_hours),
+            })),
+        [cafes]
+    )
 
     return (
         <section className='w-full flex-1 py-6 flex flex-col gap-6 px-6'>
@@ -713,10 +723,11 @@ export default function CafesPageClient() {
                     ) : cafes.length > 0 ? (
                         <>
                             {/* Simple list rendering */}
-                            {cafes.map((cafe, index) => (
+                            {cafesWithOpenStatus.map(({ cafe, openStatus }, index) => (
                                 <div key={cafe.id} className='pb-6'>
-                                    <CafeCard
+                                    <AnimatedCafeCard
                                         cafe={cafe}
+                                        openStatus={openStatus}
                                         animationDelay={index}
                                         onClick={handleCafeCardClick}
                                     />

@@ -1,5 +1,6 @@
 import { Elysia, t } from "elysia"
 import type { MediaObjectStorage } from "../media"
+import { applyPublicReadCacheHeaders, type HeaderBag } from "../contract"
 import { ApiError } from "../contract/errors"
 import type { Viewer } from "../identity"
 import { apiPath } from "../platform"
@@ -182,10 +183,19 @@ export function reviewsPlugin(options: ReviewsOptions = {}) {
     return new Elysia({ name: "grounds-reviews" })
         .get(
             apiPath("/reviews/recent"),
-            async ({ query }: { query: Record<string, unknown> }) => {
+            async ({
+                query,
+                request,
+                set,
+            }: {
+                query: Record<string, unknown>
+                request: Request
+                set: { headers: HeaderBag }
+            }) => {
                 const data = await getRecentReviews({
                     limit: parseLimit(query.limit),
                 })
+                applyPublicReadCacheHeaders(set.headers, request)
                 return { data, reviews: data }
             },
             {

@@ -1,4 +1,5 @@
 import { Elysia, t } from "elysia"
+import type { HeaderBag } from "../contract"
 import { ApiError } from "../contract/errors"
 import {
     createChatEventStream,
@@ -235,7 +236,7 @@ function parseLastEventId(request: Request): number {
 }
 
 function mergeHeaders(
-    base: Record<string, string | number | undefined> | undefined,
+    base: HeaderBag | undefined,
     additions: Record<string, string>,
 ): Headers {
     const headers = new Headers()

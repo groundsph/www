@@ -13,14 +13,6 @@ export const metadata: Metadata = {
     title: "Cafe Owner Benefits",
     description:
         "Claim your cafe on GroundsPH for free. Edit your listing, build a menu, run discount vouchers, reply to reviews and see your page analytics — with no subscription and no commission.",
-    keywords: [
-        "claim cafe listing",
-        "cafe owner Philippines",
-        "add my cafe to GroundsPH",
-        "free cafe listing",
-        "cafe management tools",
-        "cafe discounts Philippines",
-    ],
     alternates: {
         canonical: "/for-owners",
     },

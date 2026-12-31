@@ -17,6 +17,7 @@ export {
 } from "./errors"
 export { buildErrorEnvelope, type ErrorEnvelope } from "./envelope"
 export {
+    applyPublicReadCacheHeaders,
     contractPlugin,
     DEFAULT_ALLOWED_ORIGINS,
     DEFAULT_MAX_BODY_BYTES,
@@ -24,4 +25,5 @@ export {
     parseAllowedOrigins,
     setRequestAuthScope,
     type ContractOptions,
+    type HeaderBag,
 } from "./plugin"

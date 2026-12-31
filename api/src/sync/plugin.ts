@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import { Elysia, t } from "elysia"
+import type { HeaderBag } from "../contract"
 import { ApiError } from "../contract/errors"
 import {
     loadPlatformConfig,
@@ -144,7 +145,7 @@ export interface SyncPluginOptions {
 
 function noBodyResponse(
     status: number,
-    headers: Record<string, string | number | undefined>,
+    headers: HeaderBag,
 ): Response {
     const output = new Headers()
     for (const [key, value] of Object.entries(headers)) {

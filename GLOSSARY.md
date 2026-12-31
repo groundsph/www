@@ -14,6 +14,20 @@ _Avoid_: shop, store, place, listing
 A cafe that exists to exercise the product during development and demos, never part of the public catalogue. It is invisible to visitors everywhere: listings, search, maps, nearby lookups, leaderboards, feeds, AI answers, sitemaps, and other people's profiles. Only a developer running the app locally sees it.
 _Avoid_: dummy cafe, demo cafe, sandbox cafe, sample cafe
 
+**Duplicate cafe**:
+Two cafe records describing the same real cafe. One survives as the canonical record; the other is unpublished and its slug redirects to the survivor, so no review or visit is orphaned and no row is deleted.
+_Avoid_: twin cafe, duplicate listing, merged cafe
+
+### Discovery
+
+**Canonical city**:
+The single identity a (province, city) pair resolves to. Case, punctuation and a trailing "City" never create a second city; the variant resolves to, and redirects to, the canonical one.
+_Avoid_: normalised city, city slug, city key
+
+**City landing page**:
+The public page for one **Canonical city**, listing every cafe in it and nothing else.
+_Avoid_: location page, city page, location landing, "cafes in X page"
+
 ### Menus
 
 **Menu**:

@@ -388,6 +388,104 @@ describe("cafe discovery", () => {
     )
 
     test.skipIf(dbUrl === null)(
+        "the catalogue city filter matches every spelling of one canonical city",
+        async () => {
+            const region = `Canonical City Region ${randomUUID()}`
+            const province = "Misamis Oriental"
+            const withoutCity = await insertCafe({
+                region,
+                province,
+                city: "Cagayan de Oro",
+            })
+            const withCity = await insertCafe({
+                region,
+                province,
+                city: "Cagayan de Oro City",
+            })
+            const substringCity = await insertCafe({
+                region,
+                province,
+                city: "Cagayan de Oro Heights",
+            })
+            const testCafe = await insertCafe({
+                region,
+                province,
+                city: "Cagayan de Oro",
+                isTest: true,
+            })
+            const unpublished = await insertCafe({
+                region,
+                province,
+                city: "Cagayan de Oro City",
+                isPublished: false,
+            })
+            const inactive = await insertCafe({
+                region,
+                province,
+                city: "Cagayan de Oro City",
+                isActive: false,
+            })
+
+            const app = makeApp()
+            const encodedRegion = encodeURIComponent(region)
+            const variants = [
+                "Cagayan de Oro",
+                "Cagayan de Oro City",
+                "cagayan-de-oro",
+                "cagayan-de-oro-city",
+                "CAGAYAN DE ORO CITY",
+            ]
+            const results: string[][] = []
+            for (const variant of variants) {
+                const list = await request(
+                    app,
+                    `/v1/cafes?region=${encodedRegion}&city=${encodeURIComponent(variant)}&limit=100`,
+                )
+                expect(list.response.status).toBe(200)
+                const body = list.body as ListBody
+                const ids = body.data.map((row) => String(row.id)).sort()
+                results.push(ids)
+                expect(ids).toContain(withoutCity.id)
+                expect(ids).toContain(withCity.id)
+                expect(ids).not.toContain(substringCity.id)
+                expect(ids).not.toContain(testCafe.id)
+                expect(ids).not.toContain(unpublished.id)
+                expect(ids).not.toContain(inactive.id)
+                expect(ids).toEqual([withoutCity.id, withCity.id].sort())
+                expect(Object.keys(body).sort()).toEqual(["data", "page"])
+                expect(Object.keys(body.page).sort()).toEqual([
+                    "has_more",
+                    "limit",
+                    "next_cursor",
+                ])
+            }
+            for (const ids of results) {
+                expect(ids).toEqual(results[0])
+            }
+
+            const provinceValued = await request(
+                app,
+                `/v1/cafes?region=${encodedRegion}&city=${encodeURIComponent(province)}&limit=100`,
+            )
+            expect(provinceValued.response.status).toBe(200)
+            expect(
+                (provinceValued.body as ListBody).data
+                    .map((row) => String(row.id))
+                    .sort(),
+            ).toEqual(
+                [withoutCity.id, withCity.id, substringCity.id].sort(),
+            )
+
+            const count = await request(
+                app,
+                `/v1/cafes/count?region=${encodedRegion}&city=${encodeURIComponent("cagayan-de-oro-city")}`,
+            )
+            expect(count.response.status).toBe(200)
+            expect(count.body).toEqual({ count: 2 })
+        },
+    )
+
+    test.skipIf(dbUrl === null)(
         "the published count matches the rows the list returns across all pages",
         async () => {
             const region = `Count Region ${randomUUID()}`

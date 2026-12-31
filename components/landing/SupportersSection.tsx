@@ -157,6 +157,7 @@ export default function SupportersSection() {
                                                     width={120}
                                                     height={48}
                                                     className='h-12 w-auto object-contain'
+                                                    unoptimized
                                                 />
                                             </a>
                                         ) : (
@@ -170,6 +171,7 @@ export default function SupportersSection() {
                                                     width={120}
                                                     height={48}
                                                     className='h-12 w-auto object-contain'
+                                                    unoptimized
                                                 />
                                             </div>
                                         )}

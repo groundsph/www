@@ -45,32 +45,41 @@ function cafe(overrides: Record<string, unknown> = {}) {
 }
 
 describe("buildCafeTitle", () => {
-    it("puts the city and the search intent into the title", () => {
-        expect(buildCafeTitle({ name: "Common Ground", city: "Cebu City" })).toBe(
-            "Common Ground, Cebu City — Menu, Hours & Reviews | GroundsPH",
-        )
+    it("puts the city and the search intent into the title without a brand suffix", () => {
+        const title = buildCafeTitle({ name: "Common Ground", city: "Cebu City" })
+        expect(title).toBe("Common Ground, Cebu City — Menu, Hours & Reviews")
+        expect(title).not.toContain("| GroundsPH")
     })
 
     it("drops the city when the name already contains it", () => {
         expect(buildCafeTitle({ name: "Man Apsol Baguio", city: "Baguio" })).toBe(
-            "Man Apsol Baguio — Menu, Hours & Reviews | GroundsPH",
+            "Man Apsol Baguio — Menu, Hours & Reviews",
         )
+    })
+
+    it("keeps the city when the title stays inside the length budget", () => {
+        expect(
+            buildCafeTitle({
+                name: "Kamp Craft Coffee and Roastery",
+                city: "Cebu City",
+            }),
+        ).toBe("Kamp Craft Coffee and Roastery, Cebu City — Menu, Hours & Reviews")
     })
 
     it("drops the city when adding it would overflow a mobile snippet", () => {
         const title = buildCafeTitle({
-            name: "Kamp Craft Coffee and Roastery",
+            name: "Kamp Craft Coffee and Roastery East",
             city: "Cebu City",
         })
         expect(title).toBe(
-            "Kamp Craft Coffee and Roastery — Menu, Hours & Reviews | GroundsPH",
+            "Kamp Craft Coffee and Roastery East — Menu, Hours & Reviews",
         )
-        expect(title.length).toBeLessThan(70)
+        expect(title.length).toBeLessThanOrEqual(65)
     })
 
     it("works without a city", () => {
         expect(buildCafeTitle({ name: "Hana Coffee" })).toBe(
-            "Hana Coffee — Menu, Hours & Reviews | GroundsPH",
+            "Hana Coffee — Menu, Hours & Reviews",
         )
     })
 })
@@ -134,8 +143,8 @@ describe("buildCafeJsonLd", () => {
         ])
     })
 
-    it("emits a full postal address and a menu link", () => {
-        const jsonLd = buildCafeJsonLd(cafe(), SITE)
+    it("emits a full postal address and a menu link when items are available", () => {
+        const jsonLd = buildCafeJsonLd(cafe({ has_available_menu_items: true }), SITE)
         expect(jsonLd.address).toEqual({
             "@type": "PostalAddress",
             streetAddress: "12 Gorordo Ave, Cebu City",
@@ -144,6 +153,46 @@ describe("buildCafeJsonLd", () => {
             addressCountry: "PH",
         })
         expect(jsonLd.hasMenu).toBe(`${SITE}/cafes/common-ground/menu`)
+    })
+
+    it("omits hasMenu when no menu item is available", () => {
+        expect(
+            buildCafeJsonLd(cafe({ has_available_menu_items: false }), SITE).hasMenu,
+        ).toBeUndefined()
+        expect(buildCafeJsonLd(cafe(), SITE).hasMenu).toBeUndefined()
+    })
+
+    it("serialises amenityFeature as objects only, never false or null", () => {
+        const jsonLd = buildCafeJsonLd(
+            cafe({
+                has_wifi: true,
+                has_sockets: false,
+                has_parking: null,
+                has_aircon: true,
+                is_pet_friendly: false,
+                has_outdoor_seating: null,
+            }),
+            SITE,
+        )
+        expect(jsonLd.amenityFeature).toEqual([
+            {
+                "@type": "LocationFeatureSpecification",
+                name: "WiFi",
+                value: true,
+            },
+            {
+                "@type": "LocationFeatureSpecification",
+                name: "Air Conditioning",
+                value: true,
+            },
+        ])
+        expect(
+            jsonLd.amenityFeature.every(
+                (feature: unknown) =>
+                    typeof feature === "object" && feature !== null,
+            ),
+        ).toBe(true)
+        expect(JSON.stringify(jsonLd.amenityFeature)).not.toMatch(/false|null/)
     })
 
     it("makes the rating eligible for rich results on the 5-point scale", () => {

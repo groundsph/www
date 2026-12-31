@@ -168,6 +168,7 @@ describe("Dokploy deployment manifest", () => {
             "utils/storage/providers/cloudflare-r2.ts",
             "utils/leaderboard.ts",
             "utils/filters.ts",
+            "utils/canonical-city.ts",
             "utils/ph-regions.ts",
             "utils/date/leaderboard-months.ts",
         ]

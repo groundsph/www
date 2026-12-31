@@ -5,6 +5,15 @@ import { useState } from "react"
 import { cn } from "@/utils/cn"
 import { getInitials, getAvatarColor } from "@/utils/avatar"
 
+function isOptimizableAvatarUrl(src: string): boolean {
+    try {
+        const url = new URL(src)
+        return url.protocol === "https:" && url.hostname === "cdn.grounds.ph"
+    } catch {
+        return false
+    }
+}
+
 interface UserAvatarProps {
     /** The user's avatar URL. If null/undefined or the URL fails to load, falls back to themed initials. */
     src: string | null | undefined
@@ -60,6 +69,7 @@ export function UserAvatar({ src, alt, size, className, fallbackName }: UserAvat
                     sizes={`${size}px`}
                     className="object-cover"
                     loading='lazy'
+                    unoptimized={!isOptimizableAvatarUrl(src)}
                     onError={() => setHasError(true)}
                 />
             )}

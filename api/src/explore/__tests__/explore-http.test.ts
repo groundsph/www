@@ -1035,6 +1035,66 @@ describe("explore user leaderboards", () => {
     })
 })
 
+const CAFE_CARD_KEYS = [
+    "id",
+    "name",
+    "slug",
+    "thumbnail",
+    "gallery",
+    "description",
+    "address_display",
+    "area",
+    "city_municipality",
+    "province",
+    "region",
+    "lat",
+    "lng",
+    "price_level",
+    "coffee_style",
+    "roaster",
+    "brew_methods",
+    "specialty",
+    "milk_options",
+    "tags",
+    "operating_hours",
+    "socials",
+    "phone",
+    "email",
+    "website_url",
+    "payment_methods",
+    "has_wifi",
+    "has_smoking",
+    "has_sockets",
+    "has_aircon",
+    "has_parking",
+    "has_outdoor_seating",
+    "has_indoor_seating",
+    "has_restroom",
+    "has_bidet",
+    "has_non_dairy",
+    "has_decaf",
+    "is_pet_friendly",
+    "is_work_friendly",
+    "serves_food",
+    "is_active",
+    "is_published",
+    "is_verified",
+    "is_claimed",
+    "owner_ids",
+    "contributor_id",
+    "featured_until",
+    "is_hidden_gem",
+    "finding_hint",
+    "is_chain",
+    "is_halal_certified",
+    "straw_type",
+    "straw_type_other",
+    "created_at",
+    "updated_at",
+    "average_rating",
+    "total_reviews",
+].sort()
+
 describe("city landing listing", () => {
     test.skipIf(dbUrl === null)(
         "matches on both city and province, includes hidden gems, and hides Test and unpublished cafes",
@@ -1083,6 +1143,105 @@ describe("city landing listing", () => {
             expect((slugged.body as Array<{ id: string }>).map((row) => row.id)).toContain(
                 published,
             )
+        },
+    )
+
+    test.skipIf(dbUrl === null)(
+        "cagayan-de-oro and cagayan-de-oro-city return identical cafe sets containing both stored spellings",
+        async () => {
+            const province = "Misamis Oriental"
+            const withoutCity = await insertCafe({
+                city: "Cagayan de Oro",
+                province,
+            })
+            const withCity = await insertCafe({
+                city: "Cagayan de Oro City",
+                province,
+            })
+            const substringCity = await insertCafe({
+                city: "Cagayan de Oro Heights",
+                province,
+            })
+            const hiddenGem = await insertCafe({
+                city: "Cagayan de Oro",
+                province,
+                isHiddenGem: true,
+            })
+            const testCafe = await insertCafe({
+                city: "Cagayan de Oro City",
+                province,
+                isTest: true,
+            })
+            const unpublished = await insertCafe({
+                city: "Cagayan de Oro",
+                province,
+                isPublished: false,
+            })
+            const inactive = await insertCafe({
+                city: "Cagayan de Oro City",
+                province,
+                isActive: false,
+            })
+
+            const app = appWithClock()
+            const short = await getJson(
+                app,
+                "/v1/cafes/locations/misamis-oriental/cagayan-de-oro",
+            )
+            const long = await getJson(
+                app,
+                "/v1/cafes/locations/misamis-oriental/cagayan-de-oro-city",
+            )
+            expect(short.response.status).toBe(200)
+            expect(long.response.status).toBe(200)
+
+            const shortRows = short.body as Array<Record<string, unknown> & { id: string }>
+            const longRows = long.body as Array<Record<string, unknown> & { id: string }>
+            const shortIds = shortRows.map((row) => row.id).sort()
+            const longIds = longRows.map((row) => row.id).sort()
+
+            expect(shortIds).toEqual(longIds)
+            expect(shortIds).toContain(withoutCity)
+            expect(shortIds).toContain(withCity)
+            expect(shortIds).toContain(hiddenGem)
+            expect(shortIds).not.toContain(substringCity)
+            expect(shortIds).not.toContain(testCafe)
+            expect(shortIds).not.toContain(unpublished)
+            expect(shortIds).not.toContain(inactive)
+            expect(
+                new Set(
+                    shortRows
+                        .filter(
+                            (row) =>
+                                row.id === withoutCity || row.id === withCity,
+                        )
+                        .map((row) => row.city_municipality),
+                ),
+            ).toEqual(new Set(["Cagayan de Oro", "Cagayan de Oro City"]))
+
+            for (const row of shortRows) {
+                expect(Object.keys(row).sort()).toEqual(CAFE_CARD_KEYS)
+            }
+        },
+    )
+
+    test.skipIf(dbUrl === null)(
+        "a city whose name only contains another city's name as a substring is not merged into it",
+        async () => {
+            const suffix = randomUUID().slice(0, 8)
+            const province = `Substring Province ${suffix}`
+            const bago = await insertCafe({ city: "Bago", province })
+            await insertCafe({ city: "Bagong", province })
+
+            const sluggedProvince = province.toLowerCase().replace(/\s+/g, "-")
+            const { response, body } = await getJson(
+                appWithClock(),
+                `/v1/cafes/locations/${sluggedProvince}/bago`,
+            )
+            expect(response.status).toBe(200)
+            expect(
+                (body as Array<{ id: string }>).map((row) => row.id),
+            ).toEqual([bago])
         },
     )
 })

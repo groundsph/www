@@ -1,3 +1,4 @@
+import type { HeaderBag } from "../contract"
 import { apiPath } from "./version"
 
 export const DEPRECATION_DETAIL_KEY = "x-grounds-deprecated"
@@ -74,7 +75,7 @@ export function sunsetHeader(entry: Pick<DeprecationEntry, "sunset_at">): string
 }
 
 export function applyDeprecationHeaders(
-    headers: Record<string, string | number | undefined>,
+    headers: HeaderBag,
     entry: Pick<DeprecationEntry, "sunset_at">,
 ): void {
     headers.deprecation = "true"

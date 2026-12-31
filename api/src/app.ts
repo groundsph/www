@@ -90,6 +90,7 @@ import { registerMeRoutes } from "./me"
 import { visitsPlugin, type VisitsOptions } from "./visits"
 import { aiPlugin, type AiOptions } from "./ai"
 import { reviewsPlugin } from "./reviews"
+import { sitemapPlugin } from "./sitemap"
 
 export const READINESS_TIMEOUT_MS = 2000
 
@@ -621,6 +622,7 @@ export function createApp(options: CreateAppOptions = {}) {
     app.use(cafesPlugin())
     app.use(cafeOwnerPlugin({ storage: options.storage }))
     app.use(reviewsPlugin({ storage: options.storage }))
+    app.use(sitemapPlugin())
 
     registerExploreRoutes(app, options.explore)
 
