@@ -15,10 +15,10 @@
 **Seams:** screenshots (catches visual deviation; misses behaviour).
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/175
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] [inspect] Portrait and landscape screenshots of a city page, `/cafes` (loaded and saved-location loading), and a cafe page with no menu
-- [ ] [inspect] A per-element match/deviation table per screen with screenshot paths; surfaces no artefact defines are reported as under-specified
+- [x] [inspect] Portrait and landscape screenshots of a city page, `/cafes` (loaded and saved-location loading), and a cafe page with no menu
+- [x] [inspect] A per-element match/deviation table per screen with screenshot paths; surfaces no artefact defines are reported as under-specified
 
 Report each closed criterion with the test that verified it or the artefact inspected. A changed test expectation names the test and derives the new value from the spec. Unticked criteria carry a reason and the closing ticket.

@@ -1,43 +1,25 @@
 import { describe, it, expect } from "bun:test"
-import { db } from "@/db"
-import { cafes } from "@/db/schema"
-import { cityLandingConditions } from "@/utils/seo/location-query"
+import { cityLandingPath } from "@/utils/seo/location-query"
 
-/**
- * Renders the WHERE clause Drizzle would send for a city landing page. The old
- * query OR-ed city and province, so every city inside Metro Manila matched the
- * whole province; this pins the AND behaviour.
- */
-function renderCityWhere(city: string, province: string) {
-    return db
-        .select({ id: cafes.id })
-        .from(cafes)
-        .where(cityLandingConditions(city, province))
-        .toSQL()
-}
-
-describe("cityLandingConditions", () => {
-    it("requires both the city and its province to match", () => {
-        const { sql, params } = renderCityWhere("Makati", "Metro Manila")
-
-        expect(sql).toContain("city_municipality")
-        expect(sql).toContain("province")
-        expect(sql).not.toMatch(/\bor\b/i)
-        expect(params).toContain("%Makati%")
-        expect(params).toContain("%Metro Manila%")
+describe("city landing path", () => {
+    it("builds the canonical path from the province and city names", () => {
+        expect(cityLandingPath("Misamis Oriental", "Cagayan de Oro")).toBe(
+            "/cafes/location/misamis-oriental/cagayan-de-oro",
+        )
+        expect(cityLandingPath("Benguet", "Baguio")).toBe(
+            "/cafes/location/benguet/baguio",
+        )
     })
 
-    it("still applies the public visibility rules", () => {
-        const { sql } = renderCityWhere("Cebu City", "Cebu")
-
-        expect(sql).toContain("is_published")
-        expect(sql).toContain("is_active")
-        expect(sql).toContain("is_test")
-    })
-
-    it("no longer hides hidden-gem cafes from the city page", () => {
-        const { sql } = renderCityWhere("Cebu City", "Cebu")
-
-        expect(sql).not.toContain("hidden_gem")
+    it("keeps the stored spelling's slug for a single-spelling city", () => {
+        expect(cityLandingPath("Misamis Oriental", "Cagayan de Oro City")).toBe(
+            "/cafes/location/misamis-oriental/cagayan-de-oro-city",
+        )
+        expect(cityLandingPath("Misamis Oriental", "Cagayan de Oro")).toBe(
+            "/cafes/location/misamis-oriental/cagayan-de-oro",
+        )
+        expect(cityLandingPath("  Benguet  ", "La  Trinidad")).toBe(
+            "/cafes/location/benguet/la-trinidad",
+        )
     })
 })

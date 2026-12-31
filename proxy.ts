@@ -3,6 +3,7 @@ import { db } from "@/db"
 import { session, user } from "@/db/schema"
 import { eq } from "drizzle-orm"
 import { PASSWORD_RESET_PATH } from "@/utils/password-reset"
+import { canonicalCityRedirectPath } from "@/utils/seo/city-landing"
 
 // Routes that require authentication (exact match)
 const protectedRoutesExact = ["/profile", "/profile/settings", "/profile/claim-supporter", "/profile/visits", "/profile/activity"]
@@ -145,12 +146,36 @@ async function hasCompletedProfile(userId: string): Promise<boolean> {
     }
 }
 
+const CITY_LANDING_PATH = /^\/cafes\/location\/([^/]+)\/([^/]+)\/?$/
+
+function decodePathSegment(segment: string): string {
+    try {
+        return decodeURIComponent(segment)
+    } catch {
+        return segment
+    }
+}
+
 export async function proxy(request: NextRequest) {
     const { pathname } = request.nextUrl
 
     // Skip auth checks for API routes and static assets (performance)
     if (shouldSkipAuth(pathname)) {
         return NextResponse.next()
+    }
+
+    const cityMatch = CITY_LANDING_PATH.exec(pathname)
+    if (cityMatch) {
+        const canonicalPath = await canonicalCityRedirectPath(
+            decodePathSegment(cityMatch[1]),
+            decodePathSegment(cityMatch[2]),
+        )
+        if (canonicalPath && canonicalPath !== pathname) {
+            return NextResponse.redirect(
+                new URL(canonicalPath, request.url),
+                301,
+            )
+        }
     }
 
     const isProtected = isProtectedRoute(pathname)

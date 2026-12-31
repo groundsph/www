@@ -19,12 +19,12 @@ import {
     Cigarette,
     Store,
 } from "lucide-react"
-import { CafeWithRatings } from "@/utils/types/extra"
+import type { CityCafeCard } from "@/utils/api-validation"
 import { getCafeDescription, getCafeThumbnailUrl, getPriceLevel, type OpenStatus } from "@/utils/extras"
 import { BLUR_DATA_URL } from "@/utils/image-placeholder"
 
 export interface CafeCardProps {
-    cafe: CafeWithRatings
+    cafe: CityCafeCard
     openStatus: OpenStatus
     onClick?: () => void
     className?: string

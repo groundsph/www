@@ -1,6 +1,8 @@
 import { CafeWithRatings } from "./types/extra";
 import { OperatingHours, OperatingHour } from "./types/cafe";
 import { Database } from "./types/database.types";
+import { MANILA_OFFSET_MS } from "@/utils/date/leaderboard-months";
+import { WEEKDAYS } from "@/utils/api-validation";
 
 export function getPriceLevel(priceLevel: Database["public"]["Enums"]["price_level"]) {
     switch (priceLevel) {
@@ -37,16 +39,16 @@ export function formatTimeTo12Hour(time24?: string): string {
  */
 export type OpenStatus = { isOpen: boolean; closesAt?: string; opensAt?: string }
 
-export function isOpenNow(operatingHours?: OperatingHours | null): OpenStatus {
+function evaluateOpenStatus(
+    operatingHours: OperatingHours | null | undefined,
+    currentDay: OperatingHour["day"],
+    currentTime: string
+): OpenStatus {
     if (!operatingHours || operatingHours.length === 0) {
         return { isOpen: false };
     }
 
-    const now = new Date();
-    const days: Array<OperatingHour['day']> = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-    const currentDay = days[now.getDay()];
-    const currentTime = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
-
+    const days = WEEKDAYS;
     const todayHours = operatingHours.find(h => h.day === currentDay);
 
     if (!todayHours || todayHours.is_closed) {
@@ -103,6 +105,37 @@ export function isOpenNow(operatingHours?: OperatingHours | null): OpenStatus {
         }
         return { isOpen: false };
     }
+}
+
+export function isOpenNow(operatingHours?: OperatingHours | null): OpenStatus {
+    if (!operatingHours || operatingHours.length === 0) {
+        return { isOpen: false };
+    }
+
+    const now = new Date();
+    const currentDay = WEEKDAYS[now.getDay()];
+    const currentTime = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+
+    return evaluateOpenStatus(operatingHours, currentDay, currentTime);
+}
+
+/**
+ * Open state evaluated at Asia/Manila wall-clock time (UTC+8, no DST), for
+ * server-rendered cards on a UTC host. Pass `now` to test an absolute instant.
+ */
+export function isOpenNowInManila(
+    operatingHours?: OperatingHours | null,
+    now: Date = new Date()
+): OpenStatus {
+    if (!operatingHours || operatingHours.length === 0) {
+        return { isOpen: false };
+    }
+
+    const manila = new Date(now.getTime() + MANILA_OFFSET_MS);
+    const currentDay = WEEKDAYS[manila.getUTCDay()];
+    const currentTime = `${manila.getUTCHours().toString().padStart(2, '0')}:${manila.getUTCMinutes().toString().padStart(2, '0')}`;
+
+    return evaluateOpenStatus(operatingHours, currentDay, currentTime);
 }
 
 /**

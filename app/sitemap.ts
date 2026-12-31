@@ -1,87 +1,26 @@
-import { MetadataRoute } from 'next'
-import { db } from '@/db'
-import { cafes, blogPosts, cafeMenuItems, collections, cafeCrawls, user } from '@/db/schema'
-import { eq, and, isNotNull } from 'drizzle-orm'
-import { buildSitemapEntries } from '@/utils/seo/sitemap'
-import { publicCafeConditions } from '@/utils/filters'
+import type { MetadataRoute } from "next"
+import { apiBaseUrl } from "@/utils/api-base-url"
+import {
+    fetchApiJson,
+    isSitemapFeed,
+    type SitemapFeed,
+} from "@/utils/api-validation"
+import { buildSitemapEntries } from "@/utils/seo/sitemap"
 
 export const dynamic = "force-dynamic"
 
+async function fetchSitemapFeed(): Promise<SitemapFeed> {
+    const url = `${apiBaseUrl()}/v1/sitemap`
+    const body = await fetchApiJson(url)
+    if (!isSitemapFeed(body)) {
+        throw new Error(`Invalid sitemap feed response: ${url}`)
+    }
+    return body
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://grounds.ph"
-
-    const cafeResults = await db
-        .select({ slug: cafes.slug, updatedAt: cafes.updatedAt, createdAt: cafes.createdAt })
-        .from(cafes)
-        .where(and(...publicCafeConditions()))
-
-    const blogResults = await db
-        .select({ slug: blogPosts.slug, updatedAt: blogPosts.updatedAt, publishedAt: blogPosts.publishedAt })
-        .from(blogPosts)
-        .where(eq(blogPosts.status, 'published'))
-
-    const menuCafeResults = await db
-        .select({
-            slug: cafes.slug,
-            updatedAt: cafes.updatedAt,
-        })
-        .from(cafeMenuItems)
-        .innerJoin(cafes, eq(cafeMenuItems.cafeId, cafes.id))
-        .where(and(eq(cafeMenuItems.isAvailable, true), ...publicCafeConditions()))
-
-    const menuCafeSlugs = new Set<string>()
-    const menuResults: Array<{ slug: string; updatedAt: Date | null }> = []
-
-    for (const item of menuCafeResults) {
-        if (item.slug && !menuCafeSlugs.has(item.slug)) {
-            menuCafeSlugs.add(item.slug)
-            menuResults.push({ slug: item.slug, updatedAt: item.updatedAt })
-        }
-    }
-
-    const collectionResults = await db
-        .select({ slug: collections.slug, updatedAt: collections.updatedAt })
-        .from(collections)
-        .where(eq(collections.isPublic, true))
-
-    const crawlResults = await db
-        .select({ slug: cafeCrawls.slug, updatedAt: cafeCrawls.updatedAt, createdAt: cafeCrawls.createdAt })
-        .from(cafeCrawls)
-        .where(and(eq(cafeCrawls.isPublic, true), eq(cafeCrawls.status, 'published')))
-
-    const profileRows = await db
-        .select({ username: user.username, updatedAt: user.updatedAt })
-        .from(user)
-        .where(and(
-            eq(user.profileCompleted, true),
-            eq(user.isPrivate, false),
-            isNotNull(user.username)
-        ))
-        .limit(500)
-
-    const profileResults = profileRows.filter(
-        (row): row is { username: string; updatedAt: Date } => row.username !== null
-    )
-
-    // City landing pages for every (province, city) pair that has public cafes.
-    const locationRows = await db
-        .select({
-            province: cafes.province,
-            city: cafes.cityMunicipality,
-            updatedAt: cafes.updatedAt,
-        })
-        .from(cafes)
-        .where(and(...publicCafeConditions()))
-
-    const seenLocations = new Set<string>()
-    const locations: Array<{ province: string; city: string; updatedAt: Date | null }> = []
-    for (const row of locationRows) {
-        if (!row.province || !row.city) continue
-        const key = `${row.province}::${row.city}`
-        if (seenLocations.has(key)) continue
-        seenLocations.add(key)
-        locations.push({ province: row.province, city: row.city, updatedAt: row.updatedAt })
-    }
+    const feed = await fetchSitemapFeed()
 
     return buildSitemapEntries({
         baseUrl,
@@ -104,12 +43,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             { path: "/legal/terms", changeFrequency: "yearly", priority: 0.3 },
             { path: "/legal/content-policy", changeFrequency: "yearly", priority: 0.3 },
         ],
-        cafes: cafeResults,
-        blogs: blogResults,
-        menus: menuResults,
-        collections: collectionResults,
-        crawls: crawlResults,
-        profiles: profileResults,
-        locations,
+        cafes: feed.cafes,
+        blogs: feed.blogs,
+        menus: feed.menus,
+        collections: feed.collections,
+        crawls: feed.crawls,
+        profiles: feed.profiles,
+        locations: feed.locations,
     })
 }

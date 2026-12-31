@@ -56,8 +56,8 @@ export function isSameCity(a: string, b: string): boolean {
 }
 
 /**
- * URL slug for one stored spelling. Keeps the System's existing
- * `slugifyLocation` behaviour so a single-spelling city URL does not change.
+ * URL slug for one stored spelling. Keeps the System's existing city URL
+ * behaviour so a single-spelling city URL does not change.
  */
 export function toCitySlug(value: string): string {
     return value.trim().toLowerCase().replace(/\s+/g, "-")

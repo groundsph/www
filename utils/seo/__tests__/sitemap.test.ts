@@ -141,4 +141,68 @@ describe("city location pages", () => {
         expect(cebu?.priority).toBe(0.6)
         expect(makati).toBeTruthy()
     })
+
+    it("emits one canonical entry when two spellings name the same city", () => {
+        const entries = buildSitemapEntries({
+            baseUrl: "https://grounds.ph",
+            staticPages: [],
+            cafes: [],
+            blogs: [],
+            menus: [],
+            collections: [],
+            crawls: [],
+            profiles: [],
+            locations: [
+                {
+                    province: "Misamis Oriental",
+                    city: "Cagayan de Oro",
+                    updatedAt: new Date("2026-10-01T00:00:00Z"),
+                },
+                {
+                    province: "Misamis Oriental",
+                    city: "Cagayan de Oro City",
+                    updatedAt: new Date("2026-10-02T00:00:00Z"),
+                },
+            ],
+        })
+
+        const cityUrls = entries
+            .map((entry) => entry.url)
+            .filter((url) => url.includes("/cafes/location/"))
+        expect(cityUrls).toEqual([
+            "https://grounds.ph/cafes/location/misamis-oriental/cagayan-de-oro",
+        ])
+    })
+
+    it("uses the feed's canonical slugs when provided", () => {
+        const entries = buildSitemapEntries({
+            baseUrl: "https://grounds.ph",
+            staticPages: [],
+            cafes: [],
+            blogs: [],
+            menus: [],
+            collections: [],
+            crawls: [],
+            profiles: [],
+            locations: [
+                {
+                    province: "Misamis Oriental",
+                    city: "Cagayan de Oro City",
+                    provinceSlug: "misamis-oriental",
+                    citySlug: "cagayan-de-oro",
+                    updatedAt: "2026-10-01T00:00:00.000Z",
+                },
+            ],
+        })
+
+        const cityEntries = entries.filter((entry) =>
+            entry.url.includes("/cafes/location/"),
+        )
+        expect(cityEntries.map((entry) => entry.url)).toEqual([
+            "https://grounds.ph/cafes/location/misamis-oriental/cagayan-de-oro",
+        ])
+        expect(cityEntries[0]?.lastModified).toEqual(
+            new Date("2026-10-01T00:00:00.000Z"),
+        )
+    })
 })

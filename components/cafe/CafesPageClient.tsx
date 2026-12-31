@@ -22,7 +22,12 @@ import {
     Clock12,
 } from "lucide-react"
 
-import { getAllCafes } from "@/app/api/actions/cafe"
+import {
+    listCafes,
+    reverseGeocode,
+    type CafeListPage,
+    type ListCafesParams,
+} from "@/utils/api-client"
 import { CafeWithRatings } from "@/utils/types/extra"
 import {
     PHILIPPINES_LOCATIONS,
@@ -38,7 +43,11 @@ import { useDebounce } from "@/utils/hooks/useDebounce"
 import RandomCafeButton from "@/components/map/RandomCafeButton"
 import MiniSubmitCafeBanner from "@/components/ui/MiniSubmitCafeBanner"
 import AnimatedCafeCard from "./AnimatedCafeCard"
-import { isOpenNow } from "@/utils/extras"
+import CafeCard from "./CafeCard"
+import CityChipRow, { type CityChip } from "./CityChipRow"
+import { CAFES_SAVED_LOCATION_STYLE_ID } from "./cafes-saved-location"
+import { isOpenNowInManila } from "@/utils/extras"
+import type { PermissionState } from "@/hooks/useUserLocation"
 
 const PAGE_SIZE = 10
 
@@ -70,23 +79,62 @@ const INITIAL_FILTERS = {
 
 type SortOption = "recommended" | "rating" | "reviews"
 
-export default function CafesPageClient() {
+interface CafesPageClientProps {
+    initialPage: CafeListPage
+    cities: CityChip[]
+}
+
+function CafesListSkeleton() {
+    return (
+        <>
+            {Array.from({ length: 4 }).map((_, i) => (
+                <div
+                    key={i}
+                    className='py-4 px-6 bg-background shadow-lg shadow-black/10 rounded-xl flex flex-col-reverse md:flex-row gap-4 md:gap-0'
+                >
+                    <div className='flex-1 flex flex-col md:pr-24 gap-4'>
+                        <div className='flex flex-col gap-2'>
+                            <div className='h-8 w-64 bg-text/10 rounded-lg animate-pulse' />
+                            <div className='h-4 w-40 bg-text/5 rounded-lg animate-pulse' />
+                        </div>
+                        <div className='flex gap-2'>
+                            <div className='h-6 w-12 bg-text/5 rounded-full animate-pulse' />
+                            <div className='h-6 w-20 bg-text/5 rounded-full animate-pulse' />
+                        </div>
+                        <div className='h-24 w-full bg-text/5 rounded-lg animate-pulse mt-2' />
+                    </div>
+                    <div className='flex-1 aspect-square md:aspect-auto bg-text/10 rounded-2xl animate-pulse' />
+                </div>
+            ))}
+        </>
+    )
+}
+
+export default function CafesPageClient({
+    initialPage,
+    cities,
+}: CafesPageClientProps) {
     const { trigger } = useHaptics()
 
     // States
-    const [cafes, setCafes] = useState<CafeWithRatings[]>([])
-    const [loading, setLoading] = useState(true)
-    const [currentPage, setCurrentPage] = useState(1)
-    const [hasMore, setHasMore] = useState(false)
+    const [cafes, setCafes] = useState<CafeWithRatings[]>(initialPage.cafes)
+    const [showSkeleton, setShowSkeleton] = useState(false)
+    const [animateCards, setAnimateCards] = useState(false)
+    const [hasFetchedClientPage, setHasFetchedClientPage] = useState(false)
+    const [hasMore, setHasMore] = useState(initialPage.hasMore)
+    const [nextCursor, setNextCursor] = useState<string | null>(
+        initialPage.nextCursor
+    )
+    const [asOf, setAsOf] = useState<string | null>(initialPage.asOf)
     const [isLoadingMore, setIsLoadingMore] = useState(false)
     const [filtersOpen, setFiltersOpen] = useState(false)
     const [loadError, setLoadError] = useState(false)
     const [locationStatus, setLocationStatus] = useState<"loading" | "found" | "not_found">("loading")
+    const [isRequestingLocation, setIsRequestingLocation] = useState(false)
+    const [permissionState, setPermissionState] = useState<PermissionState>("unknown")
     const fetchVersionRef = useRef(0)
     const sentinelRef = useRef<HTMLDivElement>(null)
     const observerRef = useRef<IntersectionObserver | null>(null)
-    const isFetchingRef = useRef(false)
-    const initializedRef = useRef(false)
     const hasAutoEnabledNearMe = useRef(false)
 
     // Track if user has manually toggled location filter
@@ -96,6 +144,8 @@ export default function CafesPageClient() {
     const [userLocation, setUserLocation] = useState<{
         city?: string
         region?: string
+        lat: number | null
+        lng: number | null
     } | null>(null)
 
     const [search, setSearch] = useState("")
@@ -104,47 +154,84 @@ export default function CafesPageClient() {
     const [filters, setFilters] = useState(INITIAL_FILTERS)
 
     // Build filter params
-    const getFilterParams = useCallback(() => ({
-        search: debouncedSearch,
-        has_wifi: filters.has_wifi,
-        has_smoking: filters.has_smoking,
-        has_sockets: filters.has_sockets,
-        has_parking: filters.has_parking,
-        has_aircon: filters.has_aircon,
-        is_pet_friendly: filters.is_pet_friendly,
-        has_outdoor_seating: filters.has_outdoor_seating,
-        has_indoor_seating: filters.has_indoor_seating,
-        has_restroom: filters.has_restroom,
-        has_bidet: filters.has_bidet,
-        has_non_dairy: filters.has_non_dairy,
-        has_decaf: filters.has_decaf,
-        is_work_friendly: filters.is_work_friendly,
+    const buildListParams = useCallback((): ListCafesParams => ({
+        search: debouncedSearch || undefined,
+        has_wifi: filters.has_wifi || undefined,
+        has_smoking: filters.has_smoking || undefined,
+        has_sockets: filters.has_sockets || undefined,
+        has_parking: filters.has_parking || undefined,
+        has_aircon: filters.has_aircon || undefined,
+        is_pet_friendly: filters.is_pet_friendly || undefined,
+        has_outdoor_seating: filters.has_outdoor_seating || undefined,
+        has_indoor_seating: filters.has_indoor_seating || undefined,
+        has_restroom: filters.has_restroom || undefined,
+        has_bidet: filters.has_bidet || undefined,
+        has_non_dairy: filters.has_non_dairy || undefined,
+        has_decaf: filters.has_decaf || undefined,
+        is_work_friendly: filters.is_work_friendly || undefined,
         is_24_7: filters.is_24_7 || undefined,
-        isHalalCertified: filters.is_halal_certified || undefined,
+        open_now: filters.open_now || undefined,
+        is_halal_certified: filters.is_halal_certified || undefined,
         price_level: filters.price_level || undefined,
         coffee_style: filters.coffee_style || undefined,
         region: filters.region || undefined,
-        near_me: filters.near_me && userLocation ? { city: userLocation.city, region: userLocation.region } : undefined,
+        near_me:
+            filters.near_me && userLocation && (userLocation.city || userLocation.region)
+                ? { city: userLocation.city, region: userLocation.region }
+                : undefined,
         tags: filters.tags.length > 0 ? filters.tags : undefined,
         payment_methods:
             filters.payment_methods.length > 0
                 ? filters.payment_methods
                 : undefined,
-        sortBy,
         include_chains: filters.include_chains || undefined,
+        sort: sortBy,
+        limit: PAGE_SIZE,
     }), [debouncedSearch, filters, sortBy, userLocation])
 
-    // Fetch cafes function - defined early so it can be used in effects
-    const fetchCafes = useCallback(async (page: number) => {
-        if (isFetchingRef.current) return []
-        isFetchingRef.current = true
-        try {
-            const result = await getAllCafes(page, PAGE_SIZE, getFilterParams())
-            return result
-        } finally {
-            isFetchingRef.current = false
+    const requestCurrentPosition = useCallback(() => {
+        if (!navigator.geolocation) {
+            setLocationStatus("not_found")
+            return
         }
-    }, [getFilterParams])
+
+        setIsRequestingLocation(true)
+        navigator.geolocation.getCurrentPosition(
+            async (position) => {
+                const latitude = position.coords.latitude
+                const longitude = position.coords.longitude
+                setPermissionState("granted")
+                try {
+                    const location = await reverseGeocode(latitude, longitude)
+                    const city = location.city ?? undefined
+                    const region = location.region ?? undefined
+                    setUserLocation({ city, region, lat: latitude, lng: longitude })
+                    if (city || region) {
+                        setLocationStatus("found")
+                        if (!hasUserToggledLocation.current && !hasAutoEnabledNearMe.current) {
+                            hasAutoEnabledNearMe.current = true
+                            setFilters((prev) => ({ ...prev, near_me: true }))
+                        }
+                    } else {
+                        setLocationStatus("not_found")
+                    }
+                } catch (error) {
+                    console.error("Failed to get location:", error)
+                    setUserLocation({ lat: latitude, lng: longitude })
+                    setLocationStatus("not_found")
+                } finally {
+                    setIsRequestingLocation(false)
+                }
+            },
+            (error) => {
+                console.log("Location access denied")
+                if (error.code === 1) setPermissionState("denied")
+                setIsRequestingLocation(false)
+                setLocationStatus("not_found")
+            },
+            { timeout: 10000, maximumAge: 300000 }
+        )
+    }, [])
 
     // Location Detection - sets location and auto-enables near_me in one go
     useEffect(() => {
@@ -153,8 +240,13 @@ export default function CafesPageClient() {
             try {
                 const { city, region } = JSON.parse(cachedLocation)
                 if (city || region) {
-                    setUserLocation({ city, region })
+                    setUserLocation({ city, region, lat: null, lng: null })
                     setLocationStatus("found")
+                    setShowSkeleton(true)
+                    setCafes([])
+                    setHasMore(false)
+                    setNextCursor(null)
+                    setAsOf(null)
                     // Auto-enable near_me immediately when location is found
                     if (!hasUserToggledLocation.current && !hasAutoEnabledNearMe.current) {
                         hasAutoEnabledNearMe.current = true
@@ -167,106 +259,50 @@ export default function CafesPageClient() {
             }
         }
 
-        if (!navigator.geolocation) {
-            setLocationStatus("not_found")
-            return
-        }
+        requestCurrentPosition()
+    }, [requestCurrentPosition])
 
-        navigator.geolocation.getCurrentPosition(
-            async (position) => {
-                try {
-                    const response = await fetch(
-                        `https://nominatim.openstreetmap.org/reverse?lat=${position.coords.latitude}&lon=${position.coords.longitude}&format=json&addressdetails=1`,
-                        { headers: { "User-Agent": "Grounds Coffee App" } }
-                    )
-                    const data = await response.json()
-                    const city =
-                        data.address?.city ||
-                        data.address?.town ||
-                        data.address?.municipality ||
-                        data.address?.village
-                    const region = data.address?.state || data.address?.region
-                    if (city || region) {
-                        setUserLocation({ city, region })
-                        setLocationStatus("found")
-                        // Auto-enable near_me immediately when location is found
-                        if (!hasUserToggledLocation.current && !hasAutoEnabledNearMe.current) {
-                            hasAutoEnabledNearMe.current = true
-                            setFilters((prev) => ({ ...prev, near_me: true }))
-                        }
-                    } else {
-                        setLocationStatus("not_found")
-                    }
-                } catch (error) {
-                    console.error("Failed to get location:", error)
-                    setLocationStatus("not_found")
-                }
-            },
-            () => {
-                console.log("Location access denied")
-                setLocationStatus("not_found")
-            },
-            { timeout: 10000, maximumAge: 300000 }
-        )
-    }, [])
-
-    // Initial fetch - runs AFTER location is determined AND near_me is potentially set
-    useEffect(() => {
-        if (initializedRef.current) return
-        if (locationStatus === "loading") return
-        
-        // Use setTimeout to allow React to process the filter state update
-        initializedRef.current = true
-        setLoading(true)
-
-        setTimeout(() => {
-            fetchCafes(1)
-                .then((data) => {
-                    setCafes(data)
-                    setHasMore(data.length === PAGE_SIZE)
-                })
-                .catch((error) => {
-                    console.error("Failed to fetch cafes:", error)
-                    setLoadError(true)
-                })
-                .finally(() => {
-                    setLoading(false)
-                })
-        }, 0)
-    }, [locationStatus, fetchCafes])
-
-    // Handle filter changes - refetch page 1
-    const handleFilterChange = useCallback(() => {
-        if (!initializedRef.current || locationStatus === "loading") return
-
-        fetchVersionRef.current += 1
-        const version = fetchVersionRef.current
-        setCurrentPage(1)
+    // Fetch the first page for the current filters and location. Runs after
+    // location is determined so an auto-enabled near_me filter is included.
+    const fetchFirstPage = useCallback(() => {
+        const version = ++fetchVersionRef.current
         setLoadError(false)
         setIsLoadingMore(false)
+        setNextCursor(null)
+        setAsOf(null)
 
-        fetchCafes(1)
-            .then((data) => {
+        listCafes(buildListParams())
+            .then((page) => {
                 if (version !== fetchVersionRef.current) return
-                setCafes(data)
-                setHasMore(data.length === PAGE_SIZE)
+                setCafes(page.cafes)
+                setAnimateCards(true)
+                setHasFetchedClientPage(true)
+                setHasMore(page.hasMore)
+                setNextCursor(page.nextCursor)
+                setAsOf(page.asOf)
             })
             .catch((error) => {
                 if (version !== fetchVersionRef.current) return
                 console.error("Failed to fetch cafes:", error)
+                setHasFetchedClientPage(true)
                 setLoadError(true)
                 setHasMore(false)
             })
-    }, [fetchCafes, locationStatus])
+            .finally(() => {
+                if (version !== fetchVersionRef.current) return
+                setShowSkeleton(false)
+            })
+    }, [buildListParams])
 
-    // Watch for filter changes
     useEffect(() => {
-        handleFilterChange()
-    }, [handleFilterChange, debouncedSearch, sortBy, filters.has_wifi, filters.has_smoking, filters.has_sockets, filters.has_parking,
-        filters.has_aircon, filters.is_pet_friendly, filters.has_outdoor_seating, filters.has_indoor_seating,
-        filters.has_restroom, filters.has_bidet, filters.has_non_dairy, filters.has_decaf, filters.is_work_friendly,
-        filters.is_24_7, filters.is_halal_certified, filters.price_level, filters.coffee_style, filters.region,
-        filters.near_me, filters.tags, filters.payment_methods, filters.include_chains])
+        if (locationStatus === "loading") return
+        fetchFirstPage()
+    }, [fetchFirstPage, locationStatus])
+
+    useEffect(() => {
+        if (!hasFetchedClientPage) return
+        document.getElementById(CAFES_SAVED_LOCATION_STYLE_ID)?.remove()
+    }, [hasFetchedClientPage])
 
     // Simple list - no virtualization needed for typical cafe lists
     // Reset scroll position when cafes change (filter applied)
@@ -278,28 +314,38 @@ export default function CafesPageClient() {
 
     // Load more function
     const loadMore = useCallback(async () => {
-        if (isLoadingMore || !hasMore) return
+        if (isLoadingMore || !nextCursor) return
 
         setIsLoadingMore(true)
-        const pageToFetch = currentPage + 1
         const version = fetchVersionRef.current
 
         try {
-            const fetchedCafes = await getAllCafes(pageToFetch, PAGE_SIZE, getFilterParams())
+            const page = await listCafes({
+                ...buildListParams(),
+                cursor: nextCursor,
+                as_of: filters.open_now && asOf ? asOf : undefined,
+            })
             if (version !== fetchVersionRef.current) return
 
-            setCafes((prev) => [...prev, ...fetchedCafes])
-            setCurrentPage(pageToFetch)
-            setHasMore(fetchedCafes.length === PAGE_SIZE)
+            setCafes((prev) => {
+                const existingIds = new Set(prev.map((cafe) => cafe.id))
+                return [
+                    ...prev,
+                    ...page.cafes.filter((cafe) => !existingIds.has(cafe.id)),
+                ]
+            })
+            setNextCursor(page.nextCursor)
+            setHasMore(page.hasMore)
+            setAsOf(page.asOf ?? asOf)
         } catch (error) {
             if (version !== fetchVersionRef.current) return
             console.error("Failed to fetch more cafes:", error)
             setLoadError(true)
             setHasMore(false)
         } finally {
-            setIsLoadingMore(false)
+            if (version === fetchVersionRef.current) setIsLoadingMore(false)
         }
-    }, [currentPage, hasMore, isLoadingMore, getFilterParams])
+    }, [asOf, buildListParams, filters.open_now, isLoadingMore, nextCursor])
 
     // Infinite scroll with IntersectionObserver
     useEffect(() => {
@@ -375,8 +421,12 @@ export default function CafesPageClient() {
     const cafesWithOpenStatus = useMemo(
         () =>
             cafes.map((cafe) => ({
-                cafe,
-                openStatus: isOpenNow(cafe.operating_hours),
+                cafe: {
+                    ...cafe,
+                    is_hidden_gem: cafe.is_hidden_gem ?? false,
+                    is_chain: cafe.is_chain ?? false,
+                },
+                openStatus: isOpenNowInManila(cafe.operating_hours),
             })),
         [cafes]
     )
@@ -436,8 +486,24 @@ export default function CafesPageClient() {
                         <option value='rating'>Highest Rated</option>
                         <option value='reviews'>Most Reviewed</option>
                     </select>
-                    <RandomCafeButton cafes={cafes} />
-                    {userLocation && (
+                    <RandomCafeButton
+                        cafes={cafes}
+                        locationState={{
+                            location: {
+                                city: userLocation?.city ?? null,
+                                region: userLocation?.region ?? null,
+                                lat: userLocation?.lat ?? null,
+                                lng: userLocation?.lng ?? null,
+                            },
+                            loading:
+                                locationStatus === "loading" ||
+                                isRequestingLocation,
+                            error: locationStatus === "not_found",
+                            permissionState,
+                            refresh: requestCurrentPosition,
+                        }}
+                    />
+                    {userLocation && (userLocation.city || userLocation.region) && (
                         <motion.div
                             initial={{ opacity: 0, y: -10 }}
                             animate={{ opacity: 1, y: 0 }}
@@ -699,109 +765,139 @@ export default function CafesPageClient() {
 
             {/* Content */}
             <div id='cafes-list' className='flex flex-col'>
-                <AnimatePresence mode='popLayout'>
-                    {loading ? (
-                        Array.from({ length: 4 }).map((_, i) => (
-                            <div
-                                key={i}
-                                className='py-4 px-6 bg-background shadow-lg shadow-black/10 rounded-xl flex flex-col-reverse md:flex-row gap-4 md:gap-0'
-                            >
-                                <div className='flex-1 flex flex-col md:pr-24 gap-4'>
-                                    <div className='flex flex-col gap-2'>
-                                        <div className='h-8 w-64 bg-text/10 rounded-lg animate-pulse' />
-                                        <div className='h-4 w-40 bg-text/5 rounded-lg animate-pulse' />
-                                    </div>
-                                    <div className='flex gap-2'>
-                                        <div className='h-6 w-12 bg-text/5 rounded-full animate-pulse' />
-                                        <div className='h-6 w-20 bg-text/5 rounded-full animate-pulse' />
-                                    </div>
-                                    <div className='h-24 w-full bg-text/5 rounded-lg animate-pulse mt-2' />
-                                </div>
-                                <div className='flex-1 aspect-square md:aspect-auto bg-text/10 rounded-2xl animate-pulse' />
-                            </div>
-                        ))
-                    ) : cafes.length > 0 ? (
-                        <>
-                            {/* Simple list rendering */}
-                            {cafesWithOpenStatus.map(({ cafe, openStatus }, index) => (
-                                <div key={cafe.id} className='pb-6'>
-                                    <AnimatedCafeCard
-                                        cafe={cafe}
-                                        openStatus={openStatus}
-                                        animationDelay={index}
-                                        onClick={handleCafeCardClick}
-                                    />
-                                </div>
-                            ))}
-
-                            {/* Loading more indicator */}
-                            {isLoadingMore && (
-                                <div className='py-4 px-6 bg-background/70 border border-text/10 rounded-xl flex flex-col-reverse md:flex-row gap-4 md:gap-0'>
-                                    <div className='flex-1 flex flex-col md:pr-24 gap-4'>
-                                        <div className='flex flex-col gap-2'>
-                                            <div className='h-8 w-64 bg-text/10 rounded-lg animate-pulse' />
-                                            <div className='h-4 w-40 bg-text/5 rounded-lg animate-pulse' />
-                                        </div>
-                                        <div className='flex gap-2'>
-                                            <div className='h-6 w-12 bg-text/5 rounded-full animate-pulse' />
-                                            <div className='h-6 w-20 bg-text/5 rounded-full animate-pulse' />
-                                        </div>
-                                        <div className='h-24 w-full bg-text/5 rounded-lg animate-pulse mt-2' />
-                                    </div>
-                                    <div className='flex-1 aspect-square md:aspect-auto bg-text/10 rounded-2xl animate-pulse' />
-                                </div>
-                            )}
-
-                            {/* Sentinel for infinite scroll */}
-                            <div ref={sentinelRef} className='h-4' />
-
-                            {/* Load error */}
-                            {loadError && !isLoadingMore && (
-                                <div className='flex flex-col items-center justify-center py-8 gap-3'>
-                                    <p className='text-sm text-text/60'>Failed to load more cafes</p>
+                <div data-cafes-server-loading className={showSkeleton ? undefined : "hidden"}>
+                    <CafesListSkeleton />
+                </div>
+                <div data-cafes-server-list>
+                    {showSkeleton ? null : (
+                    <AnimatePresence mode='popLayout'>
+                        {loadError && cafes.length === 0 ? (
+                                <div className='flex flex-col items-center justify-center py-20 text-center gap-3'>
+                                    <p className='text-xl font-medium'>
+                                        Failed to load cafes
+                                    </p>
+                                    <p className='text-text/50'>
+                                        Check your connection and try again.
+                                    </p>
                                     <button
                                         onClick={() => {
                                             setLoadError(false)
-                                            setHasMore(true)
-                                            loadMore()
+                                            fetchFirstPage()
                                         }}
-                                        className='text-sm text-accent hover:underline'
+                                        className='mt-2 text-sm font-bold text-secondary hover:underline cursor-pointer'
                                     >
                                         Try again
                                     </button>
                                 </div>
-                            )}
+                            ) : cafes.length > 0 ? (
+                                <>
+                                    {/* Simple list rendering */}
+                                    {cafesWithOpenStatus.map(
+                                        ({ cafe, openStatus }, index) => (
+                                            <div key={cafe.id} className='pb-6'>
+                                                {animateCards ? (
+                                                    <AnimatedCafeCard
+                                                        cafe={cafe}
+                                                        openStatus={openStatus}
+                                                        animationDelay={index}
+                                                        onClick={handleCafeCardClick}
+                                                    />
+                                                ) : (
+                                                    <CafeCard
+                                                        cafe={cafe}
+                                                        openStatus={openStatus}
+                                                        onClick={handleCafeCardClick}
+                                                    />
+                                                )}
+                                            </div>
+                                        )
+                                    )}
 
-                            {/* End of list */}
-                            {!hasMore && cafes.length > 0 && !isLoadingMore && (
-                                <p className='text-center text-text/40 py-4 text-sm'>
-                                    You have reached the end
-                                </p>
+                                    {/* Loading more indicator */}
+                                    {isLoadingMore && (
+                                        <div className='py-4 px-6 bg-background/70 border border-text/10 rounded-xl flex flex-col-reverse md:flex-row gap-4 md:gap-0'>
+                                            <div className='flex-1 flex flex-col md:pr-24 gap-4'>
+                                                <div className='flex flex-col gap-2'>
+                                                    <div className='h-8 w-64 bg-text/10 rounded-lg animate-pulse' />
+                                                    <div className='h-4 w-40 bg-text/5 rounded-lg animate-pulse' />
+                                                </div>
+                                                <div className='flex gap-2'>
+                                                    <div className='h-6 w-12 bg-text/5 rounded-full animate-pulse' />
+                                                    <div className='h-6 w-20 bg-text/5 rounded-full animate-pulse' />
+                                                </div>
+                                                <div className='h-24 w-full bg-text/5 rounded-lg animate-pulse mt-2' />
+                                            </div>
+                                            <div className='flex-1 aspect-square md:aspect-auto bg-text/10 rounded-2xl animate-pulse' />
+                                        </div>
+                                    )}
+
+                                    {/* Sentinel for infinite scroll */}
+                                    <div ref={sentinelRef} className='h-4' />
+
+                                    {/* Load error */}
+                                    {loadError && !isLoadingMore && (
+                                        <div className='flex flex-col items-center justify-center py-8 gap-3'>
+                                            <p className='text-sm text-text/60'>
+                                                Failed to load more cafes
+                                            </p>
+                                            <button
+                                                onClick={() => {
+                                                    setLoadError(false)
+                                                    if (nextCursor) {
+                                                        setHasMore(true)
+                                                        loadMore()
+                                                    } else {
+                                                        fetchFirstPage()
+                                                    }
+                                                }}
+                                                className='text-sm text-accent hover:underline'
+                                            >
+                                                Try again
+                                            </button>
+                                        </div>
+                                    )}
+
+                                    {/* End of list */}
+                                    {!hasMore &&
+                                        cafes.length > 0 &&
+                                        !isLoadingMore && (
+                                            <p className='text-center text-text/40 py-4 text-sm'>
+                                                You have reached the end
+                                            </p>
+                                        )}
+                                </>
+                            ) : (
+                                <motion.div
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    className='flex flex-col items-center justify-center py-20 text-center gap-2'
+                                >
+                                    <p className='text-xl font-medium'>
+                                        No cafes found
+                                    </p>
+                                    <p className='text-text/50'>
+                                        Try adjusting your filters or search
+                                        terms.
+                                    </p>
+                                    <button
+                                        onClick={() => {
+                                            setSearch("")
+                                            hasUserToggledLocation.current = false
+                                            hasAutoEnabledNearMe.current = false
+                                            setFilters(INITIAL_FILTERS)
+                                        }}
+                                        className='mt-4 text-sm font-bold text-secondary hover:underline cursor-pointer'
+                                    >
+                                        Clear all filters
+                                    </button>
+                                </motion.div>
                             )}
-                        </>
-                    ) : (
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            className='flex flex-col items-center justify-center py-20 text-center gap-2'
-                        >
-                            <p className='text-xl font-medium'>No cafes found</p>
-                            <p className='text-text/50'>Try adjusting your filters or search terms.</p>
-                            <button
-                                onClick={() => {
-                                    setSearch("")
-                                    hasUserToggledLocation.current = false
-                                    hasAutoEnabledNearMe.current = false
-                                    setFilters(INITIAL_FILTERS)
-                                }}
-                                className='mt-4 text-sm font-bold text-secondary hover:underline cursor-pointer'
-                            >
-                                Clear all filters
-                            </button>
-                        </motion.div>
+                    </AnimatePresence>
                     )}
-                </AnimatePresence>
+                </div>
             </div>
+
+            <CityChipRow heading='Browse by city' cities={cities} />
         </section>
     )
 }

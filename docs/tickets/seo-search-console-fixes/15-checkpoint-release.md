@@ -19,8 +19,8 @@
 **Seams:** the live site.
 
 **Tracker:** https://git.ranio.xyz/groundsph/www/issues/176
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** in_progress
 
 - [ ] [inspect] The stage passes review, root tests in both time zones, lint, build and the API checks
 - [ ] [inspect] Live, without cookies: `/cafes` has cafe and city links, a city page has cards, `/sitemap.xml` has no duplicate city, and the CDO variant redirects

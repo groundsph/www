@@ -16,7 +16,7 @@ import {
 import Image from "next/image"
 import { CafeWithRatings } from "@/utils/types/extra"
 import { getNearbyCafes, pickRandomCafe, formatDistance } from "@/utils/geo"
-import { useUserLocation } from "@/hooks/useUserLocation"
+import { useUserLocation, type PermissionState } from "@/hooks/useUserLocation"
 import { useHaptics } from "@/hooks/useHaptics"
 import { getCafeThumbnailUrl, getPriceLevel, isOpenNow } from "@/utils/extras"
 import { getAllCafes } from "@/app/api/actions/cafe"
@@ -30,9 +30,23 @@ import {
 import { formatPaymentMethods } from "@/utils/payment-methods"
 import { getCafeAmenities } from "@/utils/cafe-amenities"
 
+export interface RandomCafeLocationState {
+    location: {
+        city: string | null
+        region: string | null
+        lat: number | null
+        lng: number | null
+    }
+    loading: boolean
+    error: boolean
+    permissionState: PermissionState
+    refresh: () => void
+}
+
 interface RandomCafeButtonProps {
     cafes?: CafeWithRatings[]
     variant?: "default" | "hero"
+    locationState?: RandomCafeLocationState
 }
 
 type CafeWithDistance = CafeWithRatings & { distance: number }
@@ -54,17 +68,18 @@ function seededRandom(seed: number): () => number {
     }
 }
 
-export default function RandomCafeButton({
+function RandomCafeButtonContent({
     cafes: propCafes,
     variant = "default",
-}: RandomCafeButtonProps) {
+    locationState,
+}: RandomCafeButtonProps & { locationState: RandomCafeLocationState }) {
     const {
         location,
         loading: locationLoading,
         error: locationError,
         permissionState,
         refresh: refreshLocation,
-    } = useUserLocation()
+    } = locationState
     const { trigger } = useHaptics()
     const { weather, isLoading: isWeatherLoading, setLocation: setWeatherLocation } =
         useWeather()
@@ -538,5 +553,44 @@ export default function RandomCafeButton({
                 )}
             </AnimatePresence>
         </>
+    )
+}
+
+function HookLocationRandomCafeButton({
+    cafes,
+    variant = "default",
+}: Omit<RandomCafeButtonProps, "locationState">) {
+    const { location, loading, error, permissionState, refresh } =
+        useUserLocation()
+    return (
+        <RandomCafeButtonContent
+            cafes={cafes}
+            variant={variant}
+            locationState={{
+                location,
+                loading,
+                error: error !== null,
+                permissionState,
+                refresh,
+            }}
+        />
+    )
+}
+
+export default function RandomCafeButton(props: RandomCafeButtonProps) {
+    if (props.locationState) {
+        return (
+            <RandomCafeButtonContent
+                cafes={props.cafes}
+                variant={props.variant}
+                locationState={props.locationState}
+            />
+        )
+    }
+    return (
+        <HookLocationRandomCafeButton
+            cafes={props.cafes}
+            variant={props.variant}
+        />
     )
 }

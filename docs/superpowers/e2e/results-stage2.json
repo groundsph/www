@@ -1,0 +1,188 @@
+{
+  "generated_at": "2026-12-31T16:14:12Z",
+  "branch": "feat/seo-search-console-fixes-s2",
+  "commit": "3616b73f",
+  "environment": {
+    "api": "http://127.0.0.1:3101",
+    "web": "http://127.0.0.1:3121",
+    "database": "gph-dev (from .env.local)",
+    "cookieless_assertions": "plain curl GET, no cookies, no JavaScript",
+    "browser": "agent-browser headless Chromium, explicit session www-seo-e2e-last"
+  },
+  "flows": {
+    "cafes-cookieless": {
+      "status": "pass",
+      "request": "GET http://127.0.0.1:3121/cafes",
+      "http_status": 200,
+      "html_bytes": 138353,
+      "assertions": [
+        {
+          "name": "cafe links with data-cafe-slug",
+          "pass": true,
+          "expected": "10 cards with matching hrefs",
+          "observed": "10 cards; 10 href=\"/cafes/<slug>\" matching slug set"
+        },
+        {
+          "name": "no opacity:0 on card elements",
+          "pass": true,
+          "expected": "0 cards dimmed",
+          "observed": "0/10 card <a> tags have opacity/style; browser computed cardsWithOpacityZero=0"
+        },
+        {
+          "name": "no /menu links in empty-menu state",
+          "pass": true,
+          "expected": "0",
+          "observed": "0 href*=/menu; stage-14-no-menu-cafe card has none"
+        },
+        {
+          "name": "Browse by city row links every city landing page",
+          "pass": true,
+          "expected": "all 6 canonical city pages",
+          "observed": "6 chips: benguet/baguio, cebu/cebu-city, metro-manila/makati, misamis-oriental/cagayan-de-oro, misamis-oriental/opol, misamis-oriental/tagoloan (matches sitemap)"
+        },
+        {
+          "name": "no Nominatim/OSM network requests",
+          "pass": true,
+          "expected": 0,
+          "observed": "33 requests; 0 matches for nominatim/openstreetmap/overpass/osm"
+        }
+      ],
+      "differences_from_committed": [
+        "HTML 137992 -> 138353 bytes (+361); same slugs, order, chips and card assertions",
+        "web port 3120 -> 3121; commit 79558dd0 -> 3616b73f",
+        "headers include Link: </>; rel=preconnect; crossorigin=\"\"",
+        "added headless network log check; screenshot not refreshed (CDP Page.captureScreenshot timed out)"
+      ],
+      "evidence": [
+        "/tmp/www-seo-e2e-last/cafes-cookieless.md",
+        "/tmp/www-seo-e2e-last/cafes.html",
+        "/tmp/www-seo-e2e-last/cafes.headers.txt",
+        "/tmp/www-seo-e2e-last/cafes.network.json"
+      ]
+    },
+    "city-landing-cookieless": {
+      "status": "pass",
+      "request": "GET http://127.0.0.1:3121/cafes/location/misamis-oriental/cagayan-de-oro",
+      "http_status": 200,
+      "html_bytes": 88880,
+      "assertions": [
+        {
+          "name": "canonical city page 200",
+          "pass": true,
+          "expected": 200,
+          "observed": 200
+        },
+        {
+          "name": "lists every cafe as a card linking to it",
+          "pass": true,
+          "expected": "3 fixture cafes",
+          "observed": "stage-11-alpha-roast, stage-11-beta-brew, stage-11-gamma-cup; names present"
+        },
+        {
+          "name": "lede counts accurate",
+          "pass": true,
+          "expected": "3 cafes, 2 wifi, 2 outlets, 1 work-friendly, 2 pet-friendly",
+          "observed": "3 cafes, 2 WiFi, 2 power outlets, 1 work-friendly, 2 pet-friendly"
+        },
+        {
+          "name": "province other-city chips Opol and Tagoloan",
+          "pass": true,
+          "expected": [
+            "/cafes/location/misamis-oriental/opol",
+            "/cafes/location/misamis-oriental/tagoloan"
+          ],
+          "observed": "both present"
+        },
+        {
+          "name": "one-cafe city noindex",
+          "pass": true,
+          "expected": "noindex meta",
+          "observed": "/cafes/location/misamis-oriental/tagoloan 200, <meta name=\"robots\" content=\"noindex, nofollow\"/>",
+          "http_status": 200
+        },
+        {
+          "name": "unknown city 404",
+          "pass": true,
+          "expected": 404,
+          "observed": 404,
+          "url": "/cafes/location/misamis-oriental/not-a-real-city"
+        },
+        {
+          "name": "canonical page indexable and canonical",
+          "pass": true,
+          "expected": "index,follow + canonical",
+          "observed": "meta robots index, follow; canonical https://localhost:3000/cafes/location/misamis-oriental/cagayan-de-oro"
+        },
+        {
+          "name": "no Nominatim/OSM network requests",
+          "pass": true,
+          "expected": 0,
+          "observed": "33 requests; 0 matches for nominatim/openstreetmap/overpass/osm"
+        }
+      ],
+      "differences_from_committed": [
+        "canonical HTML 88519 -> 88880 bytes (+361); unknown city 16244 -> 16528 bytes (+284)",
+        "web port 3120 -> 3121; commit 79558dd0 -> 3616b73f",
+        "added headless network log check; screenshot not refreshed (CDP timeout)"
+      ],
+      "evidence": [
+        "/tmp/www-seo-e2e-last/city-landing-cookieless.md",
+        "/tmp/www-seo-e2e-last/city.html",
+        "/tmp/www-seo-e2e-last/tagoloan.html",
+        "/tmp/www-seo-e2e-last/unknown.html",
+        "/tmp/www-seo-e2e-last/city.network.json"
+      ]
+    },
+    "city-variant-redirect": {
+      "status": "pass",
+      "request": "GET http://127.0.0.1:3121/cafes/location/misamis-oriental/cagayan-de-oro-city",
+      "http_status": 301,
+      "location": "/cafes/location/misamis-oriental/cagayan-de-oro",
+      "assertions": [
+        {
+          "name": "variant slug status 301",
+          "pass": true,
+          "expected": 301,
+          "observed": 301
+        },
+        {
+          "name": "Location header canonical",
+          "pass": true,
+          "expected": "/cafes/location/misamis-oriental/cagayan-de-oro",
+          "observed": "/cafes/location/misamis-oriental/cagayan-de-oro"
+        },
+        {
+          "name": "headless browser lands on canonical page with same cafes",
+          "pass": true,
+          "expected": "canonical URL + 3 cafe slugs",
+          "observed": "http://127.0.0.1:3121/cafes/location/misamis-oriental/cagayan-de-oro; slugs stage-11-alpha-roast, stage-11-beta-brew, stage-11-gamma-cup"
+        },
+        {
+          "name": "sitemap contains canonical city URL once",
+          "pass": true,
+          "expected": 1,
+          "observed": 1
+        },
+        {
+          "name": "sitemap has no cagayan-de-oro-city entry",
+          "pass": true,
+          "expected": 0,
+          "observed": 0
+        }
+      ],
+      "differences_from_committed": [
+        "sitemap unchanged at 8146 bytes and 46 loc entries; same 301 and Location header",
+        "web port 3120 -> 3121; commit 79558dd0 -> 3616b73f",
+        "screenshot not refreshed (CDP timeout)"
+      ],
+      "evidence": [
+        "/tmp/www-seo-e2e-last/city-variant-redirect.md",
+        "/tmp/www-seo-e2e-last/sitemap.xml",
+        "/tmp/www-seo-e2e-last/variant.headers.txt",
+        "/tmp/www-seo-e2e-last/variant.network.json"
+      ]
+    }
+  },
+  "overall": "pass",
+  "seeded_rows": []
+}

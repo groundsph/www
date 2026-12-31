@@ -135,7 +135,6 @@ mock.module("@/db", () => ({
     },
 }))
 
-const { default: sitemap } = await import("@/app/sitemap")
 const { checkSubscriptions } = await import(
     "@/app/api/cron/daily/check-subscriptions/logic"
 )
@@ -157,55 +156,6 @@ describe("ticket 15 batch references the user table, not profiles", () => {
                 expect(source).not.toMatch(pattern)
             }
         }
-    })
-})
-
-describe("sitemap cutover", () => {
-    it("lists the same profile URLs from the authentication user table", async () => {
-        const updatedAt = new Date("2026-12-01T12:00:00.000Z")
-        const nullUsernameUpdatedAt = new Date("2026-11-15T12:00:00.000Z")
-        respond = (record) => {
-            if (record.kind === "select" && record.from === authUser) {
-                return [
-                    { username: "alice", updatedAt },
-                    { username: "bob", updatedAt },
-                    { username: null, updatedAt: nullUsernameUpdatedAt },
-                ]
-            }
-            return []
-        }
-
-        const entries = await sitemap()
-        const profileEntries = entries.filter((entry) =>
-            new URL(entry.url).pathname.startsWith("/profile/")
-        )
-
-        expect(
-            profileEntries.map((entry) => new URL(entry.url).pathname)
-        ).toEqual(["/profile/alice", "/profile/bob"])
-        expect(profileEntries[0].lastModified).toEqual(updatedAt)
-        expect(profileEntries[0].changeFrequency).toBe("weekly")
-        expect(profileEntries[0].priority).toBe(0.4)
-
-        const userQuery = records.find(
-            (record) => record.kind === "select" && record.from === authUser
-        )
-        expect(userQuery).toBeDefined()
-        expect(tableName(userQuery!.from)).toBe("user")
-
-        const queriedTables = records
-            .filter((record) => record.kind === "select" && record.from)
-            .map((record) => tableName(record.from))
-        expect(queriedTables).toContain("user")
-        expect(queriedTables).not.toContain("profiles")
-
-        const compiled = new PgDialect().sqlToQuery(
-            userQuery!.whereCondition as never
-        )
-        expect(compiled.sql).toContain("profile_completed")
-        expect(compiled.sql).toContain("is_private")
-        expect(compiled.params).toContain(true)
-        expect(compiled.params).toContain(false)
     })
 })
 
