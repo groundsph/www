@@ -16,7 +16,6 @@ import {
     userBadges,
 } from "@/db/schema"
 import { getDatabase } from "../db"
-import { refreshUserWidgetSnapshots } from "../widgets/refresh"
 import { ApiError } from "../contract/errors"
 import { isActiveSupporterRow } from "../supporters"
 import { isStaffRole, type Viewer } from "../identity"
@@ -31,7 +30,22 @@ import {
     parseListQuery,
     type ParsedListQuery,
 } from "../query"
-import { earnedBadgeNames } from "../manage/badge-rules"
+import {
+    BADGE_NAME,
+    earnedBadgeNames,
+    type BadgeName,
+} from "../manage/badge-rules"
+import {
+    appStoreAppTransactionRejectionReason,
+    appStoreVerificationOptionsFor,
+    parseAppStoreAppTransaction,
+    type AppStoreAppTransaction,
+    type EntitlementOptions,
+} from "../entitlements"
+import {
+    awardBadgeByName,
+    type AwardBadgeByNameResult,
+} from "./badge-awards"
 import type { RouteRegistrar } from "./types"
 
 const UUID_RE =
@@ -319,6 +333,16 @@ const badgeListResponseSchema = t.Object({
     badges: t.Array(badgeAssignmentSchema),
     page: pageSchema,
     awarded_badges: t.Array(t.String()),
+})
+
+const badgeAwardResponseSchema = t.Object({
+    badge: badgeDefinitionSchema,
+    awarded: t.Boolean(),
+    awarded_at: nullableString,
+})
+
+const iosTesterBodySchema = t.Object({
+    signed_app_transaction: t.String({ minLength: 1, maxLength: 16384 }),
 })
 
 const regionResponseSchema = t.Object({
@@ -1014,34 +1038,8 @@ async function runBadgeSweep(userId: string): Promise<string[]> {
 
     const awarded: string[] = []
     for (const name of earned) {
-        const [definition] = await db
-            .select({ id: badgeDefinitions.id })
-            .from(badgeDefinitions)
-            .where(eq(badgeDefinitions.name, name))
-            .limit(1)
-        if (!definition) continue
-        const inserted = await db
-            .insert(userBadges)
-            .values({
-                userId,
-                badgeId: definition.id,
-                awardedAt: new Date(),
-            })
-            .onConflictDoNothing({
-                target: [userBadges.userId, userBadges.badgeId],
-            })
-            .returning({ id: userBadges.id })
-        if (inserted.length > 0) awarded.push(name)
-    }
-    if (awarded.length > 0) {
-        try {
-            await refreshUserWidgetSnapshots({
-                userId,
-                kinds: ["journey"],
-            })
-        } catch (error) {
-            console.error("[api] widget snapshot refresh failed", error)
-        }
+        const result = await awardBadgeByName(userId, name)
+        if (result.ok && result.awarded) awarded.push(name)
     }
     return awarded
 }
@@ -1105,7 +1103,37 @@ async function listBadges(userId: string, parsed: ParsedListQuery) {
     }
 }
 
-export function registerRecordRoutes(app: RouteRegistrar) {
+function toBadgeAwardResponse(
+    result: AwardBadgeByNameResult,
+    name: BadgeName,
+) {
+    if (!result.ok) {
+        throw new ApiError("internal_error", {
+            message: `The ${name} badge definition is missing.`,
+        })
+    }
+    return {
+        badge: {
+            id: result.badge.id,
+            name: result.badge.name,
+            description: result.badge.description,
+            image_url: result.badge.imageUrl,
+            category: result.badge.category,
+            rarity: result.badge.rarity,
+            metadata: result.badge.metadata,
+            created_at: iso(result.badge.createdAt),
+        },
+        awarded: result.awarded,
+        awarded_at: iso(result.awardedAt),
+    }
+}
+
+export function registerRecordRoutes(
+    app: RouteRegistrar,
+    options: EntitlementOptions = {},
+) {
+    const appStoreVerificationOptions = appStoreVerificationOptionsFor(options)
+
     app.get(
         apiPath("/me/submissions"),
         async ({
@@ -1291,6 +1319,83 @@ export function registerRecordRoutes(app: RouteRegistrar) {
             detail: {
                 tags: ["me"],
                 summary: "Run the caller's badge sweep and list earned badges",
+            },
+        },
+    )
+
+    app.post(
+        apiPath("/me/badges/eye-spy"),
+        async ({ viewer }: { viewer: Viewer | null }) => {
+            const current = requireViewer(viewer)
+            const result = await awardBadgeByName(
+                current.id,
+                BADGE_NAME.EYE_SPY,
+            )
+            return toBadgeAwardResponse(result, BADGE_NAME.EYE_SPY)
+        },
+        {
+            auth: "session",
+            response: { 200: badgeAwardResponseSchema },
+            detail: {
+                tags: ["me"],
+                summary:
+                    "Give the caller the Eye Spy badge for opening the map",
+                description:
+                    "Takes no body. Returns the badge and whether this call created the award; repeats change nothing and keep the first awarded_at. Answers 500 internal_error and gives nothing when the Eye Spy badge definition is missing. An award refreshes the caller's Cafe Journey widget data.",
+            },
+        },
+    )
+
+    app.post(
+        apiPath("/me/badges/ios-tester"),
+        async ({
+            viewer,
+            body,
+        }: {
+            viewer: Viewer | null
+            body: { signed_app_transaction: string }
+        }) => {
+            const current = requireViewer(viewer)
+            let transaction: AppStoreAppTransaction
+            try {
+                transaction = parseAppStoreAppTransaction(
+                    body.signed_app_transaction,
+                    appStoreVerificationOptions,
+                )
+            } catch (error) {
+                if (error instanceof ApiError && error.code === "unauthenticated") {
+                    throw new ApiError("forbidden", {
+                        message:
+                            "The App Store app transaction is not accepted for GroundsPH.",
+                        details: { reason: "invalid_signature" },
+                    })
+                }
+                throw error
+            }
+            const rejection = appStoreAppTransactionRejectionReason(transaction)
+            if (rejection !== null) {
+                throw new ApiError("forbidden", {
+                    message:
+                        "The App Store app transaction is not accepted for GroundsPH.",
+                    details: { reason: rejection },
+                })
+            }
+            const result = await awardBadgeByName(
+                current.id,
+                BADGE_NAME.IOS_TESTER,
+            )
+            return toBadgeAwardResponse(result, BADGE_NAME.IOS_TESTER)
+        },
+        {
+            auth: "session",
+            body: iosTesterBodySchema,
+            response: { 200: badgeAwardResponseSchema },
+            detail: {
+                tags: ["me"],
+                summary:
+                    "Give the caller the iOS Tester badge for a TestFlight install",
+                description:
+                    "Accepts Apple's signed app transaction as signed_app_transaction. The badge is given only when Apple's signature is valid, the transaction is for com.groundsph.app and its environment is Sandbox; Apple's app transaction names the environment in receiptType or environment, and every one present must say Sandbox. Anything else answers 403 forbidden with details.reason invalid_signature, bundle_id_mismatch or environment_mismatch and gives nothing. Returns the badge and whether this call created the award; repeats change nothing and keep the first awarded_at. Answers 500 internal_error and gives nothing when the iOS Tester badge definition is missing. An award refreshes the caller's Cafe Journey widget data.",
             },
         },
     )

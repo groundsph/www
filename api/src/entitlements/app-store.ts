@@ -69,11 +69,40 @@ export interface AppStoreNotification {
     transaction: AppStoreTransaction | null
 }
 
+export interface AppStoreAppTransaction {
+    bundleId: string | null
+    /** Apple's `receiptType` field as sent, or undefined when absent. */
+    receiptType: unknown
+    /** Apple's `environment` field as sent, or undefined when absent. */
+    environment: unknown
+}
+
 export type AppStoreRejectionReason =
     | "bundle_id_mismatch"
     | "product_mismatch"
     | "environment_mismatch"
     | "missing_transaction"
+
+export type AppStoreAppTransactionRejectionReason = Extract<
+    AppStoreRejectionReason,
+    "bundle_id_mismatch" | "environment_mismatch"
+>
+
+export function appStoreAppTransactionRejectionReason(
+    transaction: AppStoreAppTransaction,
+): AppStoreAppTransactionRejectionReason | null {
+    if (transaction.bundleId !== APP_STORE_BUNDLE_ID) {
+        return "bundle_id_mismatch"
+    }
+    const environments = [transaction.receiptType, transaction.environment].filter(
+        (value) => value !== undefined,
+    )
+    if (environments.length === 0) return "environment_mismatch"
+    if (!environments.every((value) => value === "Sandbox")) {
+        return "environment_mismatch"
+    }
+    return null
+}
 
 export function appStoreTransactionRejectionReason(
     transaction: AppStoreTransaction,
@@ -372,6 +401,18 @@ export function parseAppStoreTransaction(
     options: AppStoreVerificationOptions = {},
 ): AppStoreTransaction {
     return parseTransaction(signedTransaction, options)
+}
+
+export function parseAppStoreAppTransaction(
+    signedAppTransaction: string,
+    options: AppStoreVerificationOptions = {},
+): AppStoreAppTransaction {
+    const payload = verifyAppStoreJws(signedAppTransaction, options)
+    return {
+        bundleId: optionalString(payload, "bundleId"),
+        receiptType: payload.receiptType,
+        environment: payload.environment,
+    }
 }
 
 export function parseAppStoreNotification(

@@ -13,9 +13,19 @@ export function localDatabaseUrl(): string | null {
     return match?.[1]?.trim() || null
 }
 
+export function isProductionDatabaseUrl(raw: string | null): boolean {
+    if (!raw) return false
+    try {
+        const database = decodeURIComponent(new URL(raw).pathname.replace(/^\//, ""))
+        return database === "groundsph"
+    } catch {
+        return false
+    }
+}
+
 export async function reachableDatabaseUrl(): Promise<string | null> {
     const candidate = localDatabaseUrl()
-    if (!candidate) return null
+    if (!candidate || isProductionDatabaseUrl(candidate)) return null
     const client = new Client({
         connectionString: candidate,
         connectionTimeoutMillis: 1500,

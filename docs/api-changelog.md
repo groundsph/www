@@ -11,6 +11,35 @@ clients must tolerate. Removing or retyping a field requires a new major version
 Compatibility aliases (for example a `data` key alongside a named array key, and snake_case +
 camelCase pagination fields such as `page_size`/`pageSize`) are retained for pre-1.0 compatibility.
 
+## 2027-01-02 — iOS Tester badge endpoint
+
+- New signed-in endpoint `POST /v1/me/badges/ios-tester` accepts
+  `{ "signed_app_transaction": "<Apple App Transaction JWS>" }` and gives the caller the iOS Tester
+  badge. A caller with no session answers `401 unauthenticated` before the proof is read.
+- The badge is given only when Apple's signature is valid, the app is `com.groundsph.app` and the
+  environment is Sandbox. Apple's signed app transaction names the environment in `receiptType` or
+  `environment`; a proof is accepted only when every one of those fields that is present says
+  `Sandbox`. Anything else answers `403 forbidden` with `details.reason` (`invalid_signature`,
+  `bundle_id_mismatch` or `environment_mismatch`) and gives nothing. The proof is never stored or
+  logged.
+- Success returns the same `{ "badge": { ... }, "awarded": true | false, "awarded_at": "<ISO timestamp>" }`
+  shape as `POST /v1/me/badges/eye-spy`; repeats change nothing and keep the first `awarded_at`.
+  When the iOS Tester badge definition is missing the endpoint answers `500 internal_error`, gives
+  nothing and logs the failure. An award refreshes the caller's Cafe Journey widget data.
+  `api/openapi.json` regenerated for the new request.
+
+## 2027-01-02 — Eye Spy badge endpoint
+
+- New signed-in endpoint `POST /v1/me/badges/eye-spy` takes no body and gives the caller the Eye Spy
+  badge. A caller with no session answers `401 unauthenticated`.
+- Success returns `{ "badge": { ... }, "awarded": true | false, "awarded_at": "<ISO timestamp>" }`.
+  `awarded` is true only on the call that created the award; repeats change nothing and keep the
+  first `awarded_at`. When the Eye Spy badge definition is missing the endpoint answers `500
+  internal_error`, gives nothing and logs the failure. An award refreshes the caller's Cafe Journey
+  widget data.
+- `GET /v1/me/badges` now awards by badge name through the same shared rule. `api/openapi.json`
+  regenerated for the new request.
+
 ## 2026-12-31 — Sitemap feed endpoint
 
 - New public endpoint `GET /v1/sitemap` returns every sitemap-eligible entry in one response:

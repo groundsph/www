@@ -4,12 +4,16 @@ import { registerFollowRoutes } from "./follows"
 import { registerNotificationRoutes } from "./notifications"
 import { registerDeviceRoutes } from "./devices"
 import { registerNotificationPreferenceRoutes } from "./notification-preferences"
+import type { EntitlementOptions } from "../entitlements"
 import { registerRecordRoutes } from "./records"
 import { registerSavedListRoutes } from "./saved-lists"
 import { registerMeRoutes as registerMeIdentityRoutes } from "./routes"
 import type { RouteRegistrar } from "./types"
 
-export function registerMeRoutes(app: unknown): void {
+export function registerMeRoutes(
+    app: unknown,
+    options: EntitlementOptions = {},
+): void {
     const routes = app as AnyElysia
     const registrar = app as RouteRegistrar
     registerMeIdentityRoutes(routes)
@@ -18,7 +22,7 @@ export function registerMeRoutes(app: unknown): void {
     registerNotificationRoutes(registrar)
     registerFollowRoutes(registrar)
     registerFeedRoutes(registrar)
-    registerRecordRoutes(registrar)
+    registerRecordRoutes(registrar, options)
     registerSavedListRoutes(registrar)
 }
 

@@ -1,6 +1,10 @@
 import { Elysia, t } from "elysia"
 import { ApiError } from "../contract/errors"
-import { parseAppStoreNotification, parseAppStoreTransaction } from "./app-store"
+import {
+    parseAppStoreNotification,
+    parseAppStoreTransaction,
+    type AppStoreVerificationOptions,
+} from "./app-store"
 import {
     applyAppStoreNotification,
     attachAccountToken,
@@ -17,6 +21,18 @@ export interface EntitlementOptions {
 
 export interface EntitlementPluginOptions extends EntitlementOptions {
     databaseUrl?: string
+}
+
+export function appStoreVerificationOptionsFor(
+    options: EntitlementOptions,
+): AppStoreVerificationOptions {
+    const now = options.now ?? (() => new Date())
+    return {
+        rootCertificates: options.appStoreRootCertificates,
+        get now() {
+            return now()
+        },
+    }
 }
 
 const nullableString = t.Union([t.String(), t.Null()])
@@ -83,12 +99,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function entitlementRoutes(options: EntitlementPluginOptions = {}) {
     const now = options.now ?? (() => new Date())
-    const verificationOptions = {
-        rootCertificates: options.appStoreRootCertificates,
-        get now() {
-            return now()
-        },
-    }
+    const verificationOptions = appStoreVerificationOptionsFor(options)
 
     const app = new Elysia({ name: "grounds-entitlements" })
 

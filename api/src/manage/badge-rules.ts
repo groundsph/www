@@ -8,10 +8,14 @@ export const BADGE_NAME = {
     CONNOISSEUR: "Connoisseur",
     ISLAND_HOPPER: "Island Hopper",
     KAPE_NG_PAMBANSA: "Kape-ng Pambansa",
+    EYE_SPY: "Eye Spy",
+    IOS_TESTER: "iOS Tester",
     GROUNDS_SUPPORTER: "GroundsPH Supporter",
     REGULAR: "Regular",
     LOYAL_CUSTOMER: "Loyal Customer",
 } as const
+
+export type BadgeName = (typeof BADGE_NAME)[keyof typeof BADGE_NAME]
 
 const SCOUT_THRESHOLDS = [
     { count: 5, badge: BADGE_NAME.SCOUT },
@@ -144,8 +148,8 @@ export interface BadgeEligibilityInput {
 }
 
 /** Badge names the person has earned, in the same families the System backfills. */
-export function earnedBadgeNames(input: BadgeEligibilityInput): string[] {
-    const names: string[] = []
+export function earnedBadgeNames(input: BadgeEligibilityInput): BadgeName[] {
+    const names: BadgeName[] = []
 
     for (const threshold of SCOUT_THRESHOLDS) {
         if (input.scoutCount >= threshold.count) names.push(threshold.badge)

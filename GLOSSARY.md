@@ -128,6 +128,14 @@ _Avoid_: activity, gig, meetup, occasion
 An achievement, monetary or social marker a person earns, at one of three rarities.
 _Avoid_: achievement, award, medal, trophy
 
+**iOS Tester**:
+The **Badge** a signed-in person gets by sending the **API** Apple's signed app transaction from a TestFlight install that says Sandbox. It is kept for good, and repeats change nothing.
+_Avoid_: Beta Tester (a separate, older Badge), TestFlight badge
+
+**Eye Spy**:
+The **Badge** a signed-in person earns once for opening the map, on the website or in the app. The **API** gives it by badge name on the first claim, keeps the first award date, and repeats change nothing.
+_Avoid_: map badge, cartographer, explorer badge
+
 ### Ownership & perks
 
 **Claim**:

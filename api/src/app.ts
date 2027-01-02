@@ -1011,7 +1011,7 @@ export function createApp(options: CreateAppOptions = {}) {
         },
     )
 
-    registerMeRoutes(app)
+    registerMeRoutes(app, options.entitlements)
 
     registerCommunityEvents(app)
 
